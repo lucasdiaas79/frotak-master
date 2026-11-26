@@ -89,7 +89,8 @@ $HeadFull = (& git rev-parse HEAD).Trim()
 $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $ReleaseName = "$Stamp-$HeadSha"
 
-$LastDeployed = (& ssh @SshOpts "$SshUser@$ServiceHost" "cat /opt/frotak/current-commit 2>/dev/null || true").Trim()
+$LastDeployedRaw = & ssh @SshOpts "$SshUser@$ServiceHost" "cat /opt/frotak/current-commit 2>/dev/null || true"
+$LastDeployed = if ($LastDeployedRaw) { ([string]$LastDeployedRaw).Trim() } else { "" }
 
 $SyncDeploy = $Full -or $WithDeploy
 $RunMigrations = $Full -or $WithMigrations
