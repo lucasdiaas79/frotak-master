@@ -219,6 +219,18 @@ begin
     raise exception 'Copia nao atualizou o texto: %', v_title;
   end if;
 
+  -- 10. Notificacao manual disparada pelo Master: envia para os usuarios ativos da empresa.
+  delete from public.notifications;
+  v_count := public.master_emit_manual_notification(v_tenant, '', 'Manutenção programada às 22h.', '/notificacoes');
+  if v_count <> 3 then
+    raise exception 'Manual: esperava 3 avisos, veio %', v_count;
+  end if;
+  select title, body, push_status into v_title, v_body, v_status
+  from public.notifications where user_id = v_owner limit 1;
+  if v_title <> 'Comunicado FrotaK' or v_body <> 'Manutenção programada às 22h.' or v_status <> 'pending' then
+    raise exception 'Manual: conteudo errado ("%" / "%" / %)', v_title, v_body, v_status;
+  end if;
+
   raise notice 'notificacoes: todos os casos passaram';
 end;
 $$;
