@@ -12,6 +12,7 @@
 #>
 param(
   [switch]$SkipVerify,
+  [switch]$AllowDirty,
   [switch]$Full,
   [switch]$WithDeploy,
   [switch]$WithMigrations,
@@ -73,8 +74,8 @@ if ($Rollback) {
 Set-Location $RepoRoot
 
 $dirty = & git status --porcelain
-if ($dirty) {
-  Write-Error "Existem alteracoes nao commitadas. Faca commit antes do deploy (git archive empacota apenas o HEAD)."
+if ($dirty -and -not $AllowDirty) {
+  Write-Error "Existem alteracoes nao commitadas:`n$($dirty -join "`n")`nFaca commit antes do deploy (ou use -AllowDirty se for arquivo local nao relacionado)."
 }
 
 if (-not $SkipVerify) {

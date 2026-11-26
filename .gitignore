@@ -42,8 +42,7 @@ dist-ssr
 .push-target-path
 workspace-check.png
 !.env.example
-
-.env*
+!.env.deploy.example
 
 # Artefatos dos dois apps (frotak-central e frotak-tms)
 frotak-*/node_modules/
