@@ -1,4 +1,4 @@
-import { BellRing, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BellRing, Pencil, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
@@ -12,11 +12,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { getSession } from "@/lib/auth";
 import type { DistributionReport, TenantOption } from "@/modules/notifications/domain/rule";
 import { audienceRoles, sourceOf, triggerLabels } from "@/modules/notifications/domain/catalog";
 import {
+  DEFAULT_MANUAL_TITLE,
   emptyRuleDraft,
   type NotificationRule,
   type NotificationRuleDraft,
@@ -25,10 +35,16 @@ import {
   deleteNotificationRuleFn,
   listNotificationRulesFn,
   saveNotificationRuleFn,
+  sendManualNotificationFn,
   setNotificationRuleActiveFn,
   syncNotificationRulesFn,
 } from "@/modules/notifications/server";
 import { RuleEditor } from "@/modules/notifications/ui/RuleEditor";
+
+const ALL_CLIENTS = "__todos__";
+
+const manualTextareaClass =
+  "flex min-h-[96px] w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground shadow-sm outline-none transition placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
 function messageOf(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -64,6 +80,14 @@ export function NotificationRulesPage() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [manualTenantId, setManualTenantId] = useState<string | null>(null);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualBody, setManualBody] = useState("");
+  const [manualSending, setManualSending] = useState(false);
+
+  const effectiveManualTenantId = isAdmin
+    ? manualTenantId
+    : (manualTenantId ?? tenants[0]?.id ?? null);
 
   const load = useCallback(async () => {
     try {
@@ -160,6 +184,33 @@ export function NotificationRulesPage() {
     }
   }
 
+  async function sendManual() {
+    if (!canOperate || manualSending) return;
+    if (!isAdmin && !effectiveManualTenantId) {
+      toast.error("Selecione um cliente para disparar a notificação.");
+      return;
+    }
+    setManualSending(true);
+    try {
+      const report = await sendManualNotificationFn({
+        data: {
+          tenantId: effectiveManualTenantId,
+          title: manualTitle,
+          body: manualBody,
+          linkPath: "/notificacoes",
+        },
+      });
+      setManualBody("");
+      setManualTitle("");
+      const sentLabel = report.recipients === 1 ? "1 usuário" : `${report.recipients} usuários`;
+      reportDistribution(report, `Notificação disparada para ${sentLabel}.`);
+    } catch (error) {
+      toast.error(messageOf(error, "Não foi possível disparar a notificação."));
+    } finally {
+      setManualSending(false);
+    }
+  }
+
   return (
     <AppShell>
       <PageHeader
@@ -191,6 +242,81 @@ export function NotificationRulesPage() {
           </>
         }
       />
+
+      <Panel
+        title="Disparar notificação manual"
+        description={
+          canOperate
+            ? "Envie um aviso imediato para os usuários do TMS (sino, popup na tela e Windows para quem ativou)."
+            : "Seu papel permite apenas consulta."
+        }
+        className="mb-4"
+      >
+        <div className="grid gap-3">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label>Para quais clientes</Label>
+              <Select
+                value={effectiveManualTenantId ?? ALL_CLIENTS}
+                onValueChange={(value) => setManualTenantId(value === ALL_CLIENTS ? null : value)}
+                disabled={!canOperate || manualSending}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione um cliente" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CLIENTS} disabled={!isAdmin}>
+                    Todos os clientes{isAdmin ? "" : " (só administrador)"}
+                  </SelectItem>
+                  {tenants.map((tenant) => (
+                    <SelectItem key={tenant.id} value={tenant.id}>
+                      {tenant.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="manual-notification-title">Título (opcional)</Label>
+              <Input
+                id="manual-notification-title"
+                value={manualTitle}
+                maxLength={140}
+                placeholder={DEFAULT_MANUAL_TITLE}
+                disabled={!canOperate || manualSending}
+                onChange={(event) => setManualTitle(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="manual-notification-body">Mensagem</Label>
+            <textarea
+              id="manual-notification-body"
+              className={manualTextareaClass}
+              rows={3}
+              maxLength={500}
+              value={manualBody}
+              disabled={!canOperate || manualSending}
+              placeholder="Escreva a mensagem que será enviada manualmente para o painel dos clientes..."
+              onChange={(event) => setManualBody(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              {manualBody.trim().length}/500 caracteres
+            </span>
+            <Button
+              size="sm"
+              className="gap-2 rounded-xl font-bold"
+              onClick={() => void sendManual()}
+              disabled={!canOperate || manualSending || !manualBody.trim()}
+            >
+              <Send className="size-4" />
+              {manualSending ? "Disparando…" : "Disparar notificação"}
+            </Button>
+          </div>
+        </div>
+      </Panel>
 
       <Panel
         title="Regras"

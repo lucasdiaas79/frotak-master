@@ -6,6 +6,7 @@ import type { PlatformActor } from "../src/core/domain/platform-actor.ts";
 import {
   deleteNotificationRule,
   saveNotificationRule,
+  sendManualNotification,
   setNotificationRuleActive,
   type NotificationRuleDeps,
 } from "../src/modules/notifications/application/notification-rules.ts";
@@ -16,10 +17,13 @@ import {
   sourceOf,
 } from "../src/modules/notifications/domain/catalog.ts";
 import {
+  DEFAULT_MANUAL_TITLE,
   emptyRuleDraft,
   renderPreview,
   rulesForTenant,
+  validateManualNotification,
   validateRule,
+  type ManualNotificationPayload,
   type NotificationRule,
   type NotificationRuleDraft,
 } from "../src/modules/notifications/domain/rule.ts";
@@ -147,6 +151,7 @@ test("copia por cliente: gerais e as do proprio cliente", () => {
 function fakeDeps(initial: NotificationRule[] = []) {
   const stored = new Map(initial.map((rule) => [rule.id, rule]));
   const distributed: number[] = [];
+  const manualSent: ManualNotificationPayload[] = [];
   let next = 1;
   const deps: NotificationRuleDeps = {
     rules: {
@@ -176,9 +181,15 @@ function fakeDeps(initial: NotificationRule[] = []) {
         return { clients: 2, failures: [] };
       },
     },
+    manual: {
+      dispatch: async (input) => {
+        manualSent.push(input);
+        return { clients: input.tenantId ? 1 : 2, recipients: 5, failures: [] };
+      },
+    },
     tenants: { list: async () => [{ id: TENANT, name: "Transportes Teste" }] },
   };
-  return { deps, stored, distributed };
+  return { deps, stored, distributed, manualSent };
 }
 
 test("permissao: regra para todos os clientes so com administrador", async () => {
@@ -220,4 +231,35 @@ test("gravar distribui todas as regras; cliente desconhecido e recusado", async 
   const removed = await deleteNotificationRule(deps, admin, { id: "r1" });
   assert.equal(removed.rule, null);
   assert.deepEqual(distributed, [1, 2, 1]);
+});
+
+test("disparo manual: valida texto, respeita permissoes e envia ao destino", async () => {
+  assert.throws(
+    () => validateManualNotification({ tenantId: null, body: "   " }),
+    /Escreva a mensagem/,
+  );
+  const normalized = validateManualNotification({ tenantId: null, body: "  Aviso geral  " });
+  assert.equal(normalized.title, DEFAULT_MANUAL_TITLE);
+  assert.equal(normalized.body, "Aviso geral");
+  assert.equal(normalized.linkPath, "/notificacoes");
+
+  const { deps, manualSent } = fakeDeps();
+  await assert.rejects(
+    sendManualNotification(deps, operations, { tenantId: null, body: "Teste" }),
+    /administrador/,
+  );
+  await assert.rejects(
+    sendManualNotification(deps, support, { tenantId: TENANT, body: "Teste" }),
+    /consulta/,
+  );
+  await sendManualNotification(deps, operations, { tenantId: TENANT, body: "Manutenção" });
+  await sendManualNotification(deps, admin, {
+    tenantId: null,
+    title: "Plantão",
+    body: "Sistema atualizado",
+  });
+  assert.equal(manualSent.length, 2);
+  assert.equal(manualSent[0].tenantId, TENANT);
+  assert.equal(manualSent[0].title, DEFAULT_MANUAL_TITLE);
+  assert.equal(manualSent[1].title, "Plantão");
 });

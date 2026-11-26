@@ -8,13 +8,19 @@ import {
   deleteNotificationRule,
   listNotificationRules,
   saveNotificationRule,
+  sendManualNotification,
   setNotificationRuleActive,
   syncNotificationRules,
   type NotificationRuleDeps,
 } from "@/modules/notifications/application/notification-rules";
-import type { NotificationRuleDraft } from "@/modules/notifications/domain/rule";
+import type {
+  ManualNotificationDraft,
+  NotificationRuleDraft,
+} from "@/modules/notifications/domain/rule";
 import {
+  AgentManualNotificationDispatcher,
   AgentNotificationRuleDistributor,
+  DatabaseManualNotificationDispatcher,
   sameDatabaseDistributor,
 } from "@/modules/notifications/infrastructure/agent-rule-distributor";
 import {
@@ -28,12 +34,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function deps(): NotificationRuleDeps {
   const supabase = getSupabaseAdmin();
+  const clientDbMode = isClientDatabaseMode();
   return {
     rules: new SupabaseNotificationRuleRepository(supabase),
     tenants: new SupabaseTenantDirectory(supabase),
-    distributor: isClientDatabaseMode()
+    distributor: clientDbMode
       ? new AgentNotificationRuleDistributor(supabase)
       : sameDatabaseDistributor,
+    manual: clientDbMode
+      ? new AgentManualNotificationDispatcher(supabase)
+      : new DatabaseManualNotificationDispatcher(supabase),
   };
 }
 
@@ -87,4 +97,21 @@ export const syncNotificationRulesFn = createServerFn({ method: "POST" })
   .middleware([platformAuth])
   .handler(async ({ context }) =>
     runUseCase("notifications.sync", () => syncNotificationRules(deps(), context.actor)),
+  );
+
+export const sendManualNotificationFn = createServerFn({ method: "POST" })
+  .middleware([platformAuth])
+  .validator((input: ManualNotificationDraft) => {
+    if (!input || typeof input !== "object") {
+      throw new DomainError("INVALID_INPUT", "Mensagem incompleta.");
+    }
+    return {
+      tenantId: input.tenantId ? requireId(input.tenantId) : null,
+      title: typeof input.title === "string" ? input.title : "",
+      body: typeof input.body === "string" ? input.body : "",
+      linkPath: typeof input.linkPath === "string" ? input.linkPath : "/notificacoes",
+    };
+  })
+  .handler(async ({ data, context }) =>
+    runUseCase("notifications.manual", () => sendManualNotification(deps(), context.actor, data)),
   );

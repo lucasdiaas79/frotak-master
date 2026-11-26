@@ -6,12 +6,16 @@ import {
 } from "@/core/domain/platform-actor";
 import type {
   DistributionReport,
+  ManualNotificationDispatcher,
   NotificationRuleDistributor,
   NotificationRuleRepository,
   TenantDirectory,
 } from "@/modules/notifications/application/ports";
 import {
+  validateManualNotification,
   validateRule,
+  type ManualNotificationDraft,
+  type ManualNotificationReport,
   type NotificationRule,
   type NotificationRuleDraft,
 } from "@/modules/notifications/domain/rule";
@@ -20,6 +24,7 @@ export type NotificationRuleDeps = {
   rules: NotificationRuleRepository;
   distributor: NotificationRuleDistributor;
   tenants: TenantDirectory;
+  manual?: ManualNotificationDispatcher;
 };
 
 export type RuleChangeResult = { rule: NotificationRule | null; distribution: DistributionReport };
@@ -92,4 +97,24 @@ export async function deleteNotificationRule(
 export async function syncNotificationRules(deps: NotificationRuleDeps, actor: PlatformActor) {
   assertCanOperate(actor);
   return distributeAll(deps);
+}
+
+/** Dispara uma notificacao manual imediata para todos os clientes ou um cliente especifico. */
+export async function sendManualNotification(
+  deps: NotificationRuleDeps,
+  actor: PlatformActor,
+  draft: ManualNotificationDraft,
+): Promise<ManualNotificationReport> {
+  if (!deps.manual) {
+    throw new DomainError("UNAVAILABLE", "Disparo manual não configurado neste servidor.");
+  }
+  const payload = validateManualNotification(draft);
+  assertCanTouch(actor, payload.tenantId);
+  if (payload.tenantId) {
+    const tenants = await deps.tenants.list();
+    if (!tenants.some((tenant) => tenant.id === payload.tenantId)) {
+      throw new DomainError("NOT_FOUND", "Cliente não encontrado.");
+    }
+  }
+  return deps.manual.dispatch(payload);
 }

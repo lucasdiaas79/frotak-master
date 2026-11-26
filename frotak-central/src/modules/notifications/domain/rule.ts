@@ -239,3 +239,49 @@ export function emptyRuleDraft(): NotificationRuleDraft {
 export function rulesForTenant(rules: NotificationRule[], tenantId: string) {
   return rules.filter((rule) => rule.tenantId === null || rule.tenantId === tenantId);
 }
+
+export type ManualNotificationDraft = {
+  tenantId: string | null;
+  title?: string | null;
+  body: string;
+  linkPath?: string | null;
+};
+
+export type ManualNotificationPayload = {
+  tenantId: string | null;
+  title: string;
+  body: string;
+  linkPath: string;
+};
+
+export type ManualNotificationReport = {
+  clients: number;
+  recipients: number;
+  failures: Array<{ client: string; message: string }>;
+};
+
+export const DEFAULT_MANUAL_TITLE = "Comunicado FrotaK";
+
+/** Valida e normaliza uma notificacao manual enviada pela equipe FrotaK. */
+export function validateManualNotification(
+  input: ManualNotificationDraft,
+): ManualNotificationPayload {
+  const body = cleanText(input?.body);
+  if (!body) invalid("Escreva a mensagem da notificação.");
+  if (body.length > 500) invalid("A mensagem pode ter até 500 letras.");
+
+  const title = cleanText(input?.title) || DEFAULT_MANUAL_TITLE;
+  if (title.length > 140) invalid("O título pode ter até 140 letras.");
+
+  const linkPath = cleanText(input?.linkPath) || "/notificacoes";
+  if (!LINK_PATH.test(linkPath) || linkPath.startsWith("//")) {
+    invalid("O destino do aviso precisa ser uma tela do sistema, como /operacao.");
+  }
+
+  return {
+    tenantId: cleanText(input?.tenantId) || null,
+    title,
+    body,
+    linkPath,
+  };
+}
