@@ -13,7 +13,9 @@ import { toast } from "sonner";
 import {
   notificationFeed,
   notificationStore,
+  windowsPush,
   type AppNotification,
+  type WindowsPushState,
 } from "@/modules/notifications/container";
 import {
   mergeNotification,
@@ -31,6 +33,10 @@ type NotificationCenterValue = {
   unread: number;
   loading: boolean;
   error: string | null;
+  windowsPushState: WindowsPushState | null;
+  windowsPushBusy: boolean;
+  enableWindowsPush: () => Promise<void>;
+  disableWindowsPush: () => Promise<void>;
   open: (item: AppNotification) => void;
   markRead: (ids: string[]) => Promise<void>;
   markAllRead: () => Promise<void>;
@@ -40,8 +46,8 @@ type NotificationCenterValue = {
 
 const NotificationCenterContext = createContext<NotificationCenterValue | null>(null);
 
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : "Não foi possível carregar as notificações.";
+function messageOf(error: unknown, fallback = "Não foi possível carregar as notificações.") {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 /**
@@ -59,7 +65,45 @@ export function NotificationCenterProvider({
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [windowsPushState, setWindowsPushState] = useState<WindowsPushState | null>(null);
+  const [windowsPushBusy, setWindowsPushBusy] = useState(false);
   const live = useRef(false);
+
+  const refreshWindowsPush = useCallback(async () => {
+    try {
+      setWindowsPushState(await windowsPush.state());
+    } catch {
+      setWindowsPushState("off");
+    }
+  }, []);
+
+  const enableWindowsPush = useCallback(async () => {
+    if (windowsPushBusy) return;
+    setWindowsPushBusy(true);
+    try {
+      setWindowsPushState(await windowsPush.enable());
+      toast.success("Pronto: os avisos vão aparecer no canto da tela deste computador.");
+    } catch (reason) {
+      toast.error(messageOf(reason, "Não foi possível ativar as notificações no Windows."));
+      await refreshWindowsPush();
+    } finally {
+      setWindowsPushBusy(false);
+    }
+  }, [windowsPushBusy, refreshWindowsPush]);
+
+  const disableWindowsPush = useCallback(async () => {
+    if (windowsPushBusy) return;
+    setWindowsPushBusy(true);
+    try {
+      setWindowsPushState(await windowsPush.disable());
+      toast.success("Avisos do Windows desligados neste computador.");
+    } catch (reason) {
+      toast.error(messageOf(reason, "Não foi possível desligar as notificações do Windows."));
+      await refreshWindowsPush();
+    } finally {
+      setWindowsPushBusy(false);
+    }
+  }, [windowsPushBusy, refreshWindowsPush]);
 
   const reload = useCallback(async () => {
     if (!userId) return;
@@ -145,17 +189,26 @@ export function NotificationCenterProvider({
       if (!live.current) void reload();
     }, FALLBACK_REFRESH_MS);
     const onVisible = () => {
-      if (document.visibilityState === "visible") void reload();
+      if (document.visibilityState === "visible") {
+        void reload();
+        void refreshWindowsPush();
+      }
     };
+    const onFocus = () => {
+      void refreshWindowsPush();
+    };
+    void refreshWindowsPush();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       active = false;
       stop();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [userId, reload, open]);
+  }, [userId, reload, open, refreshWindowsPush]);
 
   const value = useMemo<NotificationCenterValue>(
     () => ({
@@ -164,13 +217,31 @@ export function NotificationCenterProvider({
       unread: unreadCount(items),
       loading,
       error,
+      windowsPushState,
+      windowsPushBusy,
+      enableWindowsPush,
+      disableWindowsPush,
       open,
       markRead,
       markAllRead,
       remove,
       reload,
     }),
-    [userId, items, loading, error, open, markRead, markAllRead, remove, reload],
+    [
+      userId,
+      items,
+      loading,
+      error,
+      windowsPushState,
+      windowsPushBusy,
+      enableWindowsPush,
+      disableWindowsPush,
+      open,
+      markRead,
+      markAllRead,
+      remove,
+      reload,
+    ],
   );
 
   return (

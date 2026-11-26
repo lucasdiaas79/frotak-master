@@ -21,7 +21,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
   notificationPreferences,
-  windowsPush,
   type EffectivePreference,
   type WindowsPushState,
 } from "@/modules/notifications/container";
@@ -166,32 +165,19 @@ const PUSH_STATE_TEXT: Record<WindowsPushState, { title: string; description: st
 };
 
 function WindowsPushSection() {
-  const [state, setState] = useState<WindowsPushState | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    void windowsPush
-      .state()
-      .then(setState)
-      .catch(() => setState("off"));
-  }, []);
+  const {
+    windowsPushState: state,
+    windowsPushBusy: busy,
+    enableWindowsPush,
+    disableWindowsPush,
+  } = useNotificationCenter();
 
   async function toggle() {
     if (busy || !state) return;
-    setBusy(true);
-    try {
-      if (state === "on") {
-        setState(await windowsPush.disable());
-        toast.success("Avisos do Windows desligados neste computador.");
-      } else {
-        setState(await windowsPush.enable());
-        toast.success("Pronto: os avisos vão aparecer no canto da tela deste computador.");
-      }
-    } catch (error) {
-      toast.error(messageOf(error, "Não foi possível mudar o aviso do Windows."));
-      setState(await windowsPush.state().catch(() => "off" as const));
-    } finally {
-      setBusy(false);
+    if (state === "on") {
+      await disableWindowsPush();
+    } else {
+      await enableWindowsPush();
     }
   }
 

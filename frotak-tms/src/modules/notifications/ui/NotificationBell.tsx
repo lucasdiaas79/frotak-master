@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Bell, CheckCheck, Settings2 } from "lucide-react";
+import { Bell, BellRing, CheckCheck, LoaderCircle, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -109,7 +109,22 @@ export function NotificationBell() {
           )}
         </div>
 
-        <div className="border-t border-border p-2">
+        <div className="space-y-2 border-t border-border p-2">
+          {center.windowsPushState === "off" || center.windowsPushState === "blocked" ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={center.windowsPushState === "blocked" ? "outline" : "default"}
+              disabled={center.windowsPushBusy}
+              onClick={() => void center.enableWindowsPush()}
+              className="w-full"
+            >
+              {center.windowsPushBusy ? <LoaderCircle className="animate-spin" /> : <BellRing />}
+              {center.windowsPushState === "blocked"
+                ? "Liberar notificações no Windows"
+                : "Ativar notificações no Windows"}
+            </Button>
+          ) : null}
           <Button asChild variant="ghost" size="sm" className="w-full">
             <Link to="/notificacoes" onClick={() => setOpened(false)}>
               <Settings2 />

@@ -34,6 +34,7 @@ import {
 import { useFleet } from "@/modules/fleet-core/container";
 import { NotificationBell } from "@/modules/notifications/ui/NotificationBell";
 import { NotificationCenterProvider } from "@/modules/notifications/ui/NotificationCenter";
+import { WindowsPushButton } from "@/modules/notifications/ui/WindowsPushButton";
 import type { Profile } from "@/lib/types";
 import { clearFinancialAccessCache, getFinancialAccess } from "@/modules/financial/container";
 import type { FinancialAccess } from "@/modules/financial/domain/types";
@@ -739,6 +740,7 @@ function Topbar({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <WindowsPushButton />
         <NotificationBell />
 
         <ThemeToggle className="size-10 rounded-2xl border border-border bg-surface-2/70 hover:border-primary/35 hover:bg-primary/10" />
