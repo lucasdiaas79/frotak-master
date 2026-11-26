@@ -10,6 +10,10 @@
     "build:central": "npm --prefix frotak-central run build",
     "build:tms": "npm --prefix frotak-tms run build",
     "build:all": "npm run build:central && npm run build:tms",
-    "lint:all": "npm --prefix frotak-central run lint && npm --prefix frotak-tms run lint"
+    "lint:all": "npm --prefix frotak-central run lint && npm --prefix frotak-tms run lint",
+    "verify": "node scripts/verify-all.mjs",
+    "verify:changed": "node scripts/verify-all.mjs --changed",
+    "verify:build": "node scripts/verify-all.mjs --build",
+    "deploy:vps": "powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1"
   }
 }

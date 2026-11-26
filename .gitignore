@@ -34,6 +34,8 @@ dist-ssr
 .vercel
 .env*
 !.env.example
+!.env.deploy.example
+*.tgz
 .chrome-theme-check/
 .chrome-frotak-live-test/
 .vercel-cli-data/
