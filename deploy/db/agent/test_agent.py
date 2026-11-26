@@ -178,3 +178,24 @@ class Notificacoes(unittest.TestCase):
         agent.notification_tick("acme", "frotak_acme", now, {"FROTAK_PUSH_CRON_TOKEN": "x"})
         self.assertEqual(self.logs, [])
         self.assertEqual(self.posts, [])
+
+    def test_notificacao_manual_grava_e_dispara_push(self):
+        saved_dispatch = agent.dispatch_notifications_async
+        dispatched = []
+        agent.dispatch_notifications_async = lambda slug, cfg: dispatched.append(slug)
+        try:
+            self.answers["master_emit_manual_notification"] = "4"
+            result = agent.send_manual_notification(
+                "acme", {"title": "", "body": "Manutenção às 22h", "linkPath": "/operacao"}
+            )
+            self.assertEqual(result, {"ok": True, "recipients": 4})
+            self.assertEqual(dispatched, ["acme"])
+            database, statement = self.statements[-1]
+            self.assertEqual(database, "frotak_acme")
+            self.assertIn("Comunicado FrotaK", statement)
+            self.assertIn("Manutenção às 22h", statement)
+            with self.assertRaises(agent.AgentError) as raised:
+                agent.send_manual_notification("acme", {"body": "   "})
+            self.assertEqual(raised.exception.status, 400)
+        finally:
+            agent.dispatch_notifications_async = saved_dispatch

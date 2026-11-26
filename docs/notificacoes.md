@@ -9,6 +9,7 @@ notificação". A View e a notificação para a própria equipe no Master ficara
 | Etapa | Onde | O quê |
 |---|---|---|
 | 1. Regra | Master > **Notificações** (`frotak-central/src/modules/notifications`) | Nome, para quais clientes, o que observa (Fretes, Veículos, Eventos da operação, Documentos do motorista), quando dispara, condições, texto com `{{campos}}`, papéis que recebem, tela que abre ao clicar |
+| 1b. Manual | Master > **Notificações** (`Disparar notificação manual`) | Aviso imediato para todos os clientes (`super_admin`) ou um cliente (`super_admin`/`operations`) via `master_emit_manual_notification` (`202611260002_manual_notifications.sql`) e `/clients/<slug>/notifications/manual` no agente |
 | 2. Cópia | Agente da VPS de banco (`POST /clients/<slug>/notification-rules`) | Banco por cliente: cada banco recebe as regras gerais e as dele (`master_sync_notification_rules`). Banco único: não há cópia |
 | 3. Avaliação | Banco do cliente (`supabase/migrations/202611260001_notifications.sql`) | **Ao gravar**: trigger nas 4 tabelas do catálogo. **Dado no banco**: `evaluate_scheduled_notification_rules()` a cada 15 min, um aviso por registro enquanto os campos das condições não mudam |
 | 4. Aviso | Tabela `notifications` | Um aviso por usuário, respeitando as preferências dele. Quem desligou a regra não recebe |
@@ -28,7 +29,9 @@ Uma regra com erro nunca impede a gravação do frete: o aviso não sai e o erro
 | `support`, `read_only` | Só consultar |
 
 No TMS, cada usuário escolhe em **Notificações > Preferências** quais tipos recebe e quais também
-aparecem no Windows. O aparelho do Windows usa o mesmo cadastro do aviso da Frotak IA.
+aparecem no Windows. Quando o aviso no Windows estiver desativado neste navegador, o painel do
+cliente também exibe o botão **Ativar notificações no Windows** no cabeçalho e dentro do sino. O
+aparelho do Windows usa o mesmo cadastro do aviso da Frotak IA.
 
 ## Ligar em cada ambiente
 

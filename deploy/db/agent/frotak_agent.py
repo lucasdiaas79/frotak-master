@@ -821,6 +821,44 @@ def set_notification_rules(slug, payload):
     return {"ok": True, "rules": int(count) if str(count).isdigit() else 0}
 
 
+def dispatch_notifications_async(slug, cfg):
+    token = cfg.get("FROTAK_PUSH_CRON_TOKEN", "")
+    if not token:
+        return
+    threading.Thread(
+        target=post_to_tms,
+        args=(slug, "/api/notifications/dispatch", {}, {"x-frotak-push-token": token}),
+        daemon=True,
+    ).start()
+
+
+def send_manual_notification(slug, payload):
+    """Grava um aviso manual vindo do Master no banco do cliente e dispara o push ao Windows."""
+    client_env(slug)
+    meta = client_meta(slug)
+    if not isinstance(payload, dict):
+        raise AgentError(400, "INVALID_INPUT", "Pedido inválido.")
+    body = str(payload.get("body") or "").strip()
+    if not body or len(body) > 500:
+        raise AgentError(400, "INVALID_INPUT", "Escreva a mensagem da notificação (até 500 letras).")
+    title = str(payload.get("title") or "").strip() or "Comunicado FrotaK"
+    if len(title) > 140:
+        raise AgentError(400, "INVALID_INPUT", "O título pode ter no máximo 140 letras.")
+    link_path = str(payload.get("linkPath") or "/notificacoes").strip() or "/notificacoes"
+    if not re.match(r"^/[A-Za-z0-9/_.=&%-]*$", link_path) or link_path.startswith("//"):
+        raise AgentError(400, "INVALID_INPUT", "Destino inválido.")
+
+    count_raw = psql(
+        names_for(slug)["db"],
+        f"select public.master_emit_manual_notification("
+        f"{literal(meta['tenantId'])}::uuid, {literal(title)}, {literal(body)}, {literal(link_path)});",
+    )
+    recipients = int(count_raw) if str(count_raw).isdigit() else 0
+    if recipients > 0:
+        dispatch_notifications_async(slug, settings())
+    return {"ok": True, "recipients": recipients}
+
+
 def set_status(slug, payload):
     client_env(slug)
     meta = client_meta(slug)
@@ -1800,6 +1838,8 @@ class Handler(BaseHTTPRequestHandler):
                 return 200, set_entitlement(slug, self.body())
             if method == "POST" and action == "notification-rules":
                 return 200, set_notification_rules(slug, self.body())
+            if method == "POST" and action == "notifications" and len(parts) > 3 and parts[3] == "manual":
+                return 200, send_manual_notification(slug, self.body())
             if method == "POST" and action == "status":
                 return 200, set_status(slug, self.body())
             if method == "POST" and action == "support-login":

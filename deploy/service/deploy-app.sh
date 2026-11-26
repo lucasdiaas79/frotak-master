@@ -19,7 +19,7 @@ chown -R frotak:frotak "$build_dir"
 build_app() {
   local dir="$1"
   runuser -u frotak -- env -i PATH="$PATH" HOME=/var/lib/frotak-app NITRO_PRESET=node-server \
-    bash -c "set -a; . /etc/frotak/build.env; set +a; cd '$dir' && npm ci --no-audit --no-fund --loglevel=error && npm run build"
+    bash -c "set -a; . /etc/frotak/build.env; set +a; cd '$dir' && npm ci --prefer-offline --no-audit --no-fund --loglevel=error && npm run build"
 }
 # Cada app tem a propria pasta no pacote: frotak-central (Master) e frotak-tms (cliente).
 echo "construindo Master"
