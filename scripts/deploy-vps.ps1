@@ -131,7 +131,7 @@ try {
 
     Write-Host "==> Sincronizando deploy/ nas duas VPS..."
     Invoke-Scp $deployTgz $DbHost "/tmp/frotak-deploy.tgz"
-    Invoke-Ssh $DbHost "tar -xzf /tmp/frotak-deploy.tgz -C /opt/frotak && rm -f /tmp/frotak-deploy.tgz && install -m 0755 /opt/frotak/deploy/db/agent/frotak_agent.py /opt/frotak/deploy/db/agent/frotak_agent.py && systemctl restart frotak-agent frotak-sentinel"
+    Invoke-Ssh $DbHost "tar -xzf /tmp/frotak-deploy.tgz -C /opt/frotak && rm -f /tmp/frotak-deploy.tgz && chmod 0755 /opt/frotak/deploy/db/agent/frotak_agent.py && systemctl restart frotak-agent frotak-sentinel"
 
     Invoke-Scp $deployTgz $ServiceHost "/tmp/frotak-deploy.tgz"
     Invoke-Ssh $ServiceHost "tar -xzf /tmp/frotak-deploy.tgz -C /opt/frotak && rm -f /tmp/frotak-deploy.tgz && systemctl restart frotak-sentinel"
