@@ -21,7 +21,8 @@ import { DRIVER_TEMPORARY_PASSWORD } from "@/modules/driver-app/domain/driverAcc
 
 // App motorista oficial (projeto frota-motorista, dominio de producao na Vercel).
 const DRIVER_APP_URL = (
-  (import.meta.env.VITE_DRIVER_APP_URL as string | undefined) || "https://frota-motorista.vercel.app"
+  (import.meta.env.VITE_DRIVER_APP_URL as string | undefined) ||
+  "https://frota-motorista.vercel.app"
 ).replace(/\/+$/, "");
 
 type DriverAccessMode = "terceiro" | "propria";
@@ -99,6 +100,7 @@ export function DriverLinkPanel({
           vehicleId={vehicleId}
           freightId={freightId}
           freightCode={freightCode}
+          driverPhone={driverPhone}
         />
       ) : (
         <OfficialAppAccessSection
@@ -179,8 +181,8 @@ function OfficialAppAccessSection({
   return (
     <>
       <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
-        Caminhão da frota própria: o motorista usa o app oficial. Libere o acesso e mande o link; ele
-        entra com o celular e a senha temporária {DRIVER_TEMPORARY_PASSWORD}.
+        Caminhão da frota própria: o motorista usa o app oficial. Libere o acesso e mande o link;
+        ele entra com o celular e a senha temporária {DRIVER_TEMPORARY_PASSWORD}.
       </p>
       {!driverId && (
         <p className="mt-2 text-[12px] font-bold text-destructive">
@@ -246,12 +248,18 @@ function ThirdPartyLinkSection({
   vehicleId,
   freightId,
   freightCode,
+  driverPhone,
 }: {
   vehicleId: string;
   freightId: string;
   freightCode: string;
+  driverPhone?: string;
 }) {
-  const [phone, setPhone] = useState("");
+  // Começa com o celular do cadastro de Terceiros; a Central pode trocar antes de gerar.
+  const [phone, setPhone] = useState(driverPhone ?? "");
+  useEffect(() => {
+    setPhone(driverPhone ?? "");
+  }, [driverPhone]);
   const [pay, setPay] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ url: string; driverName: string } | null>(null);
