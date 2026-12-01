@@ -1,9 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, FileWarning, History, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  FileWarning,
+  History,
+  RefreshCw,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,17 +23,19 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  currentWorkflowRank,
+  manualMoveRequirements,
   manualTargetByCode,
   manualTargetsForMacroStage,
-  missingDocumentsForTarget,
   pendingDocumentLabel,
   skippedTargetLabels,
 } from "@/modules/fleet-core/domain/freightKanban";
-import type { ManualTargetCode } from "@/modules/fleet-core/domain/freightKanban";
+import type {
+  ManualTargetCode,
+  PendingFreightDocument,
+} from "@/modules/fleet-core/domain/freightKanban";
 import { freightMacroStageById } from "@/modules/fleet-core/domain/freightWorkflow";
 import type { FreightMacroStageId } from "@/modules/fleet-core/domain/freightWorkflow";
-import { manualMoveFreightCard } from "@/modules/fleet-core/container";
+import { manualMoveFreightCard, uploadFreightDocument } from "@/modules/fleet-core/container";
 import { WorkflowConflictError } from "@/modules/fleet-core/domain/fleetOperations";
 import type { FreightDocument, Vehicle } from "@/lib/types";
 
@@ -41,29 +51,45 @@ const INFORMATION_SOURCES = [
   { value: "outra", label: "Outra fonte" },
 ];
 
+const UPLOAD_STATUS: Record<PendingFreightDocument, string> = {
+  nota_fiscal: "em-conferencia",
+  cte_mdfe: "anexado",
+  comprovante_descarga: "anexado",
+};
+
 function localDateTimeValue(date: Date) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
+}
+
+function parseTons(value: string) {
+  const parsed = Number(value.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 interface ManualMoveDialogProps {
   open: boolean;
   vehicle: Vehicle | null;
   targetMacroStage: FreightMacroStageId | null;
+  /** Microetapa já escolhida (ex.: botão "Registrar" do passo seguinte do motorista). */
+  initialTargetCode?: ManualTargetCode | null;
   documents: FreightDocument[];
   onOpenChange: (open: boolean) => void;
   onApplied: (vehicle: Vehicle) => void | Promise<void>;
   onConflict: () => void | Promise<void>;
+  onDocumentsChanged?: () => void | Promise<void>;
 }
 
 export function ManualMoveDialog({
   open,
   vehicle,
   targetMacroStage,
+  initialTargetCode,
   documents,
   onOpenChange,
   onApplied,
   onConflict,
+  onDocumentsChanged,
 }: ManualMoveDialogProps) {
   const targets = useMemo(
     () => (targetMacroStage ? manualTargetsForMacroStage(targetMacroStage) : []),
@@ -74,29 +100,79 @@ export function ManualMoveDialog({
   const [informationSource, setInformationSource] = useState("");
   const [occurredAt, setOccurredAt] = useState(() => localDateTimeValue(new Date()));
   const [observation, setObservation] = useState("");
-  const [confirmDocuments, setConfirmDocuments] = useState(false);
+  const [unloadedTons, setUnloadedTons] = useState("");
+  const [uploadedDocuments, setUploadedDocuments] = useState<FreightDocument[]>([]);
+  const [uploadingKind, setUploadingKind] = useState<PendingFreightDocument | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingUploadKind = useRef<PendingFreightDocument | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setTargetCode(targets[0]?.code ?? "");
+    const initial =
+      initialTargetCode && targets.some((target) => target.code === initialTargetCode)
+        ? initialTargetCode
+        : (targets[0]?.code ?? "");
+    setTargetCode(initial);
     setReason("");
     setInformationSource("");
     setOccurredAt(localDateTimeValue(new Date()));
     setObservation("");
-    setConfirmDocuments(false);
-  }, [open, targets]);
+    setUnloadedTons("");
+    setUploadedDocuments([]);
+  }, [open, targets, initialTargetCode]);
 
   const selectedTarget = targetCode ? manualTargetByCode(targetCode) : null;
-  const missingDocuments =
-    vehicle && selectedTarget ? missingDocumentsForTarget(vehicle, selectedTarget, documents) : [];
+  const allDocuments = useMemo(
+    () => [...documents, ...uploadedDocuments],
+    [documents, uploadedDocuments],
+  );
+  const requirements =
+    vehicle && selectedTarget
+      ? manualMoveRequirements(vehicle, selectedTarget, allDocuments)
+      : null;
+  const missingDocuments = requirements?.missingDocuments ?? [];
   const skippedStages =
     vehicle && selectedTarget ? skippedTargetLabels(vehicle, selectedTarget) : [];
-  const movedBackward =
-    !!vehicle && !!selectedTarget && selectedTarget.rank < currentWorkflowRank(vehicle);
+  const blocked = missingDocuments.length > 0 || !!requirements?.invoiceApprovalRequired;
   const targetMacroLabel = targetMacroStage
     ? freightMacroStageById(targetMacroStage).label
     : "Destino";
+
+  function chooseFile(kind: PendingFreightDocument) {
+    pendingUploadKind.current = kind;
+    fileInputRef.current?.click();
+  }
+
+  async function uploadMissingDocument(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    const kind = pendingUploadKind.current;
+    event.target.value = "";
+    if (!file || !kind || !vehicle?.currentFreightId) return;
+    try {
+      setUploadingKind(kind);
+      const uploaded = await uploadFreightDocument({
+        vehicleId: vehicle.id,
+        freightId: vehicle.currentFreightId,
+        driverId: vehicle.driverId,
+        kind,
+        file,
+        source: "gestao_central",
+        status: UPLOAD_STATUS[kind],
+      });
+      setUploadedDocuments((current) => [...current, uploaded]);
+      toast.success(`${pendingDocumentLabel(kind)} anexado ao frete.`);
+      await onDocumentsChanged?.();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Não foi possível anexar ${pendingDocumentLabel(kind).toLowerCase()}.`,
+      );
+    } finally {
+      setUploadingKind(null);
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,14 +185,19 @@ export function ManualMoveDialog({
       toast.error("Selecione a fonte da informação.");
       return;
     }
-    if (missingDocuments.length > 0 && !confirmDocuments) {
-      toast.error("Confirme os documentos informados por fonte externa.");
+    if (blocked) {
+      toast.error("Regularize os documentos da etapa antes de mover o frete.");
+      return;
+    }
+    const tons = parseTons(unloadedTons);
+    if (requirements?.unloadedTonsRequired && !tons) {
+      toast.error("Informe as toneladas descarregadas.");
       return;
     }
 
     const parsedDate = new Date(occurredAt);
-    if (Number.isNaN(parsedDate.getTime())) {
-      toast.error("Informe uma data e hora válidas.");
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() > Date.now() + 5 * 60_000) {
+      toast.error("Informe uma data e hora válidas, que não estejam no futuro.");
       return;
     }
 
@@ -129,10 +210,10 @@ export function ManualMoveDialog({
         informationSource,
         occurredAt: parsedDate.toISOString(),
         observation,
-        confirmDocuments,
+        unloadedTons: requirements?.unloadedTonsRequired ? tons : undefined,
       });
       await onApplied(updated);
-      toast.success(`${vehicle.plate} movido para ${targetMacroLabel}.`);
+      toast.success(`${vehicle.plate}: ${selectedTarget.label}.`);
       onOpenChange(false);
     } catch (error) {
       if (error instanceof WorkflowConflictError) {
@@ -152,20 +233,32 @@ export function ManualMoveDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Conciliação manual da etapa"
-      description="Movimentação auditada pela expedição"
+      description="Movimentação auditada pela expedição, quando o motorista não usa o app"
       size="lg"
       footer={
         <div className="flex w-full justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button type="submit" form="manual-freight-move-form" disabled={submitting}>
+          <Button
+            type="submit"
+            form="manual-freight-move-form"
+            disabled={submitting || blocked || !!uploadingKind}
+          >
             {submitting ? "Aplicando..." : "Confirmar movimentação"}
           </Button>
         </div>
       }
     >
       <form id="manual-freight-move-form" onSubmit={submit} className="space-y-4">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.pdf,.xml"
+          className="hidden"
+          onChange={(event) => void uploadMissingDocument(event)}
+        />
+
         <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2/55 p-4">
           <div className="min-w-0 flex-1">
             <div className="label-tiny">Veículo</div>
@@ -246,6 +339,23 @@ export function ManualMoveDialog({
           </div>
         </div>
 
+        {requirements?.unloadedTonsRequired && (
+          <div className="space-y-2">
+            <Label htmlFor="manual-move-unloaded-tons">Toneladas descarregadas</Label>
+            <Input
+              id="manual-move-unloaded-tons"
+              inputMode="decimal"
+              value={unloadedTons}
+              onChange={(event) => setUnloadedTons(event.target.value)}
+              placeholder="Ex.: 32,5"
+              required
+            />
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              No frete por tonelada, o valor final é calculado com esta quantidade.
+            </p>
+          </div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="manual-move-observation">Observação</Label>
           <Textarea
@@ -270,7 +380,7 @@ export function ManualMoveDialog({
           </div>
         )}
 
-        {movedBackward && (
+        {requirements?.backward && (
           <div className="flex items-start gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4">
             <History className="mt-0.5 size-5 shrink-0 text-blue-400" />
             <p className="text-[12px] leading-relaxed text-muted-foreground">
@@ -280,38 +390,70 @@ export function ManualMoveDialog({
           </div>
         )}
 
+        {requirements?.invoiceApprovalRequired && (
+          <div className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4">
+            <FileWarning className="mt-0.5 size-5 shrink-0 text-warning" />
+            <div>
+              <div className="text-[13px] font-extrabold">Nota fiscal em conferência</div>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                Confira e aprove a nota no detalhe do frete. O CT-e/MDF-e só é liberado depois da
+                aprovação.
+              </p>
+            </div>
+          </div>
+        )}
+
         {missingDocuments.length > 0 ? (
           <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4">
             <div className="flex items-start gap-3">
               <FileWarning className="mt-0.5 size-5 shrink-0 text-warning" />
               <div>
-                <div className="text-[13px] font-extrabold">Documento pendente</div>
+                <div className="text-[13px] font-extrabold">Documento obrigatório da etapa</div>
                 <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-                  {missingDocuments.map(pendingDocumentLabel).join(" e ")} não está vinculado ao
-                  frete atual. O card ficará sinalizado até o documento ser anexado.
+                  A movimentação manual não substitui os documentos exigidos. Anexe ao frete atual
+                  para continuar.
                 </p>
               </div>
             </div>
-            <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-warning/25 bg-background/30 p-3">
-              <Checkbox
-                checked={confirmDocuments}
-                onCheckedChange={(checked) => setConfirmDocuments(checked === true)}
-                className="mt-0.5"
-              />
-              <span className="text-[12px] leading-relaxed text-foreground/85">
-                Confirmo que a informação documental foi recebida por fonte externa e será
-                regularizada no mesmo frete.
-              </span>
-            </label>
+            <div className="mt-3 space-y-2">
+              {missingDocuments.map((kind) => {
+                const waitsApproval =
+                  kind === "cte_mdfe" && !!requirements?.invoiceApprovalRequired;
+                return (
+                  <div
+                    key={kind}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-warning/25 bg-background/30 p-3"
+                  >
+                    <span className="text-[12.5px] font-semibold text-foreground">
+                      {pendingDocumentLabel(kind)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!!uploadingKind || waitsApproval}
+                      onClick={() => chooseFile(kind)}
+                    >
+                      {uploadingKind === kind ? (
+                        <RefreshCw className="size-4 animate-spin" />
+                      ) : (
+                        <Upload className="size-4" />
+                      )}
+                      {uploadingKind === kind ? "Anexando..." : "Anexar"}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        ) : (
+        ) : !requirements?.invoiceApprovalRequired ? (
           <div className="flex items-start gap-3 rounded-2xl border border-success/25 bg-success/10 p-4">
             <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" />
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              Os documentos exigidos para a microetapa estão vinculados ao freight_id atual.
+              Os documentos exigidos para a microetapa estão vinculados ao frete atual.
             </p>
           </div>
-        )}
+        ) : null}
       </form>
     </Modal>
   );

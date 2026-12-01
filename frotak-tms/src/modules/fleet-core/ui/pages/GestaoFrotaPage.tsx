@@ -91,7 +91,6 @@ import {
   freightStageIndex,
   isFinalFreightStage,
   macroStageOfVehicle,
-  nextFreightStage,
   stageOfVehicle,
   stageFromLegacyStatus,
 } from "@/modules/fleet-core/domain/freightWorkflow";
@@ -103,6 +102,8 @@ import type {
   FreightTone,
 } from "@/modules/fleet-core/domain/freightWorkflow";
 import { useFleet } from "@/modules/fleet-core/container";
+import { nextDriverStepTarget } from "@/modules/fleet-core/domain/freightKanban";
+import type { ManualTargetCode } from "@/modules/fleet-core/domain/freightKanban";
 import { perfRender } from "@/lib/performance";
 import {
   getFinancialAccess,
@@ -582,7 +583,9 @@ export function GestaoFrotaPage() {
   const [manualMove, setManualMove] = useState<{
     vehicle: Vehicle;
     targetMacroStage: FreightMacroStageId;
+    initialTargetCode?: ManualTargetCode;
   } | null>(null);
+  const [documentsNonce, setDocumentsNonce] = useState(0);
   const [closeFreightDemand, setCloseFreightDemand] = useState<FreightDemand | null>(null);
   const [closeFreightReason, setCloseFreightReason] = useState("finalizado_pela_expedicao");
   const [closingFreight, setClosingFreight] = useState(false);
@@ -801,7 +804,7 @@ export function GestaoFrotaPage() {
     return () => {
       cancelled = true;
     };
-  }, [vehicles]);
+  }, [vehicles, documentsNonce]);
 
   const demands = useMemo<FreightDemand[]>(() => {
     return vehicles
@@ -1119,6 +1122,20 @@ export function GestaoFrotaPage() {
     setManualMove({ vehicle: demand, targetMacroStage: targetMacroStageId });
   };
 
+  // Passos do motorista (aceite, chegadas, carregamento, confirmação do CT-e, descarga) registrados
+  // pela Central quando o motorista não usa o app: sempre pela movimentação auditada, que exige os
+  // mesmos documentos do app.
+  const registerDriverStep = async (demand: FreightDemand) => {
+    const target = nextDriverStepTarget(demand);
+    if (!target) return;
+    setManualMove({
+      vehicle: demand,
+      targetMacroStage: target.macroStage,
+      initialTargetCode: target.code,
+    });
+  };
+
+  // Ações da própria expedição (nota anexada, nota aprovada).
   const advanceDemand = async (demand: FreightDemand, explicitNext?: FreightStageId) => {
     const result = await advanceFreightStageOperation({
       demand,
@@ -1145,7 +1162,7 @@ export function GestaoFrotaPage() {
     }
     if (!result.ok) return;
     toast.success("Etapa atualizada", {
-      description: `${demand.code} ? ${result.nextStage.label}`,
+      description: `${demand.code} → ${result.nextStage.label}`,
     });
   };
 
@@ -1171,6 +1188,11 @@ export function GestaoFrotaPage() {
   };
 
   const handleDocument = async (demand: FreightDemand, kind: DocumentKind, file: File) => {
+    // A expedição confere a nota e só então libera o CT-e/MDF-e (guia de módulos, etapa a etapa).
+    if (kind === "cte" && !isNoteApproved(demand)) {
+      toast.error("Aprove a nota fiscal antes de anexar o CT-e/MDF-e.");
+      return;
+    }
     const uploaded = await uploadFreightDocument({
       vehicleId: demand.id,
       freightId: demand.currentFreightId,
@@ -1214,9 +1236,12 @@ export function GestaoFrotaPage() {
   };
 
   const approveNote = async (demand: FreightDemand) => {
-    if (demand.documents.note?.id) {
-      await updateFreightDocumentStatus(demand.documents.note.id, "aprovado");
+    if (!demand.documents.note?.id) {
+      toast.error("Não há nota fiscal anexada a este frete para aprovar.");
+      return;
     }
+    await updateFreightDocumentStatus(demand.documents.note.id, "aprovado");
+    setDocumentsNonce((current) => current + 1);
     setDocumentsByVehicle((current) => ({
       ...current,
       [demand.id]: {
@@ -1230,6 +1255,13 @@ export function GestaoFrotaPage() {
             },
       },
     }));
+    // A nota enviada pelo app já deixa o frete em "aguardando CT-e"; aí só o documento muda.
+    if (demand.stage.id === "NOTA_APROVADA_AG_CTE") {
+      toast.success("Nota aprovada", {
+        description: "Anexe o CT-e/MDF-e para liberar o motorista.",
+      });
+      return;
+    }
     await advanceDemand(demand, "NOTA_APROVADA_AG_CTE");
   };
 
@@ -1237,6 +1269,8 @@ export function GestaoFrotaPage() {
     if (!demand.documents.note?.id) return;
 
     await updateFreightDocumentStatus(demand.documents.note.id, "rejeitado");
+    setDocumentsNonce((current) => current + 1);
+    // Mantém a etapa que o app do motorista usa para o reenvio da foto.
     await setVehicleStatus(demand.id, "aguardando-cte", "NOTA_APROVADA_AG_CTE");
     await recordFleetEvent({
       vehicleId: demand.id,
@@ -1318,6 +1352,10 @@ export function GestaoFrotaPage() {
     }
     if (form.freightPricingMode === "per_ton" && !parseFreightValue(form.freightTonPrice)) {
       toast.error("Informe o valor da tonelada.");
+      return;
+    }
+    if (form.freightPricingMode === "fixed" && !parseFreightValue(form.freightValue)) {
+      toast.error("Informe o valor do frete.");
       return;
     }
     if (
@@ -1405,6 +1443,10 @@ export function GestaoFrotaPage() {
       toast.error("Informe o valor da tonelada do frete em grupo.");
       return;
     }
+    if (groupForm.freightPricingMode === "fixed" && !parseFreightValue(groupForm.freightValue)) {
+      toast.error("Informe o valor do frete em grupo.");
+      return;
+    }
     if (groupForm.vehicleIds.length === 0) {
       toast.error("Selecione pelo menos um caminhão para o frete em grupo.");
       return;
@@ -1429,8 +1471,12 @@ export function GestaoFrotaPage() {
       return;
     }
 
-    try {
-      for (const resource of selectedResources) {
+    // Cada caminhão recebe o próprio frete. Uma falha não desfaz os já criados: o resultado
+    // parcial é informado com a placa e o motivo.
+    const created: AvailableDriverResource[] = [];
+    const failures: string[] = [];
+    for (const resource of selectedResources) {
+      try {
         await createFreightOperation({
           vehicleId: resource.vehicle.id,
           driverId: resource.driver!.id,
@@ -1453,21 +1499,31 @@ export function GestaoFrotaPage() {
           link,
           setVehicleStatus,
         });
+        created.push(resource);
+      } catch (error) {
+        failures.push(
+          `${resource.vehicle.plate}: ${error instanceof Error ? error.message : "falha ao criar"}`,
+        );
       }
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Não foi possível criar o frete em grupo.",
-      );
-      return;
     }
 
-    toast.success("Frete em grupo criado", {
-      description: `${selectedResources.length} caminhões atribuídos ao mesmo frete.`,
-    });
+    if (created.length === 0) {
+      toast.error("Nenhum frete do grupo foi criado.", { description: failures.join(" · ") });
+      return;
+    }
+    if (failures.length > 0) {
+      toast.warning(`${created.length} de ${selectedResources.length} fretes criados.`, {
+        description: `Não criados: ${failures.join(" · ")}`,
+      });
+    } else {
+      toast.success("Frete em grupo criado", {
+        description: `${created.length} caminhões, cada um com o próprio frete.`,
+      });
+    }
     const attachments = createAttachments;
     closeDemandPanel();
     await uploadCreateAttachments(
-      selectedResources.map((resource) => ({ vehicleId: resource.vehicle.id, files: attachments })),
+      created.map((resource) => ({ vehicleId: resource.vehicle.id, files: attachments })),
     );
   };
 
@@ -1847,7 +1903,7 @@ export function GestaoFrotaPage() {
             activeDriverIds={activeDriverIds}
             activeTrailerIds={activeTrailerIds}
             assetAssignmentMode={assetAssignmentMode}
-            onAdvance={advanceDemand}
+            onAdvance={registerDriverStep}
             onFinalCommand={setFinalCommand}
             onDocument={handleDocument}
             onApproveNote={approveNote}
@@ -1880,10 +1936,12 @@ export function GestaoFrotaPage() {
             <Button
               onClick={async () => {
                 if (editing) {
+                  // Status do veículo e etapa do frete são informações distintas: com frete
+                  // ativo, a etapa só muda pela movimentação manual auditada.
                   await setVehicleStatus(
                     editing.id,
                     editStatusValue,
-                    stageFromLegacyStatus(editStatusValue),
+                    editing.currentFreightId ? undefined : stageFromLegacyStatus(editStatusValue),
                   );
                   setEditStatusId(null);
                 }
@@ -1915,6 +1973,7 @@ export function GestaoFrotaPage() {
         open={!!manualMove}
         vehicle={manualMove?.vehicle ?? null}
         targetMacroStage={manualMove?.targetMacroStage ?? null}
+        initialTargetCode={manualMove?.initialTargetCode ?? null}
         documents={freightDocuments}
         onOpenChange={(open) => {
           if (!open) setManualMove(null);
@@ -1923,6 +1982,7 @@ export function GestaoFrotaPage() {
           await loadAll({ force: true, silent: true });
         }}
         onConflict={() => loadAll({ force: true, silent: true })}
+        onDocumentsChanged={() => setDocumentsNonce((current) => current + 1)}
       />
 
       <Modal
@@ -2859,7 +2919,8 @@ function GroupFreightWorkspace({
     recipient?.state,
     form.freightPricingMode === "fixed" ? freightValue : undefined,
   );
-  const hasPricingValue = form.freightPricingMode === "per_ton" ? Boolean(freightTonPrice) : true;
+  const hasPricingValue =
+    form.freightPricingMode === "per_ton" ? Boolean(freightTonPrice) : Boolean(freightValue);
   const validCreate =
     !!form.senderId &&
     !!form.recipientId &&
@@ -3479,7 +3540,9 @@ function DemandWorkspace({
     !!currentForm.productId &&
     !!currentForm.freightPaymentType &&
     (!manualAssetAssignment || Boolean(currentForm.trailerId)) &&
-    (currentForm.freightPricingMode === "fixed" || Boolean(freightTonPrice)) &&
+    (currentForm.freightPricingMode === "fixed"
+      ? Boolean(freightValue)
+      : Boolean(freightTonPrice)) &&
     isVehicleAvailableForFreightMode(selectedVehicle, assetAssignmentMode);
 
   const selectVehicle = (vehicleId: string) => {
@@ -3899,6 +3962,7 @@ function DemandStageSection({
       >
         <AwaitingCtePanel
           demand={demand}
+          onDocument={onDocument}
           onApproveNote={onApproveNote}
           onRejectNote={onRejectNote}
         />
@@ -3932,7 +3996,10 @@ function DemandStageSection({
         title="Aguardando motorista"
         subtitle="CT-e/MDF-e enviado. O motorista precisa confirmar o recebimento no app."
       >
-        <DocumentPanel demand={demand} kind="cte" />
+        <div className="space-y-3">
+          <DocumentPanel demand={demand} kind="cte" />
+          <StageActionPanel demand={demand} onAdvance={onAdvance} onFinalCommand={onFinalCommand} />
+        </div>
       </Block>
     );
   }
@@ -4045,7 +4112,7 @@ function FreightSummaryPanel({
   const product = products.find((item) => item.id === form.productId);
   const freightValue = parseFreightValue(form.freightValue);
   const freightTonPrice = parseFreightValue(form.freightTonPrice);
-  const next = demand ? nextFreightStage(demand.stage.id) : null;
+  const driverStep = demand ? nextDriverStepTarget(demand) : null;
   const summaryDriver = mode === "create" ? driver : demand?.driver;
   const whatsappUrl = buildWhatsAppUrl(summaryDriver?.phone);
 
@@ -4137,14 +4204,12 @@ function FreightSummaryPanel({
               </div>
             ) : (
               <div className="space-y-2">
-                <Button
-                  className="mt-2 h-12 w-full"
-                  disabled={!next}
-                  onClick={() => demand && onAdvance?.(demand)}
-                >
-                  {next ? freightStageById(next).nextAction : "Frete finalizado"}
-                  <ArrowRight className="size-4" />
-                </Button>
+                {driverStep ? (
+                  <Button className="mt-2 h-12 w-full" onClick={() => onAdvance?.(demand)}>
+                    Registrar: {driverStep.label}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                ) : null}
                 {whatsappUrl ? (
                   <a
                     href={whatsappUrl}
@@ -4179,7 +4244,7 @@ function StageActionPanel({
   onAdvance?: (demand: FreightDemand, explicitNext?: FreightStageId) => Promise<void>;
   onFinalCommand?: (demand: FreightDemand, command: FinalCommand) => Promise<void>;
 }) {
-  const next = nextFreightStage(demand.stage.id);
+  const driverStep = nextDriverStepTarget(demand);
   if (canShowFinalCommands(demand)) {
     return (
       <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
@@ -4214,12 +4279,16 @@ function StageActionPanel({
         </span>
         <p className="mt-3 text-[13px] text-muted-foreground">{demand.stage.description}</p>
         <div className="mt-3 text-[12px] font-semibold text-foreground">
-          Próximo passo: {next ? freightStageById(next).label : "operação concluída"}
+          {driverStep
+            ? `Próximo passo do motorista: ${driverStep.label}. Sem o app, registre com a fonte da informação.`
+            : "Sem passo do motorista pendente nesta etapa."}
         </div>
       </div>
-      <Button disabled={!next} onClick={() => onAdvance?.(demand)} className="h-11">
-        {next ? demand.stage.nextAction : "Finalizado"}
-      </Button>
+      {driverStep ? (
+        <Button onClick={() => onAdvance?.(demand)} className="h-11">
+          Registrar etapa
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -4252,9 +4321,7 @@ function DocumentPanel({
         ].join("\n")
       : undefined;
   const whatsappUrl = kind === "cte" ? buildWhatsAppUrl(demand.driver?.phone, driverMessage) : null;
-  const cteReady =
-    freightStageIndex(demand.stage.id) >= freightStageIndex("NOTA_APROVADA_AG_CTE") ||
-    demand.documents.note?.status === "aprovado";
+  const cteReady = isNoteApproved(demand);
   const enabled =
     kind === "note"
       ? freightStageIndex(demand.stage.id) >= freightStageIndex("AGUARDANDO_NOTA")
@@ -4389,8 +4456,9 @@ function AwaitingCtePanel({
   const noteIsImage = Boolean(note?.mimeType?.startsWith("image/") && note?.url);
   const noteStatus = String(note?.status ?? "").toLowerCase();
   const noteRejected = ["rejeitado", "rejected"].includes(noteStatus);
-  const noteApproved =
-    !noteRejected && (noteStatus === "aprovado" || demand.stage.id === "NOTA_APROVADA_AG_CTE");
+  // Aprovada só pela conferência da expedição. A nota enviada pelo app chega em "aguardando CT-e"
+  // ainda em conferência e precisa ser aprovada antes do CT-e/MDF-e.
+  const noteApproved = isNoteApproved(demand);
 
   return (
     <div className="space-y-4">
@@ -4452,9 +4520,16 @@ function AwaitingCtePanel({
 
       {noteApproved ? (
         <DocumentPanel demand={demand} kind="cte" onDocument={onDocument} />
-      ) : noteRejected ? (
-        <div className="rounded-2xl border border-border bg-surface-2/45 p-4 text-[12.5px] text-muted-foreground">
-          Nota reprovada. Aguarde o motorista reenviar a foto ou informar envio por email.
+      ) : noteRejected || !note ? (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-border bg-surface-2/45 p-4 text-[12.5px] text-muted-foreground">
+            {noteRejected
+              ? "Nota reprovada. Aguarde o motorista reenviar a foto ou anexe a nota recebida por outro canal."
+              : "Sem nota fiscal neste frete. Anexe a nota recebida para conferência."}
+          </div>
+          {onDocument ? (
+            <DocumentPanel demand={demand} kind="note" onDocument={onDocument} />
+          ) : null}
         </div>
       ) : (
         <div className="rounded-2xl border border-border bg-surface-2/45 p-4 text-[12.5px] text-muted-foreground">
@@ -4977,8 +5052,13 @@ function isDriverAvailableForFreightMode(
   return isDriverAvailable(driver, vehicleId, activeDriverIds);
 }
 
+function isNoteApproved(demand: Pick<FreightDemand, "documents">) {
+  return demand.documents.note?.status === "aprovado";
+}
+
 function noteLabel(demand: FreightDemand) {
   if (demand.documents.note?.status === "aprovado") return "Aprovada";
+  if (demand.documents.note?.status === "rejeitado") return "Reprovada";
   if (demand.documents.note) return "Em conferência";
   return "Pendente";
 }
@@ -5047,6 +5127,12 @@ function microStatusOf(
     }
     if (documents.note?.resentAfterRejection) {
       return { label: "Nota reenviada", tone: "warning", urgent: true };
+    }
+    if (!documents.note) {
+      return { label: "Aguardando nota", tone: "warning", urgent: true };
+    }
+    if (documents.note.status !== "aprovado") {
+      return { label: "Nota em conferência", tone: "warning", urgent: true };
     }
     return documents.cte
       ? { label: "Aguardando confirmação", tone: "info" }

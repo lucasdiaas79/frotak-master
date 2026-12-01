@@ -118,7 +118,8 @@ export interface ManualFreightMoveInput {
   informationSource: string;
   occurredAt: string;
   observation?: string;
-  confirmDocuments: boolean;
+  /** Toneladas descarregadas, exigidas ao concluir a descarga. */
+  unloadedTons?: number;
 }
 
 // positions

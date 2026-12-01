@@ -758,13 +758,18 @@ export function createFleetStore(deps: FleetStoreDeps) {
                     driverId,
                     trailerId: trailerIds[0] ?? trailerId,
                     trailerIds,
-                    senderId: extras?.senderId,
-                    recipientId: extras?.recipientId,
-                    productId: extras?.productId,
-                    freightValue: extras?.freightValue,
-                    freightPricingMode: extras?.freightPricingMode ?? "fixed",
-                    freightTonPrice: extras?.freightTonPrice,
-                    unloadedTons: undefined,
+                    // Sem dados de frete, é só vinculação de recursos: o frete atual fica como está.
+                    ...(extras?.senderId || extras?.recipientId || extras?.productId
+                      ? {
+                          senderId: extras.senderId,
+                          recipientId: extras.recipientId,
+                          productId: extras.productId,
+                          freightValue: extras.freightValue,
+                          freightPricingMode: extras.freightPricingMode ?? "fixed",
+                          freightTonPrice: extras.freightTonPrice,
+                          unloadedTons: undefined,
+                        }
+                      : {}),
                     updatedAt: new Date().toISOString(),
                   }
                 : vehicle,

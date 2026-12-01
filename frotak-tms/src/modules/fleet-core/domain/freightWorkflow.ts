@@ -105,7 +105,9 @@ export const FREIGHT_STAGES: FreightStage[] = [
     shortLabel: "Finalizada",
     description: "Frete concluído e aguardando comando ou retorno.",
     nextAction: "Frete finalizado",
-    legacyStatus: "rota-retornando",
+    // Igual ao app do motorista: a descarga concluída aguarda o comando da Central
+    // (retorno ou novo frete). "rota-retornando" só depois de "Solicitar retorno".
+    legacyStatus: "parado-aguardando-comando",
     tone: "muted",
   },
 ];

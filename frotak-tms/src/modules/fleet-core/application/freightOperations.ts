@@ -141,17 +141,42 @@ export async function createFreightOperation(input: {
       paymentTermDays: input.paymentTermDays ?? null,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("FREIGHT_PAYMENT_TYPE_REQUIRED")) {
-      throw new Error("Selecione se o frete é CIF ou FOB.");
-    }
-    if (message.includes("FREIGHT_BILLING_PARTNER_NOT_MAPPED")) {
-      throw new Error("Não foi possível identificar o pagador deste frete.");
-    }
-    if (message.includes("FREIGHT_TON_PRICE_REQUIRED")) {
-      throw new Error("Informe o valor da tonelada para frete por tonelada.");
-    }
+    const message = freightCreationErrorMessage(error);
+    if (message) throw new Error(message);
     throw error;
   }
+  // O banco atualizado já cria o frete aguardando aceite na mesma transação; a chamada abaixo
+  // mantém o mesmo resultado em bancos que ainda não receberam a migration 202611300001.
   await input.setVehicleStatus(input.vehicleId, "aguardando-motorista", "DISPONIVEL");
+}
+
+const FREIGHT_CREATION_ERRORS: Record<string, string> = {
+  FREIGHT_PAYMENT_TYPE_REQUIRED: "Selecione se o frete é CIF ou FOB.",
+  FREIGHT_BILLING_PARTNER_NOT_MAPPED: "Não foi possível identificar o pagador deste frete.",
+  FREIGHT_BILLING_PARTY_REQUIRED: "Não foi possível identificar o pagador deste frete.",
+  FREIGHT_TON_PRICE_REQUIRED: "Informe o valor da tonelada para frete por tonelada.",
+  FREIGHT_FIXED_VALUE_REQUIRED: "Informe o valor do frete.",
+  FREIGHT_PRICING_MODE_INVALID: "Escolha se o frete é por valor fixo ou por tonelada.",
+  FREIGHT_ORIGIN_AND_DESTINATION_REQUIRED: "Selecione o remetente e o destinatário do frete.",
+  FREIGHT_PRODUCT_REQUIRED: "Selecione o produto do frete.",
+  FREIGHT_DRIVER_REQUIRED: "Selecione o motorista do frete.",
+  FREIGHT_DRIVER_INACTIVE: "O motorista selecionado está inativo.",
+  FREIGHT_DRIVER_BUSY: "O motorista já está em outro frete em andamento.",
+  FREIGHT_TRAILER_BUSY: "A caçamba já está em outro frete em andamento.",
+  FREIGHT_VEHICLE_BUSY:
+    "Este veículo já tem um frete ativo. Encerre-o ou use o tiro longo para adicionar fretes.",
+  FREIGHT_VEHICLE_UNAVAILABLE: "O veículo está quebrado ou em manutenção.",
+  FINANCIAL_INVALID_PAYMENT_TERM_DAYS: "O prazo de pagamento não pode ser negativo.",
+};
+
+/** Traduz o código devolvido pelo banco ao criar frete. Devolve null para erros desconhecidos. */
+export function freightCreationErrorMessage(error: unknown): string | null {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error && "message" in error
+        ? String((error as { message: unknown }).message)
+        : String(error);
+  const code = Object.keys(FREIGHT_CREATION_ERRORS).find((key) => message.includes(key));
+  return code ? FREIGHT_CREATION_ERRORS[code] : null;
 }

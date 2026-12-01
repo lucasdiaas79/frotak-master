@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { vehicleFromRow } from "@/modules/fleet-core/infrastructure/mappers";
-import type { ManualTargetCode } from "@/modules/fleet-core/domain/freightKanban";
+import { manualMoveErrorMessage } from "@/modules/fleet-core/domain/freightKanban";
 import type { Vehicle } from "@/lib/types";
 import {
   WorkflowConflictError,
@@ -16,18 +16,23 @@ export async function manualMoveFreightCard(input: ManualFreightMoveInput): Prom
     p_information_source: input.informationSource,
     p_occurred_at: input.occurredAt,
     p_observation: input.observation?.trim() || null,
-    p_confirm_documents: input.confirmDocuments,
     p_metadata: {
       requestedFrom: "fleet-kanban",
       clientWorkflowVersion: input.vehicle.workflowVersion,
     },
+    p_unloaded_tons: input.unloadedTons ?? null,
   });
 
   if (error) {
-    if (error.code === "40001" || error.message.toLowerCase().includes("atualizado")) {
-      throw new WorkflowConflictError(error.message);
+    if (error.code === "40001" || error.message.includes("MANUAL_MOVE_CONFLICT")) {
+      throw new WorkflowConflictError();
     }
-    throw new Error(error.message);
+    if (error.code === "PGRST202") {
+      throw new Error(
+        "A movimentação manual ainda não está disponível neste banco. Aplique a migration 202611300001.",
+      );
+    }
+    throw new Error(manualMoveErrorMessage(error.message));
   }
 
   return vehicleFromRow(Array.isArray(data) ? data[0] : data);

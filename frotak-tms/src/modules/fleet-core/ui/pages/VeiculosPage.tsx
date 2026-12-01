@@ -186,31 +186,35 @@ export function VeiculosPage() {
           : editing.situation === "disponivel-oficina"
             ? "disponivel-oficina"
             : editing.status,
-      freightStage: isAvailableVehicleSituation(editing.situation)
-        ? "DISPONIVEL"
-        : stageFromLegacyStatus(editing.status),
+      // Com frete ativo, a etapa é do frete e não muda pelo cadastro do veículo.
+      freightStage: original?.currentFreightId
+        ? original.freightStage
+        : isAvailableVehicleSituation(editing.situation)
+          ? "DISPONIVEL"
+          : stageFromLegacyStatus(editing.status),
     };
     const desiredDriverId = manualFreightAssetMode ? undefined : normalized.driverId;
-    const saved = await upsertVehicle({
-      ...normalized,
-      driverId: manualFreightAssetMode ? undefined : original?.driverId,
-    });
-    if (!manualFreightAssetMode && (original?.driverId ?? "") !== (normalized.driverId ?? "")) {
-      await link(saved.id, desiredDriverId, saved.trailerId, {
-        trailerIds: saved.trailerIds,
-        senderId: saved.senderId,
-        recipientId: saved.recipientId,
-        freightValue: saved.freightValue,
+    try {
+      const saved = await upsertVehicle({
+        ...normalized,
+        driverId: manualFreightAssetMode ? undefined : original?.driverId,
       });
+      if (!manualFreightAssetMode && (original?.driverId ?? "") !== (normalized.driverId ?? "")) {
+        // Só troca o motorista: origem, destino e valor do frete ativo ficam como estão.
+        await link(saved.id, desiredDriverId, saved.trailerId, { trailerIds: saved.trailerIds });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar o veículo.");
+      return;
     }
-    toast.success("Ve?culo salvo");
+    toast.success("Veículo salvo");
     setEditing(null);
   };
 
   const onDelete = () => {
     if (!deleting) return;
     deleteVehicle(deleting.id);
-    toast.success("Ve?culo removido");
+    toast.success("Veículo removido");
     setDeleting(null);
   };
 
@@ -653,7 +657,7 @@ export function VeiculosPage() {
       <Modal
         open={!!viewing}
         onOpenChange={(o) => !o && setViewing(null)}
-        title={`Ve?culo ${viewing?.plate ?? ""}`}
+        title={`Veículo ${viewing?.plate ?? ""}`}
       >
         {viewing && (
           <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2">

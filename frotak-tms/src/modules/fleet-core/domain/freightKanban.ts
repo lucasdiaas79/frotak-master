@@ -1,7 +1,7 @@
 import type { FreightDocument, Vehicle, VehicleFreightStage, VehicleStatus } from "@/lib/types";
 import type { FreightMacroStageId } from "@/modules/fleet-core/domain/freightWorkflow";
 
-export type PendingFreightDocument = "nota_fiscal" | "cte_mdfe";
+export type PendingFreightDocument = "nota_fiscal" | "cte_mdfe" | "comprovante_descarga";
 
 export type ManualTargetCode =
   | "WAITING_DRIVER"
@@ -27,6 +27,7 @@ export interface ManualTargetOption {
   requiredDocuments: PendingFreightDocument[];
 }
 
+// Espelha private.manual_freight_targets no banco (migration 202611300001).
 export const MANUAL_TARGET_OPTIONS: ManualTargetOption[] = [
   {
     code: "WAITING_DRIVER",
@@ -155,8 +156,9 @@ export function manualTargetByCode(code: ManualTargetCode) {
   return target;
 }
 
+// Espelha private.freight_workflow_rank no banco.
 export function currentWorkflowRank(vehicle: Pick<Vehicle, "freightStage" | "status">): number {
-  if (vehicle.freightStage === "DISPONIVEL") return 0;
+  if (!vehicle.freightStage || vehicle.freightStage === "DISPONIVEL") return 0;
   if (vehicle.freightStage === "EM_ROTA_CARREGAR") {
     return vehicle.status === "rota-carregar" ? 1 : 2;
   }
@@ -170,25 +172,123 @@ export function currentWorkflowRank(vehicle: Pick<Vehicle, "freightStage" | "sta
   return 9;
 }
 
-export function missingDocumentsForTarget(
-  vehicle: Pick<Vehicle, "currentFreightId">,
+const INACTIVE_DOCUMENT_STATUSES = ["rejeitado", "rejected", "deleted", "excluido"];
+const RECEIPT_KINDS = ["comprovante_entrega", "comprovante_descarga", "canhoto", "recibo"];
+const INVOICE_APPROVAL_RANK = 5;
+const COMPLETION_RANK = 9;
+
+export interface ManualMoveRequirements {
+  /** Documentos que faltam no frete atual para avançar até a microetapa. */
+  missingDocuments: PendingFreightDocument[];
+  /** A nota existe, mas precisa ser aprovada no detalhe do frete antes de passar da conferência. */
+  invoiceApprovalRequired: boolean;
+  /** Concluir a descarga pede as toneladas descarregadas. */
+  unloadedTonsRequired: boolean;
+  backward: boolean;
+}
+
+/**
+ * Exigências para mover o card manualmente (sem o app do motorista). Espelha
+ * public.manual_move_freight_card: avançar continua sujeito aos documentos da etapa; voltar,
+ * por ser correção, não exige documento.
+ */
+export function manualMoveRequirements(
+  vehicle: Pick<Vehicle, "currentFreightId" | "freightStage" | "status">,
   target: ManualTargetOption,
   documents: FreightDocument[],
-): PendingFreightDocument[] {
+): ManualMoveRequirements {
+  const currentRank = currentWorkflowRank(vehicle);
+  const backward = target.rank < currentRank;
+  if (target.rank <= currentRank) {
+    return {
+      missingDocuments: [],
+      invoiceApprovalRequired: false,
+      unloadedTonsRequired: false,
+      backward,
+    };
+  }
+
   const currentDocuments = documents.filter(
     (document) =>
       document.freightId === vehicle.currentFreightId &&
-      !["rejeitado", "rejected", "deleted", "excluido"].includes(document.status),
+      !INACTIVE_DOCUMENT_STATUSES.includes(String(document.status ?? "").toLowerCase()),
   );
-  const hasInvoice = currentDocuments.some((document) => document.kind === "nota_fiscal");
+  const invoices = currentDocuments.filter((document) => document.kind === "nota_fiscal");
   const hasCte = currentDocuments.some(
     (document) => document.kind === "cte" || document.kind === "cte_mdfe",
   );
+  const hasReceipt = currentDocuments.some((document) => RECEIPT_KINDS.includes(document.kind));
+  const completing = target.rank >= COMPLETION_RANK && currentRank < COMPLETION_RANK;
 
-  return target.requiredDocuments.filter((kind) => {
-    if (kind === "nota_fiscal") return !hasInvoice;
-    return !hasCte;
-  });
+  const missingDocuments: PendingFreightDocument[] = [];
+  if (target.requiredDocuments.includes("nota_fiscal") && invoices.length === 0) {
+    missingDocuments.push("nota_fiscal");
+  }
+  if (target.requiredDocuments.includes("cte_mdfe") && !hasCte) {
+    missingDocuments.push("cte_mdfe");
+  }
+  if (completing && !hasReceipt) missingDocuments.push("comprovante_descarga");
+
+  return {
+    missingDocuments,
+    invoiceApprovalRequired:
+      invoices.length > 0 &&
+      target.rank >= INVOICE_APPROVAL_RANK &&
+      currentRank < INVOICE_APPROVAL_RANK &&
+      !invoices.some((document) => document.status === "aprovado"),
+    unloadedTonsRequired: completing,
+    backward,
+  };
+}
+
+export function missingDocumentsForTarget(
+  vehicle: Pick<Vehicle, "currentFreightId" | "freightStage" | "status">,
+  target: ManualTargetOption,
+  documents: FreightDocument[],
+): PendingFreightDocument[] {
+  return manualMoveRequirements(vehicle, target, documents).missingDocuments;
+}
+
+// Passos que o motorista confirma no app ou no link. Sem o app, a Central registra cada um pela
+// movimentação auditada. Nota, aprovação e CT-e são ações da própria Central e têm botão próprio.
+const DRIVER_STEP_CODES: ManualTargetCode[] = [
+  "LOADING_ROUTE",
+  "LOADING_AT_ORIGIN",
+  "WAITING_INVOICE",
+  "DELIVERY_ROUTE",
+  "AT_DESTINATION",
+  "DELIVERY_COMPLETED",
+];
+
+export function nextDriverStepTarget(
+  vehicle: Pick<Vehicle, "currentFreightId" | "freightStage" | "status">,
+): ManualTargetOption | null {
+  if (!vehicle.currentFreightId) return null;
+  const nextRank = currentWorkflowRank(vehicle) + 1;
+  const target = MANUAL_TARGET_OPTIONS.find((candidate) => candidate.rank === nextRank);
+  return target && DRIVER_STEP_CODES.includes(target.code) ? target : null;
+}
+
+const MANUAL_MOVE_ERRORS: Record<string, string> = {
+  MANUAL_MOVE_REASON_REQUIRED: "Informe um motivo com pelo menos 8 caracteres.",
+  MANUAL_MOVE_SOURCE_REQUIRED: "Selecione a fonte da informação.",
+  MANUAL_MOVE_OCCURRED_AT_INVALID: "Informe uma data e hora válidas, que não estejam no futuro.",
+  MANUAL_MOVE_TARGET_INVALID: "Microetapa de destino inválida.",
+  MANUAL_MOVE_FREIGHT_NOT_ACTIVE: "Este veículo não tem frete ativo para mover.",
+  MANUAL_MOVE_SAME_STAGE: "O frete já está nesta microetapa.",
+  MANUAL_MOVE_INVOICE_REQUIRED: "Anexe a nota fiscal deste frete antes de avançar.",
+  MANUAL_MOVE_INVOICE_APPROVAL_REQUIRED:
+    "Aprove a nota fiscal no detalhe do frete antes de liberar o CT-e/MDF-e.",
+  MANUAL_MOVE_CTE_REQUIRED: "Anexe o CT-e/MDF-e deste frete antes de avançar.",
+  MANUAL_MOVE_RECEIPT_REQUIRED: "Anexe o canhoto ou comprovante de descarga antes de concluir.",
+  MANUAL_MOVE_UNLOADED_TONS_REQUIRED:
+    "Informe as toneladas descarregadas para concluir a descarga.",
+  FREIGHT_TON_PRICE_REQUIRED: "O frete por tonelada está sem o valor da tonelada.",
+};
+
+export function manualMoveErrorMessage(message: string) {
+  const code = Object.keys(MANUAL_MOVE_ERRORS).find((key) => message.includes(key));
+  return code ? MANUAL_MOVE_ERRORS[code] : message;
 }
 
 export function skippedTargetLabels(
@@ -203,5 +303,7 @@ export function skippedTargetLabels(
 }
 
 export function pendingDocumentLabel(kind: PendingFreightDocument) {
-  return kind === "nota_fiscal" ? "Nota fiscal" : "CT-e/MDF-e";
+  if (kind === "nota_fiscal") return "Nota fiscal";
+  if (kind === "cte_mdfe") return "CT-e/MDF-e";
+  return "Canhoto/comprovante de descarga";
 }
