@@ -194,13 +194,22 @@ export function VeiculosPage() {
           : stageFromLegacyStatus(editing.status),
     };
     const desiredDriverId = manualFreightAssetMode ? undefined : normalized.driverId;
+    const driverChanged =
+      !manualFreightAssetMode && (original?.driverId ?? "") !== (normalized.driverId ?? "");
+    // Em frete ativo, o motorista é parte da atribuição do frete: a troca pelo cadastro poderia
+    // apagar origem e destino em bancos sem a migration 202611300001.
+    if (driverChanged && original?.currentFreightId) {
+      toast.error(
+        "Este veículo está em um frete ativo. Troque o motorista depois de encerrar o frete.",
+      );
+      return;
+    }
     try {
       const saved = await upsertVehicle({
         ...normalized,
         driverId: manualFreightAssetMode ? undefined : original?.driverId,
       });
-      if (!manualFreightAssetMode && (original?.driverId ?? "") !== (normalized.driverId ?? "")) {
-        // Só troca o motorista: origem, destino e valor do frete ativo ficam como estão.
+      if (driverChanged) {
         await link(saved.id, desiredDriverId, saved.trailerId, { trailerIds: saved.trailerIds });
       }
     } catch (error) {

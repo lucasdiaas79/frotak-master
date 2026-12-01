@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   MANUAL_TARGET_OPTIONS,
   currentWorkflowRank,
+  legacyManualMoveStatus,
   manualMoveErrorMessage,
   manualMoveRequirements,
   manualTargetByCode,
@@ -189,4 +190,21 @@ test("descarga concluída aguarda comando da Central, sem marcar retorno", async
     },
   });
   assert.deepEqual(calls, [["v1", "parado-aguardando-comando", "ENTREGA_FINALIZADA"]]);
+});
+
+test("banco sem a função nova avança pelo caminho antigo com o motivo no evento", () => {
+  assert.deepEqual(
+    legacyManualMoveStatus({
+      targetCode: "DELIVERY_COMPLETED",
+      reason: " Destinatário confirmou ",
+      informationSource: "destinatario",
+      unloadedTons: 30,
+    }),
+    {
+      status: "parado-aguardando-comando",
+      freightStage: "ENTREGA_FINALIZADA",
+      description:
+        "Etapa ajustada pela expedição: Descarga concluída, aguardando comando. Motivo: Destinatário confirmou (fonte: destinatario). Toneladas informadas: 30.",
+    },
+  );
 });

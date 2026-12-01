@@ -291,6 +291,22 @@ export function manualMoveErrorMessage(message: string) {
   return code ? MANUAL_MOVE_ERRORS[code] : message;
 }
 
+/** Avanço pelo caminho antigo (set_vehicle_status) quando o banco não tem a função nova. */
+export function legacyManualMoveStatus(input: {
+  targetCode: ManualTargetCode;
+  reason: string;
+  informationSource: string;
+  unloadedTons?: number;
+}) {
+  const target = manualTargetByCode(input.targetCode);
+  const tons = input.unloadedTons ? ` Toneladas informadas: ${input.unloadedTons}.` : "";
+  return {
+    status: target.status,
+    freightStage: target.freightStage,
+    description: `Etapa ajustada pela expedição: ${target.label}. Motivo: ${input.reason.trim()} (fonte: ${input.informationSource}).${tons}`,
+  };
+}
+
 export function skippedTargetLabels(
   vehicle: Pick<Vehicle, "freightStage" | "status">,
   target: ManualTargetOption,
