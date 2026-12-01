@@ -172,7 +172,6 @@ import { cn } from "@/lib/utils";
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const date = new Intl.DateTimeFormat("pt-BR");
 const today = () => new Date().toISOString().slice(0, 10);
-const monthStart = () => `${today().slice(0, 7)}-01`;
 
 function useFinancialAccess() {
   const [access, setAccess] = useState<FinancialAccess | null>(null);
@@ -2376,13 +2375,15 @@ type TitleFilters = {
   min: string;
   max: string;
 };
+// Sem período por padrão: o filtro de datas recorta pelo vencimento, e "1º do mês até hoje"
+// escondia os títulos a vencer (ex.: frete a prazo) e zerava saldo aberto e próximos 7 dias.
 const initialFilters = (): TitleFilters => ({
   search: "",
   status: "all",
   origin: "all",
   partner: "all",
-  start: monthStart(),
-  end: today(),
+  start: "",
+  end: "",
   category: "all",
   center: "all",
   min: "",
@@ -2589,8 +2590,8 @@ function TitlesContent({
     filters.status !== "all" ||
     filters.origin !== "all" ||
     filters.partner !== "all" ||
-    filters.start !== monthStart() ||
-    filters.end !== today() ||
+    filters.start !== "" ||
+    filters.end !== "" ||
     filters.category !== "all" ||
     filters.center !== "all" ||
     filters.min !== "" ||
