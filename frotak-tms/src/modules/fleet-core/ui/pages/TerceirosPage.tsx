@@ -67,7 +67,7 @@ function saveErrorMessage(error: unknown) {
           ? error
           : "";
   if (/ownership/i.test(message))
-    return "O banco ainda não tem o campo de terceiros. Aplique a migration 202611260002 e tente de novo.";
+    return "O banco ainda não tem o campo de terceiros. Aplique a migration 202611260003 e tente de novo.";
   return message || "Não foi possível salvar o terceiro.";
 }
 
@@ -88,16 +88,14 @@ export function TerceirosPage() {
 
   const thirdVehicles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return vehicles
-      .filter(isThirdParty)
-      .filter((vehicle) => {
-        if (!term) return true;
-        const driver = vehicle.driverId ? driversById.get(vehicle.driverId) : undefined;
-        return (
-          vehicle.plate.toLowerCase().includes(term) ||
-          (driver?.name.toLowerCase().includes(term) ?? false)
-        );
-      });
+    return vehicles.filter(isThirdParty).filter((vehicle) => {
+      if (!term) return true;
+      const driver = vehicle.driverId ? driversById.get(vehicle.driverId) : undefined;
+      return (
+        vehicle.plate.toLowerCase().includes(term) ||
+        (driver?.name.toLowerCase().includes(term) ?? false)
+      );
+    });
   }, [vehicles, search, driversById]);
 
   const looseThirdDrivers = useMemo(
@@ -117,7 +115,8 @@ export function TerceirosPage() {
     if (driver && driver.ownership !== ownership) await upsertDriver({ ...driver, ownership });
     for (const trailerId of vehicleTrailerIds(vehicle)) {
       const trailer = trailersById.get(trailerId);
-      if (trailer && trailer.ownership !== ownership) await upsertTrailer({ ...trailer, ownership });
+      if (trailer && trailer.ownership !== ownership)
+        await upsertTrailer({ ...trailer, ownership });
     }
   }
 
@@ -280,7 +279,7 @@ export function TerceirosPage() {
           <p className="font-bold text-foreground">Cadastro de terceiros ainda não liberado</p>
           <p className="mt-1 text-muted-foreground">
             O banco ainda não tem o campo que separa frota própria de terceiros. Depois de aplicar a
-            migration 202611260002 esta tela passa a funcionar.
+            migration 202611260003 esta tela passa a funcionar.
           </p>
         </section>
       )}

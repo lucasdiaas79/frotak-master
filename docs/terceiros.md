@@ -8,7 +8,7 @@ Kanban, o link do motorista e o faturamento. Feito em 2026-11-26.
 | Etapa | Onde | O quê |
 |---|---|---|
 | 1. Cadastro | TMS > **Terceiros** (`/terceiros`, `frotak-tms/src/modules/fleet-core/ui/pages/TerceirosPage.tsx`) | Cadastra ou marca motorista, cavalo e carreta como terceiro. Tudo que já existia fica como frota própria |
-| 2. Banco | `supabase/migrations/202611260002_fleet_ownership_third_party.sql` | Coluna `ownership` (`propria` ou `terceiro`) em `vehicles`, `drivers` e `trailers`. Frete e histórico guardam a propriedade do veículo no momento do frete (trigger), e o frete ativo acompanha uma troca de cadastro |
+| 2. Banco | `supabase/migrations/202611260003_fleet_ownership_third_party.sql` | Coluna `ownership` (`propria` ou `terceiro`) em `vehicles`, `drivers` e `trailers`. Frete e histórico guardam a propriedade do veículo no momento do frete (trigger), e o frete ativo acompanha uma troca de cadastro |
 | 3. Link do motorista | Card do frete > **Link do motorista** (`frotak-tms/src/components/fleet/DriverLinkPanel.tsx`) | **Terceiro · app simples**: link `/motorista/<token>` sem app nem login. **Frota própria · app oficial**: libera o login do motorista no app oficial e gera o link para mandar no WhatsApp |
 | 4. Status pelo link | `frotak-tms/server/lib/driver-link.ts` → `driver_link_advance_stage` | Os botões do link do terceiro movem o card no Kanban pelo mesmo fluxo de etapas do app oficial. A posição do celular aparece no card e no mapa com cidade/UF |
 | 5. Faturamento | Financeiro > rentabilidade da frota (`get_fleet_profitability_by_ownership`) | Receita, custo e resultado separados entre frota própria e terceiros |
@@ -27,7 +27,7 @@ campo de telefone com esse parâmetro. O endereço vem de `VITE_DRIVER_APP_URL` 
 
 ## Ligar em cada ambiente
 
-**VPS (banco por cliente):** automático depois de aplicar as migrations (202611260002 e a correção 202611270001) e publicar o TMS.
+**VPS (banco por cliente):** automático depois de aplicar as migrations (202611260003 e a correção 202611270001) e publicar o TMS.
 
 **Supabase hospedado (banco único):** aplicar a migration e a correção `202611270001_fix_freight_ownership_snapshot.sql` (sem ela, criar frete falha com `record "new" has no field "freight_id"`). Ela pode rodar de novo sem efeito, e não faz
 UPDATE nos fretes (os existentes recebem `propria` pelo default da coluna).
