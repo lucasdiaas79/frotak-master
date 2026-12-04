@@ -16,6 +16,7 @@ import {
   StatTile,
 } from "@/modules/control-panel/ui/shared";
 import { TenantEntitlementsPanel } from "@/modules/entitlements/ui/TenantEntitlementsPanel";
+import { ClientIntegrationsTab } from "@/modules/integrations/ui/ClientIntegrationsTab";
 import { getClientEnvironmentFn } from "@/modules/tenants/admin-server";
 import { resourceChecklist, type ClientResources } from "@/modules/tenants/domain/client-admin";
 import { isTenantOperational, type Tenant } from "@/modules/tenants/domain/tenant";
@@ -27,7 +28,7 @@ import { ClientProfileTab } from "@/modules/tenants/ui/ClientProfileTab";
 import { CopyButton, Field, formatCnpj, Section } from "@/modules/tenants/ui/client-ui";
 
 export type ClientDetailTab =
-  "resumo" | "ambiente" | "endereco" | "logins" | "modulos" | "cadastro";
+  "resumo" | "ambiente" | "endereco" | "logins" | "modulos" | "integracoes" | "cadastro";
 
 export const clientDetailTabs: ClientDetailTab[] = [
   "resumo",
@@ -35,6 +36,7 @@ export const clientDetailTabs: ClientDetailTab[] = [
   "endereco",
   "logins",
   "modulos",
+  "integracoes",
   "cadastro",
 ];
 
@@ -44,6 +46,7 @@ const tabLabels: Record<ClientDetailTab, string> = {
   endereco: "Endereço e domínios",
   logins: "Logins",
   modulos: "Produtos e módulos",
+  integracoes: "Integrações",
   cadastro: "Cadastro",
 };
 
@@ -311,6 +314,9 @@ export function ClientDetailPage({
             canOperate={canOperate}
             onChange={() => void queryClient.invalidateQueries({ queryKey: ["clients", "list"] })}
           />
+        </TabsContent>
+        <TabsContent value="integracoes">
+          <ClientIntegrationsTab tenantId={tenant.id} canOperate={canOperate} />
         </TabsContent>
         <TabsContent value="cadastro">
           <ClientProfileTab

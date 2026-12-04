@@ -130,6 +130,28 @@ async function recoverGap(
   return recovered;
 }
 
+/** Texto do erro: erros do Supabase chegam como objeto comum, sem ser Error. */
+export function trackerErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return String(error);
+}
+
+/** Registrar o resultado nunca derruba a sincronizacao (banco antigo, rede). */
+async function recordResult(
+  repository: TrackingRepository,
+  target: { workspaceId: string; provider: string },
+  error: string | null,
+) {
+  try {
+    await repository.recordSyncResult(target.workspaceId, target.provider, error);
+  } catch (failure) {
+    console.error("[tracker-sync] failed to record the sync result", failure);
+  }
+}
+
 /**
  * Sincroniza posicoes do rastreador do workspace com o TMS: vincula veiculos pela placa,
  * aplica as posicoes novas a partir do cursor gravado, completa veiculos parados pelo
@@ -141,12 +163,18 @@ export async function syncTrackerPositions(
 ): Promise<TrackerSyncResponse> {
   const { repository, settings } = deps;
   let lockKey: string | null = null;
+  // Onde gravar o resultado para o Central mostrar; vazio ate a integracao ser encontrada.
+  let resultTarget: { workspaceId: string; provider: string } | null = null;
+  let lockBusy = false;
 
   try {
     const target = await repository.findSyncTarget(
       input.workspaceId ?? null,
       deps.providers.supportedProviders,
     );
+    if (target.workspaceId && target.integration) {
+      resultTarget = { workspaceId: target.workspaceId, provider: target.integration.provider };
+    }
     const provider = deps.providers.create(target.integration);
     const quantity = Math.min(Math.max(Number(input.quantity ?? 3000), 1), provider.batchLimit);
     const forceFull = Boolean(input.forceFull);
@@ -158,6 +186,7 @@ export async function syncTrackerPositions(
       ? `${provider.name}-sync:${target.workspaceId}`
       : `${provider.name}-sync`;
     if (!(await repository.acquireLock(key, LOCK_TTL_SECONDS))) {
+      lockBusy = true;
       throw new Error(`A sincronizacao ${provider.label} ja esta em andamento.`);
     }
     lockKey = key;
@@ -184,7 +213,12 @@ export async function syncTrackerPositions(
     }
     for (const binding of bindings) index.bind(binding.vehicle, binding.externalId);
 
-    const sortedLatest = enrich(await provider.latestPositions(quantity)).sort(bySequence);
+    // Sem nenhum veiculo do TMS ligado ao rastreador nao ha o que aplicar. As ultimas posicoes
+    // da Sascar sao uma fila: ler sem aproveitar tiraria os pacotes de quem usa a mesma conta.
+    const linkedVehicles = index.vehicles.filter((vehicle) => vehicle.externalId).length;
+    const sortedLatest = linkedVehicles
+      ? enrich(await provider.latestPositions(quantity)).sort(bySequence)
+      : [];
     const lastSequence = forceFull ? null : storedSequence;
     const oldestSequence = sortedLatest[0]?.sequence ?? null;
     const newestSequence = sortedLatest.at(-1)?.sequence ?? null;
@@ -289,6 +323,8 @@ export async function syncTrackerPositions(
           workspaceId: target.workspaceId,
           quantityRequested: quantity,
           includeCurrentHistory,
+          trackerVehicles: providerVehicles.length,
+          linkedVehicles,
           packetsFetched: toProcess.length,
           packetsApplied,
           currentPositionsChecked: historyLatest.length,
@@ -303,12 +339,17 @@ export async function syncTrackerPositions(
       });
     }
 
+    if (resultTarget) {
+      await recordResult(repository, resultTarget, null);
+    }
+
     return {
       ok: true,
       stats: {
         quantityRequested: quantity,
         trackerVehicles: providerVehicles.length,
         vehicleBindingsUpdated: bindings.length,
+        linkedVehicles,
         packetsFetched: toProcess.length,
         packetsApplied,
         currentPositionsChecked: historyLatest.length,
@@ -322,6 +363,12 @@ export async function syncTrackerPositions(
         source,
       },
     };
+  } catch (error) {
+    // Sincronizacao ja em andamento nao e falha da integracao.
+    if (resultTarget && !lockBusy) {
+      await recordResult(repository, resultTarget, trackerErrorMessage(error));
+    }
+    throw error;
   } finally {
     if (lockKey) {
       try {

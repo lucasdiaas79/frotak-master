@@ -1,6 +1,7 @@
 import { assertWorkspaceModule, isModuleDisabledError } from "@/lib/entitlements";
 import {
   syncTrackerPositions,
+  trackerErrorMessage,
   type TrackerSyncInput,
 } from "../application/syncTrackerPositions.ts";
 import type { TrackerSyncSettings } from "../application/ports.ts";
@@ -153,7 +154,7 @@ export async function handleSascarSyncRequest(request: Request) {
     );
     return jsonResponse(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Erro ao sincronizar Sascar.";
+    const message = trackerErrorMessage(error) || "Erro ao sincronizar Sascar.";
     const status =
       message === "UNAUTHORIZED"
         ? 401

@@ -220,7 +220,10 @@ async function callSoap(
   const text = await response.text();
 
   if (!response.ok) {
-    throw new Error(`Sascar HTTP ${response.status}: ${text.slice(0, 300)}`);
+    // A Sascar explica o erro no faultstring ("user and password don't match"); o resto e XML.
+    const fault = /<faultstring>([\s\S]*?)<\/faultstring>/.exec(text)?.[1];
+    const reason = fault ? decodeXml(fault).replace(/^(Warning:\s*)+/i, "") : text.slice(0, 300);
+    throw new Error(`Sascar HTTP ${response.status}: ${reason}`);
   }
 
   return text;

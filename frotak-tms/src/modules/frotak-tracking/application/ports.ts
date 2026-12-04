@@ -28,6 +28,8 @@ export interface TrackerIntegration {
   provider: string;
   secretRef: string | null;
   config: Record<string, unknown> | null;
+  /** Segredos gravados pelo Central (workspace_integration_credentials). Vazio: vale o secret_ref. */
+  credentials?: Record<string, unknown> | null;
 }
 
 export interface TrackerProviderFactory {
@@ -58,6 +60,8 @@ export interface TrackingRepository {
     syncedAt: string;
     metadata: Record<string, unknown>;
   }): Promise<void>;
+  /** Ultimo resultado na integracao do workspace, para o Central mostrar (null: deu certo). */
+  recordSyncResult(workspaceId: string, provider: string, error: string | null): Promise<void>;
 }
 
 /** Ajustes da sincronizacao (vem de variaveis de ambiente na composicao). */

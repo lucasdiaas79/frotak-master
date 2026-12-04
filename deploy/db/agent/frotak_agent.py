@@ -785,6 +785,180 @@ def set_entitlement(slug, payload):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- integracoes
+# O Central cola as credenciais de cada cliente (Sascar e as proximas) e o agente grava no banco
+# dele: configuracao em workspace_integrations, segredos em workspace_integration_credentials
+# (so service_role le). A senha nunca volta para o Central: so "tem senha" e o usuario.
+
+INTEGRATION_SECRETS = {"sascar": ("user", "password")}
+INTEGRATION_URL_RE = re.compile(r"^https://[A-Za-z0-9.-]+(:[0-9]{2,5})?(/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$")
+INTEGRATION_TEXT_RE = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
+
+
+def integration_provider(name):
+    if name not in INTEGRATION_SECRETS:
+        raise AgentError(404, "NOT_FOUND", "Integração desconhecida.")
+    return name
+
+
+def integration_workspace_sql(tenant_id):
+    """Workspace padrao do cliente: a frota e o cursor da sincronizacao sao do cliente inteiro,
+    e duas integracoes com a mesma conta disputariam a fila de posicoes."""
+    return (
+        "(select id from public.workspaces where tenant_id = "
+        f"{literal(tenant_id)}::uuid and status <> 'archived' "
+        "order by is_default desc, created_at limit 1)"
+    )
+
+
+def list_integrations(slug):
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    workspace = integration_workspace_sql(tenant)
+    result = psql_json(
+        names_for(slug)["db"],
+        f"""
+select json_build_object(
+  'integrations', coalesce((
+    select json_agg(json_build_object(
+      'provider', i.provider,
+      'status', i.status,
+      'config', i.config,
+      'lastSyncedAt', i.last_synced_at,
+      'lastError', i.last_error,
+      'updatedAt', i.updated_at,
+      'user', c.credentials->>'user',
+      'hasPassword', coalesce(c.credentials ? 'password', false),
+      'credentialsUpdatedAt', c.updated_at,
+      'credentialsUpdatedBy', c.updated_by,
+      'syncedAt', s.synced_at,
+      'syncMetadata', s.metadata
+    ) order by i.provider)
+    from public.workspace_integrations i
+    left join public.workspace_integration_credentials c on c.integration_id = i.id
+    left join public.integration_sync_state s
+      on s.tenant_id = i.tenant_id and s.integration = i.provider and s.scope = 'positions'
+    where i.workspace_id = {workspace}
+  ), '[]'::json),
+  'fleet', (
+    select json_build_object(
+      'plates', coalesce(json_agg(v.plate order by v.plate), '[]'::json),
+      'linked', count(v.sascar_id),
+      'withPosition', count(v.last_position_at),
+      'lastPositionAt', max(v.last_position_at)
+    )
+    from public.vehicles v
+    where v.tenant_id = {literal(tenant)}::uuid
+  )
+);""",
+    )
+    return result or {"integrations": [], "fleet": None}
+
+
+def save_integration(slug, provider, payload):
+    client_env(slug)
+    provider = integration_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    status = payload.get("status")
+    if status not in ("active", "inactive"):
+        raise AgentError(400, "INVALID_INPUT", "Situação da integração inválida.")
+    config = payload.get("config") if isinstance(payload.get("config"), dict) else {}
+    wsdl = str(config.get("wsdlUrl") or "").strip()
+    if wsdl and (len(wsdl) > 300 or not INTEGRATION_URL_RE.match(wsdl)):
+        raise AgentError(400, "INVALID_INPUT", "Endereço do serviço inválido: use https://.")
+    clean_config = {"wsdlUrl": wsdl} if wsdl else {}
+
+    secrets_in = payload.get("credentials") if isinstance(payload.get("credentials"), dict) else {}
+    new_secrets = {}
+    for key in INTEGRATION_SECRETS[provider]:
+        value = secrets_in.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str) or not INTEGRATION_TEXT_RE.match(value):
+            raise AgentError(400, "INVALID_INPUT", "Credencial inválida.")
+        new_secrets[key] = value.strip() if key == "user" else value
+    actor = str(payload.get("actor") or "")[:200]
+
+    workspace = integration_workspace_sql(tenant)
+    statement = f"""
+begin;
+insert into public.workspace_integrations (workspace_id, tenant_id, provider, status, config)
+select id, {literal(tenant)}::uuid, {literal(provider)}, {literal(status)},
+       {literal(json.dumps(clean_config))}::jsonb
+from {workspace} as ws(id)
+on conflict (workspace_id, provider) do update
+  set status = excluded.status, config = excluded.config, last_error = null;
+"""
+    if new_secrets:
+        statement += f"""
+insert into public.workspace_integration_credentials (integration_id, tenant_id, credentials, updated_by)
+select i.id, i.tenant_id, {literal(json.dumps(new_secrets))}::jsonb, {literal(actor)}
+from public.workspace_integrations i
+where i.workspace_id = {workspace} and i.provider = {literal(provider)}
+on conflict (integration_id) do update
+  set credentials = public.workspace_integration_credentials.credentials || excluded.credentials,
+      updated_by = excluded.updated_by;
+"""
+    statement += "commit;"
+    psql(names_for(slug)["db"], statement)
+    return list_integrations(slug)
+
+
+def integration_credentials(slug, provider):
+    """So para o servidor do Central testar sem pedir a senha de novo; nunca vai ao navegador."""
+    client_env(slug)
+    provider = integration_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    result = psql_json(
+        names_for(slug)["db"],
+        f"""
+select json_build_object(
+  'user', c.credentials->>'user',
+  'password', c.credentials->>'password',
+  'wsdlUrl', nullif(i.config->>'wsdlUrl', '')
+)
+from public.workspace_integrations i
+join public.workspace_integration_credentials c on c.integration_id = i.id
+where i.workspace_id = {integration_workspace_sql(tenant)} and i.provider = {literal(provider)};""",
+    )
+    return result or {}
+
+
+def remove_integration(slug, provider):
+    client_env(slug)
+    provider = integration_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    psql(
+        names_for(slug)["db"],
+        f"""
+begin;
+delete from public.workspace_integrations
+where tenant_id = {literal(tenant)}::uuid and provider = {literal(provider)};
+delete from public.integration_sync_state
+where tenant_id = {literal(tenant)}::uuid and integration = {literal(provider)};
+commit;""",
+    )
+    return list_integrations(slug)
+
+
+def sync_integration(slug, provider):
+    """Sincroniza agora pelo TMS do cliente, com o mesmo token do agendamento."""
+    client_env(slug)
+    provider = integration_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    workspace = psql(names_for(slug)["db"], f"select {integration_workspace_sql(tenant)};")
+    if not workspace:
+        raise AgentError(404, "NOT_FOUND", "Cliente sem área de trabalho ativa.")
+    status, body = post_to_tms_json(
+        slug,
+        "/api/sascar/sync",
+        {"workspaceId": workspace, "source": "manual", "quantity": 3000, "forceFull": False},
+        {"x-sascar-sync-token": settings().get("SASCAR_SYNC_TOKEN", "")},
+        timeout=150,
+    )
+    return {"status": status, "body": body}
+
+
 NOTIFICATION_SOURCES = {"freights", "vehicles", "fleet_events", "driver_compliance_documents"}
 NOTIFICATION_RULES_MAX = 200
 NOTIFICATION_RULES_MAX_BYTES = 512_000
@@ -1689,22 +1863,34 @@ def panel_route(method, parts, query):
 # ---------------------------------------------------------------- disparos agendados
 
 
-def post_to_tms(slug, path, body, headers):
+def post_to_tms_json(slug, path, body, headers, timeout=55):
+    """POST no TMS do cliente pelo endereco dele (o subdominio pode ter mudado). Devolve
+    (status, corpo JSON ou None); status 0 quando o TMS nao respondeu."""
     cfg = settings()
     request = urllib.request.Request(
-        f"https://{slug}.{cfg['CLIENT_BASE_DOMAIN']}{path}",
+        f"https://{subdomain_of(slug)}.{cfg['CLIENT_BASE_DOMAIN']}{path}",
         method="POST",
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", **headers},
     )
     try:
-        with urllib.request.urlopen(request, timeout=55) as response:
-            return response.status
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read()
+            status = response.status
     except urllib.error.HTTPError as error:
-        return error.code
+        raw = error.read()
+        status = error.code
     except (urllib.error.URLError, OSError) as error:
         log(f"disparo para {slug}{path}: {scrub(error)}")
-        return 0
+        return 0, None
+    try:
+        return status, json.loads(raw) if raw else None
+    except ValueError:
+        return status, None
+
+
+def post_to_tms(slug, path, body, headers):
+    return post_to_tms_json(slug, path, body, headers)[0]
 
 
 def notification_tick(slug, database, now, cfg):
@@ -1836,6 +2022,18 @@ class Handler(BaseHTTPRequestHandler):
                 return 200, owner_of(slug) or {}
             if method == "POST" and action == "entitlements":
                 return 200, set_entitlement(slug, self.body())
+            if action == "integrations":
+                provider = parts[3] if len(parts) > 3 else ""
+                if method == "GET" and not provider:
+                    return 200, list_integrations(slug)
+                if method == "POST" and provider and len(parts) == 4:
+                    return 200, save_integration(slug, provider, self.body())
+                if method == "GET" and provider and len(parts) == 5 and parts[4] == "credentials":
+                    return 200, integration_credentials(slug, provider)
+                if method == "POST" and provider and len(parts) == 5 and parts[4] == "sync":
+                    return 200, sync_integration(slug, provider)
+                if method == "DELETE" and provider and len(parts) == 4:
+                    return 200, remove_integration(slug, provider)
             if method == "POST" and action == "notification-rules":
                 return 200, set_notification_rules(slug, self.body())
             if method == "POST" and action == "notifications" and len(parts) > 3 and parts[3] == "manual":

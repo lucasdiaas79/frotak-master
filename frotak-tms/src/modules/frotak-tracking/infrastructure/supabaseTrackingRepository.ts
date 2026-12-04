@@ -18,6 +18,7 @@ type VehicleRow = {
 };
 
 type IntegrationRow = {
+  id: string;
   tenant_id: string;
   provider: string;
   status: string;
@@ -48,7 +49,7 @@ export class SupabaseTrackingRepository implements TrackingRepository {
 
     const { data, error } = await this.supabase
       .from("workspace_integrations")
-      .select("workspace_id, tenant_id, provider, status, secret_ref, config")
+      .select("id, workspace_id, tenant_id, provider, status, secret_ref, config")
       .eq("workspace_id", workspaceId)
       .in("provider", providers)
       .maybeSingle<IntegrationRow>();
@@ -69,8 +70,40 @@ export class SupabaseTrackingRepository implements TrackingRepository {
     return {
       workspaceId,
       tenantId: workspace.tenant_id,
-      integration: { provider: data.provider, secretRef: data.secret_ref, config: data.config },
+      integration: {
+        provider: data.provider,
+        secretRef: data.secret_ref,
+        config: data.config,
+        credentials: await this.readCredentials(data.id),
+      },
     };
+  }
+
+  /** Credenciais coladas no Central. Banco sem a migration 202612040001: vale o secret_ref. */
+  private async readCredentials(integrationId: string) {
+    const { data, error } = await this.supabase
+      .from("workspace_integration_credentials")
+      .select("credentials")
+      .eq("integration_id", integrationId)
+      .maybeSingle<{ credentials: Record<string, unknown> | null }>();
+    if (error) {
+      if (["42P01", "PGRST205"].includes(error.code)) return null;
+      throw error;
+    }
+    return data?.credentials ?? null;
+  }
+
+  async recordSyncResult(workspaceId: string, provider: string, error: string | null) {
+    const { error: updateError } = await this.supabase
+      .from("workspace_integrations")
+      .update(
+        error
+          ? { last_error: error.slice(0, 500) }
+          : { last_error: null, last_synced_at: new Date().toISOString() },
+      )
+      .eq("workspace_id", workspaceId)
+      .eq("provider", provider);
+    if (updateError) throw updateError;
   }
 
   async acquireLock(key: string, ttlSeconds: number) {

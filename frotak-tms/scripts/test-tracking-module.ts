@@ -46,10 +46,12 @@ function setup(options: {
   history?: TrackerPosition[];
   lockFree?: boolean;
   batchLimit?: number;
+  latestFails?: boolean;
 }) {
   const log: string[] = [];
   const saved: Array<{ vehicleId: string; sequence: number }> = [];
   const states: Array<Record<string, unknown>> = [];
+  const results: Array<string | null> = [];
   const vehicles = options.vehicles ?? [
     { id: "v1", tenantId: "t1", plate: "ABC1D23", externalId: null, lastPositionAt: null },
     { id: "v2", tenantId: "t1", plate: "XYZ9K88", externalId: "200", lastPositionAt: null },
@@ -63,7 +65,11 @@ function setup(options: {
       { externalId: "100", plate: "ABC1D23" },
       { externalId: "200", plate: "XYZ9K88" },
     ],
-    latestPositions: async () => options.latest ?? [],
+    latestPositions: async () => {
+      log.push("latest");
+      if (options.latestFails) throw new Error("Sascar recusou o login");
+      return options.latest ?? [];
+    },
     positionsBySequence: async (start, end) => {
       log.push(`range:${start}-${end}`);
       return options.ranges?.[`${start}-${end}`] ?? [];
@@ -99,6 +105,9 @@ function setup(options: {
     saveSyncState: async (input) => {
       states.push({ tenantId: input.tenantId, provider: input.provider, ...input.metadata });
     },
+    recordSyncResult: async (_workspaceId, _provider, error) => {
+      results.push(error);
+    },
   };
 
   const deps = {
@@ -106,7 +115,7 @@ function setup(options: {
     providers: { supportedProviders: ["fake"], create: () => provider },
     settings,
   };
-  return { deps, log, saved, states, vehicles };
+  return { deps, log, saved, states, vehicles, results };
 }
 
 test("first sync binds vehicles by plate and applies the latest GPS position of each", async () => {
@@ -204,4 +213,71 @@ test("sync state record keeps only known sources and falls back to applied packe
     },
   );
   assert.equal(trackerSyncStateFromRecord(null, { source: "other" }).source, null);
+});
+
+test("without any TMS vehicle linked to the tracker the position queue is not read", async () => {
+  const { deps, log, saved, states, results } = setup({
+    vehicles: [
+      { id: "v9", tenantId: "t1", plate: "NOP0Q00", externalId: null, lastPositionAt: null },
+    ],
+    storedSequence: 50,
+    latest: [position(60, "100", 1)],
+  });
+  const result = await syncTrackerPositions(deps, { workspaceId: "w1" });
+  assert.equal(log.includes("latest"), false);
+  assert.equal(saved.length, 0);
+  assert.equal(result.stats.linkedVehicles, 0);
+  assert.equal(result.stats.trackerVehicles, 2);
+  assert.equal(states[0]?.lastPacketId, 50);
+  assert.deepEqual(results, [null]);
+});
+
+test("a provider failure is recorded on the integration and still reaches the caller", async () => {
+  const { deps, log, results } = setup({ latestFails: true });
+  await assert.rejects(syncTrackerPositions(deps, { workspaceId: "w1" }), /recusou o login/);
+  assert.deepEqual(results, ["Sascar recusou o login"]);
+  assert.ok(log.includes("unlock:fake-sync:w1"));
+});
+
+test("a busy lock is not recorded as an integration failure", async () => {
+  const { deps, results } = setup({ lockFree: false });
+  await assert.rejects(syncTrackerPositions(deps, { workspaceId: "w1" }), /em andamento/);
+  assert.deepEqual(results, []);
+});
+
+test("Sascar credentials pasted in the Central win over the server environment", async () => {
+  const { readSascarCredentials } =
+    await import("@/modules/frotak-tracking/infrastructure/sascarTrackerProvider");
+  process.env.SASCAR_JO_USER = "env-user";
+  process.env.SASCAR_JO_PASSWORD = "env-pass";
+  try {
+    const stored = readSascarCredentials(
+      "jo",
+      { wsdlUrl: "https://x/ws?wsdl" },
+      {
+        user: "central-user",
+        password: "central-pass",
+      },
+    );
+    assert.equal(stored.user, "central-user");
+    assert.equal(stored.password, "central-pass");
+    assert.equal(stored.wsdlUrl, "https://x/ws?wsdl");
+    assert.equal(readSascarCredentials("jo", null, null).user, "env-user");
+    assert.throws(
+      () => readSascarCredentials(null, null, { user: "so-usuario" }),
+      /Integracoes do Central/,
+    );
+  } finally {
+    delete process.env.SASCAR_JO_USER;
+    delete process.env.SASCAR_JO_PASSWORD;
+  }
+});
+
+test("vehicles without tracker position stay off the map (0,0 is not a position)", async () => {
+  const { hasMapPosition } = await import("@/modules/fleet-core/domain/vehiclePosition");
+  assert.equal(hasMapPosition({ lat: -12.718665, lng: -38.481688 }), true);
+  assert.equal(hasMapPosition({ lat: 0, lng: 0 }), false);
+  assert.equal(hasMapPosition({ lat: null, lng: null }), false);
+  assert.equal(hasMapPosition({ lat: Number.NaN, lng: -38 }), false);
+  assert.equal(hasMapPosition({ lat: 0, lng: -38.5 }), true);
 });

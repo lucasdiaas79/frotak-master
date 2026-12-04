@@ -29,21 +29,36 @@ function normalizeSecretRef(value: string) {
     .toUpperCase();
 }
 
-/** Credenciais por workspace (SASCAR_<SECRET_REF>_USER...) ou globais (SASCAR_USER...). */
+function storedText(stored: Record<string, unknown> | null | undefined, key: string) {
+  const value = stored?.[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * Ordem: credenciais coladas no Central (gravadas no banco do cliente), depois as do servidor
+ * por workspace (SASCAR_<SECRET_REF>_USER...) e por fim as globais (SASCAR_USER...).
+ */
 export function readSascarCredentials(
   secretRef?: string | null,
   config?: Record<string, unknown> | null,
+  stored?: Record<string, unknown> | null,
 ): SascarCredentials {
   const normalized = secretRef ? normalizeSecretRef(secretRef) : "";
   const prefix = normalized ? `SASCAR_${normalized}_` : "SASCAR_";
-  const user = readEnv(`${prefix}USER`) ?? readEnv("SASCAR_USER");
-  const password = readEnv(`${prefix}PASSWORD`) ?? readEnv("SASCAR_PASSWORD");
+  const storedUser = storedText(stored, "user");
+  const storedPassword = storedText(stored, "password");
+  const fromStore = Boolean(storedUser && storedPassword);
+  const user = fromStore ? storedUser : (readEnv(`${prefix}USER`) ?? readEnv("SASCAR_USER"));
+  const password = fromStore
+    ? storedPassword
+    : (readEnv(`${prefix}PASSWORD`) ?? readEnv("SASCAR_PASSWORD"));
   if (!user || !password) {
-    throw new Error(
-      secretRef
-        ? `Credenciais Sascar ausentes para secret_ref ${secretRef}.`
-        : "Credenciais Sascar globais ausentes.",
-    );
+    if (stored || !secretRef) {
+      throw new Error(
+        "Credenciais Sascar ausentes: cadastre usuario e senha na aba Integracoes do Central.",
+      );
+    }
+    throw new Error(`Credenciais Sascar ausentes para secret_ref ${secretRef}.`);
   }
 
   const timeoutMs = Number(config?.timeoutMs ?? config?.timeout_ms);
@@ -104,11 +119,15 @@ export class SascarTrackerProvider implements TrackerProvider {
   readonly label = "Sascar";
   readonly batchLimit = SASCAR_BATCH_LIMIT;
 
-  constructor(private readonly credentials: SascarCredentials) {}
+  private readonly credentials: SascarCredentials;
+
+  constructor(credentials: SascarCredentials) {
+    this.credentials = credentials;
+  }
 
   static fromIntegration(integration: TrackerIntegration | null) {
     return new SascarTrackerProvider(
-      readSascarCredentials(integration?.secretRef, integration?.config),
+      readSascarCredentials(integration?.secretRef, integration?.config, integration?.credentials),
     );
   }
 

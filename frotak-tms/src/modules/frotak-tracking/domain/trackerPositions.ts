@@ -151,6 +151,8 @@ export interface TrackerSyncStats {
   quantityRequested: number;
   trackerVehicles: number;
   vehicleBindingsUpdated: number;
+  /** Veiculos do TMS ligados a um veiculo do rastreador depois desta sincronizacao. */
+  linkedVehicles?: number;
   packetsFetched: number;
   packetsApplied: number;
   currentPositionsChecked: number;
