@@ -7,7 +7,7 @@ import { EmptyState, PageHeader } from "@/components/kit/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildClientSupportUrl } from "@/lib/auth";
-import { canOperatePanel } from "@/modules/control-panel/ui/access";
+import { canOperatePanel, isPanelAdmin } from "@/modules/control-panel/ui/access";
 import {
   ErrorBlock,
   LevelBadge,
@@ -17,6 +17,7 @@ import {
 } from "@/modules/control-panel/ui/shared";
 import { TenantEntitlementsPanel } from "@/modules/entitlements/ui/TenantEntitlementsPanel";
 import { ClientIntegrationsTab } from "@/modules/integrations/ui/ClientIntegrationsTab";
+import { LegacyImportPanel } from "@/modules/legacy-import/ui/LegacyImportPanel";
 import { getClientEnvironmentFn } from "@/modules/tenants/admin-server";
 import { resourceChecklist, type ClientResources } from "@/modules/tenants/domain/client-admin";
 import { isTenantOperational, type Tenant } from "@/modules/tenants/domain/tenant";
@@ -28,7 +29,14 @@ import { ClientProfileTab } from "@/modules/tenants/ui/ClientProfileTab";
 import { CopyButton, Field, formatCnpj, Section } from "@/modules/tenants/ui/client-ui";
 
 export type ClientDetailTab =
-  "resumo" | "ambiente" | "endereco" | "logins" | "modulos" | "integracoes" | "cadastro";
+  | "resumo"
+  | "ambiente"
+  | "endereco"
+  | "logins"
+  | "modulos"
+  | "integracoes"
+  | "migracao"
+  | "cadastro";
 
 export const clientDetailTabs: ClientDetailTab[] = [
   "resumo",
@@ -37,6 +45,7 @@ export const clientDetailTabs: ClientDetailTab[] = [
   "logins",
   "modulos",
   "integracoes",
+  "migracao",
   "cadastro",
 ];
 
@@ -47,11 +56,15 @@ const tabLabels: Record<ClientDetailTab, string> = {
   logins: "Logins",
   modulos: "Produtos e módulos",
   integracoes: "Integrações",
+  migracao: "Migração",
   cadastro: "Cadastro",
 };
 
 /** Abas que dependem do agente: com banco único, não existem. */
-const environmentTabs: ClientDetailTab[] = ["ambiente", "endereco", "logins"];
+const environmentTabs: ClientDetailTab[] = ["ambiente", "endereco", "logins", "migracao"];
+
+/** O dump do servidor antigo tem dados de todas as empresas: só o administrador vê a migração. */
+const adminTabs: ClientDetailTab[] = ["migracao"];
 
 async function openAsClient(tenant: Tenant) {
   // A aba abre agora: depois da resposta do servidor, o navegador a bloquearia como pop-up.
@@ -211,7 +224,10 @@ export function ClientDetailPage({
   const tenant = tenants.data?.find((item) => item.slug === slug) ?? null;
   const resources = environment.data ?? null;
   const multi = environment.isSuccess && resources !== null;
-  const visibleTabs = clientDetailTabs.filter((key) => multi || !environmentTabs.includes(key));
+  const isAdmin = isPanelAdmin();
+  const visibleTabs = clientDetailTabs.filter(
+    (key) => (multi || !environmentTabs.includes(key)) && (isAdmin || !adminTabs.includes(key)),
+  );
   const current = visibleTabs.includes(tab) ? tab : "resumo";
 
   if (tenants.isLoading || environment.isLoading) {
@@ -318,6 +334,19 @@ export function ClientDetailPage({
         <TabsContent value="integracoes">
           <ClientIntegrationsTab tenantId={tenant.id} canOperate={canOperate} />
         </TabsContent>
+        {resources && isAdmin ? (
+          <TabsContent value="migracao">
+            <LegacyImportPanel
+              target={{
+                tenantId: tenant.id,
+                name: tenant.name,
+                slug: tenant.slug,
+                cnpj: tenant.cnpj,
+                names: [tenant.name, tenant.legalName],
+              }}
+            />
+          </TabsContent>
+        ) : null}
         <TabsContent value="cadastro">
           <ClientProfileTab
             key={`${tenant.legalName}|${tenant.tradeName}|${tenant.cnpj}`}

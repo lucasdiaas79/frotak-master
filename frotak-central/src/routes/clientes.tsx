@@ -62,6 +62,13 @@ import {
 import type { TenantEntitlements } from "@/modules/entitlements/domain/entitlements";
 import { TenantEntitlementsPanel } from "@/modules/entitlements/ui/TenantEntitlementsPanel";
 import { subscriptionPeriods, slugify } from "@/modules/provisioning/domain/provisioning-request";
+import { isPanelAdmin } from "@/modules/control-panel/ui/access";
+import {
+  formatBytes,
+  legacyDumpAccept,
+  validateDumpFile,
+} from "@/modules/legacy-import/domain/legacy-import";
+import { LegacyImportPanel } from "@/modules/legacy-import/ui/LegacyImportPanel";
 import { provisionTenantFn } from "@/modules/provisioning/server";
 import { checkSubdomainFn, getAddressSettingsFn } from "@/modules/tenants/admin-server";
 import { toSubdomain, type AddressSettings } from "@/modules/tenants/domain/client-admin";
@@ -97,7 +104,17 @@ type ClientFormState = {
   subdomain: string;
 };
 
-type CreatedClient = { name: string; slug: string; clientUrl?: string; ownerEmail: string };
+type CreatedClient = {
+  name: string;
+  slug: string;
+  clientUrl?: string;
+  ownerEmail: string;
+  tenantId: string;
+  cnpj: string;
+  names: string[];
+  /** Dump do servidor antigo escolhido no formulario: o envio comeca no dialogo. */
+  migrationFile: File | null;
+};
 
 const emptyForm = (): ClientFormState => ({
   legalName: "",
@@ -129,6 +146,7 @@ function Clientes() {
   const [managingId, setManagingId] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState<ClientFormState>(emptyForm);
   const [created, setCreated] = useState<CreatedClient | null>(null);
+  const [migrationFile, setMigrationFile] = useState<File | null>(null);
   const [addressSettings, setAddressSettings] = useState<AddressSettings | null>(null);
   const navigate = useNavigate();
   const canOperate = canOperateMaster();
@@ -261,7 +279,12 @@ function Clientes() {
         slug: result.slug ?? "",
         clientUrl: result.clientUrl,
         ownerEmail: result.ownerEmail,
+        tenantId: result.tenantId,
+        cnpj: createForm.cnpj,
+        names: [createForm.tradeName, createForm.legalName].filter(Boolean),
+        migrationFile: addressSettings ? migrationFile : null,
       });
+      setMigrationFile(null);
       await loadClients();
       if (result.pendingProducts.length) {
         toast.warning(
@@ -344,6 +367,8 @@ function Clientes() {
                 <CreateClientForm
                   form={createForm}
                   addressSettings={addressSettings}
+                  migrationFile={migrationFile}
+                  onMigrationFile={setMigrationFile}
                   onChange={updateCreateForm}
                   onToggleProduct={toggleCreateProduct}
                   onToggleModule={toggleCreateModule}
@@ -778,9 +803,10 @@ function CreatedClientDialog({
   created: CreatedClient | null;
   onClose: () => void;
 }) {
+  const migrating = Boolean(created?.migrationFile && created.tenantId);
   return (
     <Dialog open={Boolean(created)} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent className={migrating ? "max-h-[88vh] max-w-3xl overflow-y-auto" : undefined}>
         <DialogHeader>
           <DialogTitle>{created?.name} está no ar</DialogTitle>
           <DialogDescription>
@@ -813,6 +839,22 @@ function CreatedClientDialog({
             </div>
           </dl>
         ) : null}
+        {created && migrating ? (
+          <div className="mt-2 border-t border-border pt-4">
+            <p className="mb-2 text-sm font-bold">Migração do servidor antigo</p>
+            <LegacyImportPanel
+              bare
+              initialFile={created.migrationFile}
+              target={{
+                tenantId: created.tenantId,
+                name: created.name,
+                slug: created.slug,
+                cnpj: created.cnpj,
+                names: created.names,
+              }}
+            />
+          </div>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Fechar
@@ -833,6 +875,8 @@ function CreatedClientDialog({
 function CreateClientForm({
   form,
   addressSettings,
+  migrationFile,
+  onMigrationFile,
   onChange,
   onToggleProduct,
   onToggleModule,
@@ -842,6 +886,8 @@ function CreateClientForm({
 }: {
   form: ClientFormState;
   addressSettings: AddressSettings | null;
+  migrationFile: File | null;
+  onMigrationFile: (file: File | null) => void;
   onChange: (field: keyof ClientFormState, value: string) => void;
   onToggleProduct: (product: ProductCode, checked: boolean) => void;
   onToggleModule: (module: ModuleCode, checked: boolean) => void;
@@ -977,6 +1023,42 @@ function CreateClientForm({
             />
           </div>
         </section>
+
+        {addressSettings && isPanelAdmin() ? (
+          <section className="grid gap-2">
+            <div>
+              <p className="text-sm font-bold">Migrar do servidor antigo (opcional)</p>
+              <p className="text-xs text-muted-foreground">
+                Escolha o dump SQL do banco antigo (.sql, .sql.gz ou .dump). Depois de criar o
+                cliente, o arquivo é enviado, as empresas dele aparecem e você escolhe qual vira
+                este cliente. Dá para fazer depois, na aba Migração da ficha.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="file"
+                accept={legacyDumpAccept}
+                className="max-w-sm rounded-xl"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  const problem = file ? validateDumpFile(file.name, file.size) : null;
+                  if (problem) {
+                    toast.error(problem);
+                    event.target.value = "";
+                    onMigrationFile(null);
+                    return;
+                  }
+                  onMigrationFile(file);
+                }}
+              />
+              {migrationFile ? (
+                <span className="text-xs text-muted-foreground">
+                  {migrationFile.name} · {formatBytes(migrationFile.size)}
+                </span>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <DialogFooter className="mt-5">

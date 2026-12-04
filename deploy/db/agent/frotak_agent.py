@@ -16,14 +16,18 @@ import base64
 import concurrent.futures
 import contextlib
 import datetime
+import gzip
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -31,6 +35,9 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import legacy_import  # noqa: E402  (mesma pasta; o servico roda este arquivo direto)
 
 ETC = Path("/etc/frotak")
 CLIENTS_DIR = ETC / "clients"
@@ -45,6 +52,7 @@ CENTRAL_DB = "frotak_central"
 TEMPLATE_DB = "frotak_template"
 JOBS_DB = "frotak_jobs"
 PORT = 9100
+DB_CONTAINER = "frotak-db"
 
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
 RESERVED_SLUGS = {
@@ -106,12 +114,12 @@ def literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def psql(database, statement, user="supabase_admin"):
+def psql(database, statement, user="supabase_admin", timeout=300):
     cmd = [
-        "docker", "exec", "-i", "frotak-db", "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1",
+        "docker", "exec", "-i", DB_CONTAINER, "psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1",
         "-U", user, "-h", "127.0.0.1", "-d", database,
     ]
-    result = subprocess.run(cmd, input=statement, text=True, capture_output=True, timeout=300)
+    result = subprocess.run(cmd, input=statement, text=True, capture_output=True, timeout=timeout)
     if result.returncode != 0:
         raise AgentError(500, "SQL_FAILED", f"SQL falhou em {database}: {scrub(result.stderr)}")
     return result.stdout.strip()
@@ -957,6 +965,444 @@ def sync_integration(slug, provider):
         timeout=150,
     )
     return {"status": status, "body": body}
+
+
+# ---------------------------------------------------------------- migracao do servidor antigo
+# O operador sobe pelo Central o dump do banco antigo (todas as empresas juntas). O arquivo chega em
+# partes, e lido para um banco temporario so de texto, o operador escolhe a empresa e so as linhas
+# dela vao para o banco do cliente, numa transacao. O dump tem dados e senhas de todas as empresas:
+# fica so nesta VPS, sai do disco depois da leitura e o banco temporario e apagado ao terminar.
+# Nada do conteudo vai para o log.
+
+IMPORTS_ROOT = Path("/var/lib/frotak/imports")
+IMPORT_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+IMPORT_MAX_BYTES = 20 * 1024 ** 3
+IMPORT_CHUNK_MAX = 8 * 1024 * 1024
+IMPORT_KEEP_SECONDS = 3 * 24 * 3600
+IMPORT_RUNNING_STATES = ("analyzing", "applying")
+import_state_lock = threading.RLock()
+import_work_lock = threading.Lock()
+import_running = set()
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def import_db(import_id):
+    return f"frotak_import_{import_id}"
+
+
+def import_dir(import_id):
+    return IMPORTS_ROOT / import_id
+
+
+def import_upload(import_id):
+    return import_dir(import_id) / "upload.bin"
+
+
+def import_record_path(slug):
+    return IMPORTS_ROOT / f"{slug}.json"
+
+
+def read_import(slug):
+    path = import_record_path(slug)
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except ValueError:
+        return None
+
+
+def write_import(slug, job):
+    job["updatedAt"] = now_iso()
+    IMPORTS_ROOT.mkdir(parents=True, mode=0o700, exist_ok=True)
+    write_private(import_record_path(slug), json.dumps(job))
+
+
+def import_job(slug, import_id):
+    job = read_import(slug)
+    if not job or job.get("id") != import_id:
+        raise AgentError(404, "IMPORT_NOT_FOUND", "Importação não encontrada. Comece de novo.")
+    return job
+
+
+def release_import(job):
+    """Apaga o banco temporario e o arquivo enviado. O registro (e o relatorio) continua."""
+    import_id = job.get("id") or ""
+    if not IMPORT_ID_RE.match(import_id):
+        return
+    try:
+        psql("postgres", f'DROP DATABASE IF EXISTS "{import_db(import_id)}" WITH (FORCE);')
+    except AgentError as error:
+        log(f"importacao {import_id}: banco temporario nao apagado: {scrub(error.message)}")
+    shutil.rmtree(import_dir(import_id), ignore_errors=True)
+
+
+def import_age(job):
+    try:
+        changed = datetime.datetime.fromisoformat(job.get("updatedAt") or job.get("createdAt"))
+    except (TypeError, ValueError):
+        return 0
+    return (datetime.datetime.now(datetime.timezone.utc) - changed).total_seconds()
+
+
+def import_view(slug):
+    """Situacao da importacao do cliente para o Central, sem caminhos do servidor."""
+    client_env(slug)
+    with import_state_lock:
+        job = read_import(slug)
+        if not job:
+            return {}
+        if job["status"] in IMPORT_RUNNING_STATES and job["id"] not in import_running:
+            job["status"] = "failed"
+            job["error"] = "O agente reiniciou no meio da etapa. Confira os dados e tente de novo."
+            job.pop("stage", None)
+            write_import(slug, job)
+        if job["status"] not in IMPORT_RUNNING_STATES + ("done",) and import_age(job) > IMPORT_KEEP_SECONDS:
+            if job.get("status") != "expired":
+                release_import(job)
+                job.update(status="expired", error="A importação ficou parada por mais de 3 dias e foi apagada.")
+                job.pop("analysis", None)
+                write_import(slug, job)
+        if job["status"] == "uploading":
+            upload = import_upload(job["id"])
+            job["received"] = upload.stat().st_size if upload.exists() else 0
+    keys = ("id", "status", "stage", "fileName", "size", "received", "createdAt", "updatedAt", "actor",
+            "error", "analysis", "result", "legacyTenantId", "legacyTenantName")
+    return {key: job[key] for key in keys if key in job}
+
+
+def start_import(slug, payload):
+    client_env(slug)
+    meta = client_meta(slug)
+    if not meta.get("tenantId") or not meta.get("workspaceId"):
+        raise AgentError(409, "CLIENT_INCOMPLETE", "A ficha deste cliente não tem empresa e área de trabalho.")
+    name = re.sub(r"[\x00-\x1f\x7f/\\]", "", str(payload.get("fileName") or ""))[-200:] or "dump.sql"
+    try:
+        size = int(payload.get("size") or 0)
+    except (TypeError, ValueError):
+        size = 0
+    if size <= 0 or size > IMPORT_MAX_BYTES:
+        raise AgentError(400, "INVALID_SIZE", "Arquivo vazio ou maior que 20 GB.")
+    IMPORTS_ROOT.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # Arquivo + banco temporario + copia no cliente; o banco fica no mesmo disco.
+    if shutil.disk_usage(IMPORTS_ROOT).free < size * 4 + 2 * 1024 ** 3:
+        raise AgentError(400, "DISK_FULL", "Espaço livre insuficiente no servidor de bancos para este arquivo.")
+    with import_state_lock:
+        current = read_import(slug)
+        if current and current.get("status") in IMPORT_RUNNING_STATES and current.get("id") in import_running:
+            raise AgentError(409, "IMPORT_RUNNING", "Já existe uma importação rodando para este cliente.")
+        if current:
+            release_import(current)
+        job = {
+            "id": secrets.token_hex(16),
+            "status": "uploading",
+            "fileName": name,
+            "size": size,
+            "received": 0,
+            "createdAt": now_iso(),
+            "actor": str(payload.get("actor") or "")[:200],
+        }
+        import_dir(job["id"]).mkdir(parents=True, mode=0o700)
+        import_upload(job["id"]).touch(mode=0o600)
+        write_import(slug, job)
+    log(f"importacao {slug}: envio comecou ({size} bytes)")
+    return import_view(slug)
+
+
+def receive_import_chunk(slug, import_id, offset, data):
+    with import_state_lock:
+        job = import_job(slug, import_id)
+        if job["status"] != "uploading":
+            raise AgentError(409, "UPLOAD_CLOSED", "O envio deste arquivo já terminou.")
+        upload = import_upload(import_id)
+        current = upload.stat().st_size if upload.exists() else 0
+        if offset + len(data) <= current:
+            return {"received": current}  # parte repetida (nova tentativa do navegador)
+        if offset != current:
+            raise AgentError(409, "OFFSET_MISMATCH", f"O servidor tem {current} bytes; continue de lá.")
+        if current + len(data) > job["size"]:
+            raise AgentError(400, "TOO_LARGE", "O arquivo passou do tamanho informado no começo.")
+        with open(upload, "ab") as target:
+            target.write(data)
+        return {"received": current + len(data)}
+
+
+def set_import_stage(slug, import_id, stage):
+    with import_state_lock:
+        job = read_import(slug)
+        if job and job.get("id") == import_id:
+            job["stage"] = stage
+            write_import(slug, job)
+
+
+def import_error_message(error):
+    """Mensagem para o operador: so a linha do erro, sem trechos de dados do dump."""
+    if isinstance(error, AgentError):
+        if error.code == "SQL_FAILED":
+            match = re.search(r"ERROR:\s+([^\n]{1,240})", error.message)
+            return "O banco recusou: " + (match.group(1).strip() if match else "erro sem detalhe.")
+        return error.message
+    return "Falha inesperada na importação."
+
+
+def run_import_job(slug, import_id, kind, legacy_tenant):
+    try:
+        with import_work_lock:
+            set_import_stage(slug, import_id, "Começando")
+            started = time.time()
+            if kind == "analyze":
+                result = analyze_import_work(slug, import_id)
+            else:
+                result = apply_import_work(slug, import_id, legacy_tenant)
+            result["seconds"] = round(time.time() - started)
+        with import_state_lock:
+            job = read_import(slug)
+            if job and job.get("id") == import_id:
+                job["status"] = "analyzed" if kind == "analyze" else "done"
+                job["analysis" if kind == "analyze" else "result"] = result
+                job.pop("stage", None)
+                job.pop("error", None)
+                write_import(slug, job)
+        log(f"importacao {slug}: {kind} concluida em {result['seconds']}s")
+    except Exception as error:
+        message = import_error_message(error)
+        log(f"importacao {slug}: {kind} falhou: {scrub(message)}")
+        with import_state_lock:
+            job = read_import(slug)
+            if job and job.get("id") == import_id:
+                job["status"] = "failed"
+                job["error"] = message
+                job.pop("stage", None)
+                write_import(slug, job)
+    finally:
+        import_running.discard(import_id)
+
+
+def launch_import_job(slug, job, kind, legacy_tenant=None):
+    job["status"] = "analyzing" if kind == "analyze" else "applying"
+    job["stage"] = "Na fila"
+    job.pop("error", None)
+    write_import(slug, job)
+    import_running.add(job["id"])
+    threading.Thread(
+        target=run_import_job, args=(slug, job["id"], kind, legacy_tenant), daemon=True
+    ).start()
+
+
+def analyze_import(slug, import_id):
+    client_env(slug)
+    with import_state_lock:
+        job = import_job(slug, import_id)
+        if job["status"] not in ("uploading", "failed") or job.get("analysis"):
+            raise AgentError(409, "INVALID_STATE", "Este arquivo já foi lido.")
+        upload = import_upload(import_id)
+        received = upload.stat().st_size if upload.exists() else 0
+        if received != job["size"]:
+            raise AgentError(409, "UPLOAD_INCOMPLETE", "O envio do arquivo não terminou.")
+        launch_import_job(slug, job, "analyze")
+    return import_view(slug)
+
+
+def apply_import(slug, import_id, payload):
+    client_env(slug)
+    legacy_tenant = str(payload.get("legacyTenantId") or "")
+    with import_state_lock:
+        job = import_job(slug, import_id)
+        analysis = job.get("analysis") or {}
+        if job["status"] not in ("analyzed", "failed") or not analysis:
+            raise AgentError(409, "INVALID_STATE", "Leia o arquivo antes de importar.")
+        tenant = next((t for t in analysis.get("tenants", []) if t.get("id") == legacy_tenant), None)
+        if not tenant:
+            raise AgentError(400, "INVALID_TENANT", "Escolha uma empresa encontrada no arquivo.")
+        job["legacyTenantId"] = legacy_tenant
+        job["legacyTenantName"] = tenant.get("name")
+        job["actor"] = str(payload.get("actor") or job.get("actor") or "")[:200]
+        launch_import_job(slug, job, "apply", legacy_tenant)
+    return import_view(slug)
+
+
+def discard_import(slug, import_id):
+    client_env(slug)
+    with import_state_lock:
+        job = import_job(slug, import_id)
+        if job["status"] in IMPORT_RUNNING_STATES and import_id in import_running:
+            raise AgentError(409, "IMPORT_RUNNING", "Espere a etapa atual terminar.")
+        release_import(job)
+        import_record_path(slug).unlink(missing_ok=True)
+    return {}
+
+
+def psql_command(database):
+    return [
+        "docker", "exec", "-i", DB_CONTAINER, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
+        "-U", "supabase_admin", "-h", "127.0.0.1", "-d", database,
+    ]
+
+
+def failure_text(handle):
+    handle.seek(0)
+    return handle.read().decode("utf-8", "replace")
+
+
+def load_dump(upload, kind, database):
+    """Le o dump e carrega as tabelas de texto no banco temporario, sem passar tudo pela memoria."""
+    with tempfile.TemporaryFile() as loader_err, tempfile.TemporaryFile() as restore_err:
+        loader = subprocess.Popen(
+            psql_command(database), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=loader_err
+        )
+        restore = None
+        report = None
+        try:
+            with open(upload, "rb") as raw:
+                if kind == "custom":
+                    restore = subprocess.Popen(
+                        ["docker", "exec", "-i", DB_CONTAINER, "pg_restore", "--data-only", "-f", "-"],
+                        stdin=raw, stdout=subprocess.PIPE, stderr=restore_err,
+                    )
+                    lines = io.TextIOWrapper(restore.stdout, encoding="utf-8", errors="replace", newline="")
+                else:
+                    lines = legacy_import.text_lines(raw, compressed=kind == "gzip")
+                out = io.TextIOWrapper(loader.stdin, encoding="utf-8", newline="")
+                try:
+                    report = legacy_import.transform_dump(lines, out)
+                    out.flush()
+                finally:
+                    with contextlib.suppress(BrokenPipeError, OSError, ValueError):
+                        out.close()
+        except BrokenPipeError:
+            pass  # o psql parou num erro; a mensagem esta no stderr dele
+        except (EOFError, OSError, gzip.BadGzipFile) as error:
+            loader.kill()
+            raise AgentError(400, "INVALID_DUMP", "Não foi possível ler o arquivo: ele está corrompido ou incompleto.") from error
+        finally:
+            if restore is not None:
+                with contextlib.suppress(OSError):
+                    restore.stdout.close()  # se o psql parou antes, o pg_restore nao fica preso
+                try:
+                    restore.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    restore.kill()
+                    restore.wait()
+        code = loader.wait()
+        if restore is not None and restore.returncode != 0:
+            detail = failure_text(restore_err)
+            if "unsupported version" in detail:
+                raise AgentError(400, "DUMP_VERSION", "O dump veio de um pg_dump mais novo que o do servidor. Gere em SQL (.sql ou .sql.gz).")
+            raise AgentError(400, "INVALID_DUMP", "O pg_restore não conseguiu ler o arquivo. Gere o dump em SQL (.sql ou .sql.gz).")
+        if code != 0:
+            raise AgentError(500, "SQL_FAILED", failure_text(loader_err)[-2000:])
+        if report is None:
+            raise AgentError(400, "INVALID_DUMP", "Não foi possível ler o arquivo.")
+        return report
+
+
+def analyze_import_work(slug, import_id):
+    upload = import_upload(import_id)
+    with open(upload, "rb") as raw:
+        head = raw.read(512)
+    kind = legacy_import.detect_format(head)
+    if kind == "tar":
+        raise AgentError(400, "UNSUPPORTED_DUMP", "Dump no formato tar não é aceito. Gere em SQL (.sql ou .sql.gz) ou com -Fc.")
+    database = import_db(import_id)
+    psql("postgres", f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE);')
+    psql("postgres", f"CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING 'UTF8';")
+    psql("postgres", f'REVOKE CONNECT ON DATABASE "{database}" FROM PUBLIC;')
+    set_import_stage(slug, import_id, "Lendo o arquivo")
+    report = load_dump(upload, kind, database)
+    set_import_stage(slug, import_id, "Contando as empresas")
+    staged = json.loads(psql(database, legacy_import.staged_columns_sql()) or "{}")
+    if "tenants" not in staged:
+        raise AgentError(400, "NO_TENANTS", "O arquivo não tem a tabela de empresas (public.tenants). Confira se é o dump do FrotaK antigo.")
+    counts = json.loads(psql(database, legacy_import.row_counts_sql(staged), timeout=3600) or "{}")
+    tenants = json.loads(psql(database, legacy_import.tenants_summary_sql(staged), timeout=3600) or "[]")
+    if not tenants:
+        raise AgentError(400, "NO_TENANTS", "Nenhuma empresa encontrada no arquivo.")
+    warnings = []
+    if report["truncated"]:
+        warnings.append("O arquivo parece cortado no fim. Confira se o dump terminou de ser gerado.")
+    if report["unsupported"]:
+        warnings.append(
+            "Ficaram de fora tabelas com INSERT sem lista de colunas ("
+            + ", ".join(report["unsupported"][:8])
+            + "). Gere o dump com COPY (padrão do pg_dump) ou com --column-inserts."
+        )
+    if "auth.users" not in staged:
+        warnings.append("O arquivo não tem auth.users: os logins antigos não vêm, só o administrador criado agora entra.")
+    upload.unlink(missing_ok=True)  # o que interessa ja esta no banco temporario
+    return {
+        "format": kind,
+        "tenants": tenants,
+        "tables": len(staged),
+        "rows": sum(int(value) for value in counts.values()),
+        "usersInFile": int(counts.get("auth.users", 0)),
+        "warnings": warnings,
+    }
+
+
+def transfer_pick(scratch, database):
+    names = f"-n {legacy_import.PICK} -n {legacy_import.PICK_AUTH}"
+    script = (
+        f"pg_dump -U supabase_admin -h 127.0.0.1 -d {scratch} {names} --no-owner --no-privileges "
+        f"| psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -h 127.0.0.1 -d {database}"
+    )
+    result = subprocess.run(
+        ["docker", "exec", DB_CONTAINER, "bash", "-o", "pipefail", "-c", script],
+        capture_output=True, text=True, timeout=7200,
+    )
+    if result.returncode != 0:
+        raise AgentError(500, "SQL_FAILED", result.stderr[-2000:])
+
+
+def drop_pick(database):
+    with contextlib.suppress(AgentError):
+        psql(
+            database,
+            f"drop schema if exists {legacy_import.PICK} cascade; drop schema if exists {legacy_import.PICK_AUTH} cascade;",
+        )
+
+
+def apply_import_work(slug, import_id, legacy_tenant):
+    meta = client_meta(slug)
+    database = names_for(slug)["db"]
+    scratch = import_db(import_id)
+    set_import_stage(slug, import_id, "Lendo a estrutura do cliente")
+    catalog = legacy_import.parse_catalog(psql(database, legacy_import.CATALOG_SQL))
+    staged = json.loads(psql(scratch, legacy_import.staged_columns_sql()) or "{}")
+    set_import_stage(slug, import_id, "Separando os dados da empresa")
+    pick, picked = legacy_import.pick_sql(staged, legacy_tenant, catalog["children"])
+    psql(scratch, pick, timeout=7200)
+    picked_columns = json.loads(
+        psql(scratch, legacy_import.staged_columns_sql(legacy_import.PICK, legacy_import.PICK_AUTH)) or "{}"
+    )
+    set_import_stage(slug, import_id, "Copiando para o banco do cliente")
+    drop_pick(database)
+    try:
+        transfer_pick(scratch, database)
+        set_import_stage(slug, import_id, "Gravando os dados")
+        body, skipped = legacy_import.apply_sql(
+            picked, picked_columns, catalog, meta["tenantId"], meta["workspaceId"], legacy_tenant
+        )
+        script = (
+            body
+            + legacy_import.orphan_sql(legacy_import.orphan_targets(catalog["fks"], set(picked)))
+            + legacy_import.finish_sql()
+        )
+        output = psql(database, script, timeout=7200)
+    finally:
+        drop_pick(database)
+    report = legacy_import.parse_report(output)
+    release_import({"id": import_id})
+    return {
+        "legacyTenantId": legacy_tenant,
+        "imported": report["imported"],
+        "merged": report["merged"],
+        "orphans": report["orphans"],
+        "skippedTables": skipped,
+        "finishedAt": now_iso(),
+    }
 
 
 NOTIFICATION_SOURCES = {"freights", "vehicles", "fleet_events", "driver_compliance_documents"}
@@ -1992,6 +2438,49 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as error:
             raise AgentError(400, "INVALID_JSON", "Corpo inválido.") from error
 
+    def raw_body(self, limit):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise AgentError(400, "EMPTY_BODY", "Parte vazia.")
+        if length > limit:
+            raise AgentError(413, "TOO_LARGE", "Parte grande demais.")
+        data = bytearray()
+        while len(data) < length:
+            piece = self.rfile.read(min(length - len(data), 1024 * 1024))
+            if not piece:
+                raise AgentError(400, "TRUNCATED", "A parte chegou incompleta.")
+            data.extend(piece)
+        return bytes(data)
+
+    def import_route(self, slug, method, rest):
+        """/clients/<slug>/imports[/<id>[/chunk|analyze|apply]]"""
+        if not rest:
+            if method == "GET":
+                return 200, import_view(slug)
+            if method == "POST":
+                return 201, start_import(slug, self.body())
+            raise AgentError(404, "NOT_FOUND", "Rota inexistente.")
+        import_id = rest[0]
+        if not IMPORT_ID_RE.match(import_id):
+            raise AgentError(400, "INVALID_IMPORT", "Importação inválida.")
+        step = rest[1] if len(rest) > 1 else ""
+        if method == "POST" and step == "chunk":
+            query = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            try:
+                offset = int((query.get("offset") or ["-1"])[0])
+            except ValueError:
+                offset = -1
+            if offset < 0:
+                raise AgentError(400, "INVALID_OFFSET", "Posição inválida.")
+            return 200, receive_import_chunk(slug, import_id, offset, self.raw_body(IMPORT_CHUNK_MAX))
+        if method == "POST" and step == "analyze":
+            return 202, analyze_import(slug, import_id)
+        if method == "POST" and step == "apply":
+            return 202, apply_import(slug, import_id, self.body())
+        if method == "DELETE" and not step:
+            return 200, discard_import(slug, import_id)
+        raise AgentError(404, "NOT_FOUND", "Rota inexistente.")
+
     def route(self):
         path = self.path.split("?")[0].rstrip("/")
         parts = path.split("/")[1:]
@@ -2034,6 +2523,8 @@ class Handler(BaseHTTPRequestHandler):
                     return 200, sync_integration(slug, provider)
                 if method == "DELETE" and provider and len(parts) == 4:
                     return 200, remove_integration(slug, provider)
+            if action == "imports":
+                return self.import_route(slug, method, parts[3:])
             if method == "POST" and action == "notification-rules":
                 return 200, set_notification_rules(slug, self.body())
             if method == "POST" and action == "notifications" and len(parts) > 3 and parts[3] == "manual":

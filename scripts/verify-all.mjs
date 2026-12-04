@@ -119,6 +119,7 @@ if (scopes.has("central")) {
   exec("Central: testes do painel de controle", npmCmd, ["run", "test:control-panel"], cwd);
   exec("Central: testes de admin de clientes", npmCmd, ["run", "test:client-admin"], cwd);
   exec("Central: testes de integracoes", npmCmd, ["run", "test:integrations"], cwd);
+  exec("Central: testes da migracao do servidor antigo", npmCmd, ["run", "test:legacy-import"], cwd);
   if (!skipLint) runEslint("Central: ESLint", cwd, "frotak-central");
   runTsc("Central: TypeScript", cwd);
   if (runBuild) {
@@ -151,6 +152,7 @@ if (scopes.has("agent")) {
     "-m",
     "unittest",
     "deploy/db/agent/test_agent.py",
+    "deploy/db/agent/test_legacy_import.py",
   ]);
   exec("Deploy: testes da sentinela", pythonCmd, [
     "-m",

@@ -12,6 +12,26 @@ type AgentFailure = { code?: string; message?: string };
 
 /** Fala com o agente pela rede privada entre as VPS. Erro de negócio chega com a mensagem dele. */
 export async function agentRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return agentFetch<T>(
+    method,
+    path,
+    body === undefined ? undefined : JSON.stringify(body),
+    "application/json",
+  );
+}
+
+/** Envia bytes crus (uma parte de arquivo) para o agente. */
+export async function agentUpload<T>(path: string, bytes: Uint8Array): Promise<T> {
+  const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  return agentFetch<T>("POST", path, body as ArrayBuffer, "application/octet-stream");
+}
+
+async function agentFetch<T>(
+  method: string,
+  path: string,
+  body: string | ArrayBuffer | undefined,
+  contentType: string,
+): Promise<T> {
   const url = process.env.FROTAK_AGENT_URL?.trim();
   const token = process.env.FROTAK_AGENT_TOKEN?.trim();
   if (!url || !token) {
@@ -22,8 +42,8 @@ export async function agentRequest<T>(method: string, path: string, body?: unkno
   try {
     response = await fetch(`${url}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": contentType },
+      body,
       signal: AbortSignal.timeout(240_000),
     });
   } catch (error) {
