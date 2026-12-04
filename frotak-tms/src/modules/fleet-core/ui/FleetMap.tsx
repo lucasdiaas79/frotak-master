@@ -5,6 +5,7 @@ import {
   vehicleMapColor,
 } from "@/modules/fleet-core/domain/freightWorkflow";
 import type { Vehicle } from "@/lib/types";
+import { hasMapPosition } from "@/modules/fleet-core/domain/vehiclePosition";
 
 interface Props {
   vehicles: Vehicle[];
@@ -86,7 +87,7 @@ export function FleetMap({
       const L = await import("leaflet");
       if (cancelled || !mapReady || !mapInstance.current) return;
       const map = mapInstance.current;
-      const currentIds = new Set(vehicles.map((vehicle) => vehicle.id));
+      const currentIds = new Set(vehicles.filter(hasMapPosition).map((vehicle) => vehicle.id));
       Object.entries(markersRef.current).forEach(([id, marker]) => {
         if (currentIds.has(id)) return;
         map.removeLayer(marker);
@@ -94,7 +95,7 @@ export function FleetMap({
         delete markerSignaturesRef.current[id];
       });
       vehicles.forEach((v) => {
-        if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return;
+        if (!hasMapPosition(v)) return;
         const isSel = v.id === selectedId;
         const { width, height } = getTruckMarkerSize(zoomLevel, isSel);
         const iconId = v.id.replace(/[^a-zA-Z0-9_-]/g, "") || "truck";
@@ -141,9 +142,7 @@ export function FleetMap({
   useEffect(() => {
     if (!fitToVehicles || selectedId || !mapReady || !mapInstance.current || vehicles.length === 0)
       return;
-    const validVehicles = vehicles.filter(
-      (vehicle) => Number.isFinite(vehicle.lat) && Number.isFinite(vehicle.lng),
-    );
+    const validVehicles = vehicles.filter(hasMapPosition);
     if (validVehicles.length === 0) return;
     const vehicleIds = validVehicles
       .map((vehicle) => vehicle.id)

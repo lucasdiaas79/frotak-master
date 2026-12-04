@@ -26,8 +26,15 @@ import { useFleet } from "@/modules/fleet-core/container";
 import { ALL_STATUSES, STATUS_HEX, VEHICLE_STATUS_LABEL, statusGroup } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { perfRender } from "@/lib/performance";
+import { hasMapPosition } from "@/modules/fleet-core/domain/vehiclePosition";
 
 export type MapaSearch = { focus?: string };
+
+/** Cidade/UF da última posição; sem rastreador, diz isso em vez de mostrar só "/". */
+function placeLabel(vehicle: { city?: string | null; state?: string | null }) {
+  const place = [vehicle.city, vehicle.state].filter(Boolean).join("/");
+  return place || "Sem posição do rastreador";
+}
 
 function formatSascarSyncTime(iso?: string | null) {
   if (!iso) return "Aguardando atualização";
@@ -244,7 +251,7 @@ export function MapaPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11.5px] font-bold text-primary">
               <MapPin className="size-3.5" />
-              {filtered.length} no mapa
+              {filtered.filter(hasMapPosition).length} no mapa
             </div>
             <Button
               type="button"
@@ -349,9 +356,7 @@ export function MapaPage() {
                         </div>
                         <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                           <MapPin className="size-3.5 text-primary" />
-                          <span className="truncate">
-                            {vehicle.city}/{vehicle.state}
-                          </span>
+                          <span className="truncate">{placeLabel(vehicle)}</span>
                         </div>
                       </div>
                       <span className="font-sans text-[10.5px] text-muted-foreground">
@@ -418,9 +423,7 @@ export function MapaPage() {
                   <StatusBadge status={selected.status} full />
                 </Detail>
                 <Detail label="Motorista">{driverName(selected.driverId)}</Detail>
-                <Detail label="Localizacao">
-                  {selected.city}/{selected.state}
-                </Detail>
+                <Detail label="Localizacao">{placeLabel(selected)}</Detail>
                 <Detail label="Atualizado">
                   <span className="font-sans text-[11.5px] text-muted-foreground">
                     {formatRelative(selected.updatedAt)}
