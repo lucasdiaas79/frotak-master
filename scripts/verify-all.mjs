@@ -153,6 +153,7 @@ if (scopes.has("agent")) {
     "unittest",
     "deploy/db/agent/test_agent.py",
     "deploy/db/agent/test_legacy_import.py",
+    "deploy/db/agent/test_legacy_json.py",
   ]);
   exec("Deploy: testes da sentinela", pythonCmd, [
     "-m",

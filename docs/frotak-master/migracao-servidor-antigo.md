@@ -17,6 +17,8 @@ Só o administrador do Master (`super_admin`) vê e usa a migração, porque o d
    - `.sql` e `.sql.gz`, com COPY (padrão do `pg_dump`) ou com `--column-inserts`;
    - `.dump` (`-Fc`). Este só serve se o `pg_dump` não for mais novo que o Postgres da VPS. Na dúvida, use `.sql.gz`.
 
+   Também aceita a **exportação de cadastros em JSON** (`frotak-cadastros-json-v1`, uma empresa por arquivo, veja abaixo).
+
 2. No Central, abra **Clientes → Novo cliente** e escolha o arquivo em "Migrar do servidor antigo". Também dá para fazer depois, na ficha do cliente, aba **Migração**.
 
 3. O arquivo sobe em partes de 4 MB. Se cair, escolha o mesmo arquivo de novo: o envio continua de onde parou.
@@ -49,6 +51,40 @@ Regras da cópia (`deploy/db/agent/legacy_import.py`):
 - **O dono do cliente novo continua dono.** Quem vem do antigo entra como membro, com os papéis que tinha.
 - **Referências a algo que não veio:** se a coluna aceita vazio, fica vazia; se é obrigatória, a linha sai. As duas coisas aparecem no relatório.
 - **Tabelas do sistema antigo que não existem no novo** aparecem no relatório e ficam de fora. Colunas que só existem de um lado também ficam de fora; as do lado novo recebem o valor padrão.
+
+## Exportação de cadastros em JSON
+
+A exportação `frotak-cadastros-json-v1` traz os cadastros de uma empresa com os UUIDs da origem:
+- veículos, motoristas e implementos;
+- remetentes, destinatários, produtos e parceiros;
+- plano de contas, centros de custo e conta financeira;
+- áreas de trabalho, papéis, membros e perfis.
+
+Ela não traz senhas, `auth.users`, fretes, abastecimentos, lançamentos nem posições.
+
+O agente (`deploy/db/agent/legacy_json.py`) converte o JSON no SQL que o importador já lê, e daí em diante o caminho é o mesmo do dump. Na conversão, os valores passam para o formato que o TMS atual grava:
+
+- **Placas e implementos:**
+  - placa e identificador do implemento ficam só com letras e números, em maiúsculas (`OEP-4660` vira `OEP4660`);
+  - tipo, marca, modelo e tipo de implemento ficam em maiúsculas;
+  - "Cavalo mecânico" vira `CAVALO TRATOR`;
+  - `fleet_kind` genérico (`truck`, `trailer`) vira o tipo do veículo ou do implemento.
+- **Telefone do motorista:** fica em `+55` e só números, como o login do app.
+- **Logins:** membros e motoristas com acesso viram usuários **sem senha**, com troca obrigatória no primeiro acesso. Ninguém entra até a senha ser definida:
+  - motorista: "Criar acesso" no TMS (senha inicial do app);
+  - equipe: senha temporária definida pelo operador.
+
+  O roteiro usado na primeira migração está em "Migração de 2026-12-07".
+
+### Migração de 2026-12-07 (CENTRAL DE TRANSPORTES e JO Transportes)
+
+Os dois arquivos foram importados nos clientes `centraltrans` e `jo-transportes`, que estavam vazios. Antes, os dois passaram pelo Supabase local descartável, e as contagens bateram com o arquivo.
+
+Depois da importação, as senhas foram definidas por SQL no banco de cada cliente, só para os logins migrados (`encrypted_password` vazio), usando o `crypt` do pgcrypto:
+- motoristas: senha inicial do app (`123456`);
+- equipe: uma senha temporária aleatória por pessoa.
+
+As senhas temporárias foram entregues só na conversa.
 
 ## Por dentro
 

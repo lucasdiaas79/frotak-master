@@ -126,6 +126,7 @@ test("arquivo aceito: sql, sql.gz e dump; vazio, outro formato e grande demais n
   assert.equal(validateDumpFile("antigo.sql", 10), null);
   assert.equal(validateDumpFile("ANTIGO.SQL.GZ", 10), null);
   assert.equal(validateDumpFile("producao.dump", 10), null);
+  assert.equal(validateDumpFile("cadastros.json", 10), null);
   assert.match(validateDumpFile("planilha.xlsx", 10) ?? "", /\.sql/);
   assert.match(validateDumpFile("antigo.sql", 0) ?? "", /vazio/);
   assert.match(validateDumpFile("antigo.sql", 21 * 1024 ** 3) ?? "", /20 GB/);

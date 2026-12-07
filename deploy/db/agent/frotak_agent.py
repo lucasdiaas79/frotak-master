@@ -38,6 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import legacy_import  # noqa: E402  (mesma pasta; o servico roda este arquivo direto)
+import legacy_json  # noqa: E402
 
 ETC = Path("/etc/frotak")
 CLIENTS_DIR = ETC / "clients"
@@ -1263,6 +1264,8 @@ def load_dump(upload, kind, database):
                         stdin=raw, stdout=subprocess.PIPE, stderr=restore_err,
                     )
                     lines = io.TextIOWrapper(restore.stdout, encoding="utf-8", errors="replace", newline="")
+                elif kind == "json":
+                    lines = legacy_json.convert_file(raw)
                 else:
                     lines = legacy_import.text_lines(raw, compressed=kind == "gzip")
                 out = io.TextIOWrapper(loader.stdin, encoding="utf-8", newline="")
@@ -1274,6 +1277,9 @@ def load_dump(upload, kind, database):
                         out.close()
         except BrokenPipeError:
             pass  # o psql parou num erro; a mensagem esta no stderr dele
+        except legacy_json.CadastrosError as error:
+            loader.kill()
+            raise AgentError(400, "INVALID_DUMP", str(error)) from error
         except (EOFError, OSError, gzip.BadGzipFile) as error:
             loader.kill()
             raise AgentError(400, "INVALID_DUMP", "Não foi possível ler o arquivo: ele está corrompido ou incompleto.") from error
@@ -1303,7 +1309,7 @@ def analyze_import_work(slug, import_id):
     upload = import_upload(import_id)
     with open(upload, "rb") as raw:
         head = raw.read(512)
-    kind = legacy_import.detect_format(head)
+    kind = "json" if legacy_json.is_cadastros_json(head) else legacy_import.detect_format(head)
     if kind == "tar":
         raise AgentError(400, "UNSUPPORTED_DUMP", "Dump no formato tar não é aceito. Gere em SQL (.sql ou .sql.gz) ou com -Fc.")
     database = import_db(import_id)

@@ -61,7 +61,7 @@ export type LegacyImportState = {
 /** Tamanho de cada parte enviada do navegador ao servidor (o agente aceita ate 8 MB). */
 export const LEGACY_CHUNK_BYTES = 4 * 1024 * 1024;
 export const LEGACY_MAX_BYTES = 20 * 1024 ** 3;
-export const legacyDumpAccept = ".sql,.gz,.dump,.backup";
+export const legacyDumpAccept = ".sql,.gz,.dump,.backup,.json";
 
 const runningStatuses: LegacyImportStatus[] = ["analyzing", "applying"];
 
@@ -73,8 +73,8 @@ export function isImportRunning(job: LegacyImportJob | null) {
 export function validateDumpFile(name: string, size: number): string | null {
   const lower = name.trim().toLowerCase();
   if (!lower) return "Escolha o arquivo do dump.";
-  if (!/\.(sql|sql\.gz|gz|dump|backup)$/.test(lower)) {
-    return "Use o dump do banco antigo em .sql, .sql.gz ou .dump.";
+  if (!/\.(sql|sql\.gz|gz|dump|backup|json)$/.test(lower)) {
+    return "Use o dump do banco antigo em .sql, .sql.gz ou .dump, ou a exportação de cadastros em .json.";
   }
   if (!Number.isFinite(size) || size <= 0) return "O arquivo está vazio.";
   if (size > LEGACY_MAX_BYTES) return "O arquivo passa de 20 GB.";

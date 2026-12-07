@@ -140,7 +140,9 @@ function DumpHelp() {
         </div>
         <p>
           Aceita .sql, .sql.gz e .dump (formato custom). O arquivo pode ter todas as empresas: só a
-          escolhida entra neste cliente. Fotos e PDFs anexados não vêm pelo SQL.
+          escolhida entra neste cliente. Fotos e PDFs anexados não vêm pelo SQL. Também aceita a
+          exportação de cadastros em .json (frotak-cadastros-json): entram os cadastros, e os logins
+          chegam sem senha.
         </p>
       </div>
     </details>

@@ -1029,9 +1029,10 @@ function CreateClientForm({
             <div>
               <p className="text-sm font-bold">Migrar do servidor antigo (opcional)</p>
               <p className="text-xs text-muted-foreground">
-                Escolha o dump SQL do banco antigo (.sql, .sql.gz ou .dump). Depois de criar o
-                cliente, o arquivo é enviado, as empresas dele aparecem e você escolhe qual vira
-                este cliente. Dá para fazer depois, na aba Migração da ficha.
+                Escolha o dump SQL do banco antigo (.sql, .sql.gz ou .dump) ou a exportação de
+                cadastros (.json). Depois de criar o cliente, o arquivo é enviado, as empresas dele
+                aparecem e você escolhe qual vira este cliente. Dá para fazer depois, na aba
+                Migração da ficha.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
