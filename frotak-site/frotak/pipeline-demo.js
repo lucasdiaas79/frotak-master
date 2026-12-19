@@ -189,8 +189,16 @@
     if (mode === "table") updateTable();
   });
   function tique() { passos[n % passos.length](); if (state) state.textContent = ["Rota finalizada", "Rota finalizada", "Descarga", "Aguardando CT-e/MDF-e", "Carregamento", "Disponíveis"][n % passos.length]; n++; }
-  function ligar() { if (!timer && visivel && !document.hidden && !suave && mode === "pipeline" && !manual) timer = setInterval(tique, 2300); }
-  function desligar() { clearInterval(timer); timer = null; }
+  function ligar() {
+    if (timer || !visivel || document.hidden || suave || mode !== "pipeline" || manual) return;
+    var atraso = n === 0 ? 250 : n === 1 ? 750 : 2300;
+    timer = setTimeout(function () {
+      timer = null;
+      tique();
+      ligar();
+    }, atraso);
+  }
+  function desligar() { clearTimeout(timer); timer = null; }
   if (window.IntersectionObserver) new IntersectionObserver(function (es) { visivel = es[0].isIntersecting; visivel ? ligar() : desligar(); }).observe(escala);
   document.addEventListener("visibilitychange", function () { document.hidden ? desligar() : ligar(); });
   ligar();
