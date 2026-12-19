@@ -32,6 +32,8 @@
   var quadro = root.querySelector("#quadro"), kpis = root.querySelector("#mockKpis");
   var listas = [], contadores = [], kpiNums = [], kpiAtivos;
   var s = 1;
+  var viewport = window.matchMedia("(max-width: 47.99rem)");
+  var suave = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
@@ -78,12 +80,18 @@
 
   // Dimensiona as colunas com base na altura dos cartões da esteira.
   function alturaColunas() {
-    var h = 0, rows = root.classList.contains("pipeline-demo--card") ? 4 : 3;
+    var h = 0, rows = !viewport.matches && root.classList.contains("pipeline-demo--card") ? 4 : 3;
     mock.querySelectorAll(".kc").forEach(function (c) { h = Math.max(h, c.offsetHeight); });
     if (h) listas.forEach(function (l) { l.style.height = (h * rows + 8 * (rows - 1) + 18 + 4) + "px"; });
   }
   function ajustar() {
     alturaColunas();
+    if (viewport.matches) {
+      s = 1;
+      mock.style.removeProperty("transform");
+      escala.style.removeProperty("height");
+      return;
+    }
     s = escala.clientWidth / 1180;
     mock.style.transform = "scale(" + s + ")";
     escala.style.height = (mock.offsetHeight * s) + "px";
@@ -92,9 +100,36 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
   if (window.ResizeObserver) new ResizeObserver(ajustar).observe(escala); else window.addEventListener("resize", ajustar);
 
+  var columns = Array.from(quadro.children);
+  var back = root.querySelector("[data-column-back]");
+  var forward = root.querySelector("[data-column-forward]");
+  var columnLabel = root.querySelector("[data-column-label]");
+  var currentColumn = 0;
+  function syncColumns() {
+    if (!viewport.matches || !quadro.clientWidth) return;
+    var pad = parseFloat(getComputedStyle(quadro).paddingLeft);
+    var position = quadro.scrollLeft + pad;
+    currentColumn = columns.reduce(function (closest, column, index) {
+      return Math.abs(column.offsetLeft - position) < Math.abs(columns[closest].offsetLeft - position) ? index : closest;
+    }, 0);
+    var label = (currentColumn + 1) + " de " + columns.length + " · " + ETAPAS[currentColumn].nome;
+    if (columnLabel.textContent !== label) columnLabel.textContent = label;
+    back.disabled = currentColumn === 0;
+    forward.disabled = currentColumn === columns.length - 1;
+  }
+  function moveColumn(step) {
+    var column = columns[currentColumn + step];
+    if (!column) return;
+    var pad = parseFloat(getComputedStyle(quadro).paddingLeft);
+    quadro.scrollTo({ left: column.offsetLeft - pad, behavior: suave ? "instant" : "smooth" });
+  }
+  back.addEventListener("click", function () { moveColumn(-1); });
+  forward.addEventListener("click", function () { moveColumn(1); });
+  quadro.addEventListener("scroll", syncColumns, { passive: true });
+  viewport.addEventListener("change", function () { ajustar(); syncColumns(); });
+  syncColumns();
+
   if (!Element.prototype.animate) return;
-  // Com "reduzir animações" ligado no sistema, a esteira continua andando, só sem a inclinação do cartão
-  var suave = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var toast = document.getElementById("mockToast"), toastTxt = document.getElementById("mockToastTxt"), toastTimer;
   function avisar(html) {
