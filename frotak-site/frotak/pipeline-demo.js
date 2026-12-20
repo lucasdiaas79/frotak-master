@@ -92,7 +92,11 @@
   }
   ajustar();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
-  if (window.ResizeObserver) new ResizeObserver(ajustar).observe(escala); else window.addEventListener("resize", ajustar);
+  if (window.ResizeObserver) {
+    var tamanho = new ResizeObserver(ajustar);
+    tamanho.observe(escala);
+    tamanho.observe(mock);
+  } else window.addEventListener("resize", ajustar);
 
   if (!Element.prototype.animate) return;
 
