@@ -11,6 +11,7 @@ import {
 } from "@/lib/driverLink/api";
 import type { DriverLinkSummary } from "@/lib/driverLink/types";
 import { carrierCredentials } from "@/lib/shipper/carrierSession";
+import { isClientDatabaseBuild } from "@/lib/supabase";
 import type { FleetOwnership } from "@/lib/types";
 import { createDriverAppAccess } from "@/modules/driver-app/api/driverAppAccess";
 import { DRIVER_TEMPORARY_PASSWORD } from "@/modules/driver-app/domain/driverAccess";
@@ -19,11 +20,18 @@ import { DRIVER_TEMPORARY_PASSWORD } from "@/modules/driver-app/domain/driverAcc
 // despesa, ve o proprio acerto e mantem os documentos. O valor combinado so aparece para ele.
 // Frota propria nao usa esse link: libera o acesso ao app motorista oficial, ja no login dele.
 
-// App motorista oficial (projeto frota-motorista, dominio de producao na Vercel).
-const DRIVER_APP_URL = (
-  (import.meta.env.VITE_DRIVER_APP_URL as string | undefined) ||
-  "https://frota-motorista.vercel.app"
-).replace(/\/+$/, "");
+// App motorista oficial (frotak-motorista). Banco por cliente: fica no mesmo endereco do TMS,
+// em /app-motorista, e ja abre no banco da transportadora. VITE_DRIVER_APP_URL troca o endereco.
+const LEGACY_DRIVER_APP_URL = "https://frota-motorista.vercel.app";
+
+function driverAppUrl() {
+  const configured = import.meta.env.VITE_DRIVER_APP_URL as string | undefined;
+  const sameHost =
+    isClientDatabaseBuild && typeof window !== "undefined"
+      ? `${window.location.origin}/app-motorista`
+      : undefined;
+  return (configured || sameHost || LEGACY_DRIVER_APP_URL).replace(/\/+$/, "");
+}
 
 type DriverAccessMode = "terceiro" | "propria";
 
@@ -150,7 +158,7 @@ function OfficialAppAccessSection({
       const accessToken = await getCurrentAccessToken();
       if (!accessToken) throw new Error("Entre de novo na Frotak para liberar o app.");
       await createDriverAppAccess({ data: { accessToken, driverId, phone } });
-      setGrantedUrl(`${DRIVER_APP_URL}/?telefone=${phoneDigits(phone)}`);
+      setGrantedUrl(`${driverAppUrl()}/?telefone=${phoneDigits(phone)}`);
       setCopied(false);
       toast.success(`App oficial liberado. Senha temporária ${DRIVER_TEMPORARY_PASSWORD}.`);
     } catch (error) {

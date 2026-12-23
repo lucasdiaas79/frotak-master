@@ -37,7 +37,13 @@ https:// {
 		on_demand
 	}
 	import common
-	reverse_proxy 127.0.0.1:3002
+	# App Motorista (modulo driver_app): mesmo endereco do cliente, servidor proprio.
+	handle /app-motorista* {
+		reverse_proxy 127.0.0.1:3003
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3002
+	}
 }
 
 # API do Supabase: o navegador chega aqui e o Caddy segue pela WireGuard ate o banco.

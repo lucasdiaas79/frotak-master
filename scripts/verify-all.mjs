@@ -6,7 +6,7 @@
  * Uso:
  *   node scripts/verify-all.mjs                  # testes + lint de tudo
  *   node scripts/verify-all.mjs --build          # testes + lint + vite build (node-server)
- *   node scripts/verify-all.mjs --scope=central  # central | tms | agent | all
+ *   node scripts/verify-all.mjs --scope=central  # central | tms | motorista | agent | all
  *   node scripts/verify-all.mjs --changed        # detecta escopo pelos arquivos alterados no git
  */
 import { spawnSync } from "node:child_process";
@@ -22,6 +22,7 @@ const changedOnly = args.includes("--changed");
 const scopeArg = args.find((arg) => arg.startsWith("--scope="))?.split("=")[1] ?? "all";
 const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 const pythonCmd = process.platform === "win32" ? "python" : "python3";
+const allScopes = ["central", "tms", "motorista", "agent"];
 
 function changedAppFiles(prefix) {
   const res = spawnSync("git", ["status", "--porcelain"], { cwd: repoRoot, encoding: "utf8" });
@@ -83,14 +84,15 @@ function exec(label, cmd, cmdArgs, cwd = repoRoot, extraEnv = {}) {
 
 function detectChangedScopes() {
   const res = spawnSync("git", ["status", "--porcelain"], { cwd: repoRoot, encoding: "utf8" });
-  if (res.status !== 0) return new Set(["central", "tms", "agent"]);
+  if (res.status !== 0) return new Set(allScopes);
   const lines = res.stdout.split(/\r?\n/).filter(Boolean);
-  if (lines.length === 0) return new Set(["central", "tms", "agent"]);
+  if (lines.length === 0) return new Set(allScopes);
   const scopes = new Set();
   for (const line of lines) {
     const file = line.slice(3).trim();
     if (file.startsWith("frotak-central/")) scopes.add("central");
     else if (file.startsWith("frotak-tms/")) scopes.add("tms");
+    else if (file.startsWith("frotak-motorista/")) scopes.add("motorista");
     else if (file.startsWith("deploy/")) scopes.add("agent");
     else if (file.startsWith("supabase/")) {
       scopes.add("central");
@@ -98,13 +100,13 @@ function detectChangedScopes() {
       scopes.add("agent");
     }
   }
-  return scopes.size > 0 ? scopes : new Set(["central", "tms", "agent"]);
+  return scopes.size > 0 ? scopes : new Set(allScopes);
 }
 
 const scopes = changedOnly
   ? detectChangedScopes()
   : scopeArg === "all"
-    ? new Set(["central", "tms", "agent"])
+    ? new Set(allScopes)
     : new Set([scopeArg]);
 
 console.log(`FrotaK verify | escopos: ${[...scopes].join(", ")} | build: ${runBuild}`);
@@ -143,6 +145,23 @@ if (scopes.has("tms")) {
   if (runBuild) {
     exec("TMS: Build de producao", npmCmd, ["run", "build"], cwd, {
       NITRO_PRESET: "node-server",
+    });
+  }
+}
+
+if (scopes.has("motorista")) {
+  const cwd = resolve(repoRoot, "frotak-motorista");
+  if (!existsSync(resolve(cwd, "node_modules"))) {
+    console.error("frotak-motorista/node_modules ausente. Rode: npm.cmd run install:all");
+    process.exit(1);
+  }
+  // Sem tsc: o codigo veio do projeto Lovable com erros de tipagem estrita antigos; o build
+  // (Vite) e o lint seguram a entrega.
+  if (!skipLint) runEslint("App Motorista: ESLint", cwd, "frotak-motorista");
+  if (runBuild) {
+    exec("App Motorista: Build de producao", npmCmd, ["run", "build"], cwd, {
+      NITRO_PRESET: "node-server",
+      VITE_FROTAK_MULTI_DB: "true",
     });
   }
 }

@@ -67,7 +67,7 @@ function Invoke-Scp([string]$LocalPath, [string]$TargetHost, [string]$RemotePath
 
 if ($Rollback) {
   Write-Host "==> Rollback na VPS de Servico para release $Rollback"
-  Invoke-Ssh $ServiceHost "ln -sfn /opt/frotak/releases/$Rollback /opt/frotak/current && systemctl restart frotak-app@master frotak-app@tms && curl -sf -o /dev/null http://127.0.0.1:3001/login && curl -sf -o /dev/null http://127.0.0.1:3002/__frotak/health && echo 'Rollback concluido.'"
+  Invoke-Ssh $ServiceHost "ln -sfn /opt/frotak/releases/$Rollback /opt/frotak/current && systemctl restart frotak-app@master frotak-app@tms && { systemctl restart frotak-app@motorista || true; } && curl -sf -o /dev/null http://127.0.0.1:3001/login && curl -sf -o /dev/null http://127.0.0.1:3002/__frotak/health && echo 'Rollback concluido.'"
   exit 0
 }
 
@@ -110,7 +110,7 @@ if (-not $SyncDeploy -and -not $RunMigrations -and -not $DeployApp) {
     } else {
       if ($changedFiles | Where-Object { $_ -like "deploy/*" }) { $SyncDeploy = $true }
       if ($changedFiles | Where-Object { $_ -like "supabase/migrations/*" }) { $RunMigrations = $true }
-      if ($changedFiles | Where-Object { $_ -like "frotak-central/*" -or $_ -like "frotak-tms/*" }) { $DeployApp = $true }
+      if ($changedFiles | Where-Object { $_ -like "frotak-central/*" -or $_ -like "frotak-tms/*" -or $_ -like "frotak-motorista/*" }) { $DeployApp = $true }
       if (-not $SyncDeploy -and -not $RunMigrations -and -not $DeployApp) {
         Write-Host "Nenhuma alteracao desde $LastDeployed. Use -Full para forcar redeploy."
         exit 0
@@ -153,7 +153,7 @@ try {
     & git -c core.autocrlf=false archive --format=tar.gz HEAD -o $appTgz
     if ($LASTEXITCODE -ne 0) { throw "Falha ao empacotar codigo da aplicacao." }
 
-    Write-Host "==> Enviando e publicando Master + TMS na VPS de Servico..."
+    Write-Host "==> Enviando e publicando Master + TMS + App Motorista na VPS de Servico..."
     Invoke-Scp $appTgz $ServiceHost "/tmp/frotak-$ReleaseName.tgz"
     Invoke-Ssh $ServiceHost "/opt/frotak/deploy/service/deploy-app.sh /tmp/frotak-$ReleaseName.tgz $ReleaseName && rm -f /tmp/frotak-$ReleaseName.tgz && printf '%s\n' '$HeadFull' > /opt/frotak/current-commit"
   } else {
@@ -162,7 +162,7 @@ try {
 
   Write-Host "==> Checagem pos-deploy..."
   Invoke-Ssh $DbHost "systemctl is-active frotak-agent frotak-sentinel"
-  Invoke-Ssh $ServiceHost "systemctl is-active frotak-app@master frotak-app@tms frotak-sentinel && readlink -f /opt/frotak/current"
+  Invoke-Ssh $ServiceHost "systemctl is-active frotak-app@master frotak-app@tms frotak-app@motorista frotak-sentinel && readlink -f /opt/frotak/current"
   Write-Host "`nDeploy $ReleaseName concluido com sucesso!"
 } finally {
   Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue

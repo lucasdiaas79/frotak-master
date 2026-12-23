@@ -80,6 +80,12 @@ EOF
   cat /etc/frotak/vapid.env
 } > /etc/frotak/tms.env
 
+# App Motorista (<cliente>.frotak.com/app-motorista): so pagina; o banco vem do TMS do mesmo endereco.
+cat > /etc/frotak/motorista.env <<EOF
+HOST=127.0.0.1
+PORT=3003
+EOF
+
 # Chaves de terceiros, preenchidas a mao e nunca sobrescritas por este script.
 if [ ! -f /etc/frotak/tms.secrets.env ]; then
   cat > /etc/frotak/tms.secrets.env <<'EOF'
