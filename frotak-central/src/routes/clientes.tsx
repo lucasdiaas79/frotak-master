@@ -123,7 +123,8 @@ const emptyForm = (): ClientFormState => ({
   subscriptionPeriod: "Mensal",
   maxVehicles: "10",
   products: ["tms"],
-  modules: ["fleet_core", "driver_app"],
+  // Opcionais (App Motorista incluso) comecam desligados: o operador liga por cliente.
+  modules: ["fleet_core"],
   ownerName: "",
   ownerEmail: "",
   temporaryPassword: "",
