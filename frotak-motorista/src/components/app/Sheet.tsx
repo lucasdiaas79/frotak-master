@@ -33,12 +33,12 @@ export function Sheet({
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.4 }}
             onDragEnd={(_, i) => i.offset.y > 90 && onClose()}
-            className="surface-card absolute inset-x-0 bottom-0 z-50 max-h-[86%] overflow-hidden rounded-t-[28px]"
+            className="surface-card absolute inset-x-0 bottom-0 z-50 flex max-h-[86%] flex-col overflow-hidden rounded-t-[28px]"
           >
-            <div className="flex flex-col items-center pt-3">
+            <div className="flex shrink-0 flex-col items-center pt-3">
               <span className="h-1.5 w-11 rounded-full bg-border" />
             </div>
-            <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-2">
+            <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-4 pb-2">
               <h2 className="text-[20px] font-extrabold">{title}</h2>
               <button
                 onClick={onClose}
@@ -48,7 +48,9 @@ export function Sheet({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="no-scrollbar max-h-[70vh] overflow-y-auto px-5 pb-8">{children}</div>
+            <div className="no-scrollbar min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 pb-8">
+              {children}
+            </div>
           </motion.div>
         </>
       )}

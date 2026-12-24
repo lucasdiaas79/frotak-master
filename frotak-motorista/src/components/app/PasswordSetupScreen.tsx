@@ -39,7 +39,7 @@ export function PasswordSetupScreen({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden px-5 py-5">
+    <div className="no-scrollbar flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-5 py-5">
       <div className="flex items-center justify-between">
         <div className="font-display text-[27px] leading-none font-extrabold tracking-tight">
           frota<span className="text-primary">k</span>

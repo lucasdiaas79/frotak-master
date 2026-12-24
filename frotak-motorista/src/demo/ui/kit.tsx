@@ -224,7 +224,7 @@ export function TextArea({
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={3}
-      className="w-full rounded-2xl border border-border bg-background px-3.5 py-3 text-[15px] font-semibold outline-none focus:border-primary"
+      className="w-full rounded-2xl border border-border bg-background px-3.5 py-3 text-[16px] font-semibold outline-none focus:border-primary"
     />
   );
 }

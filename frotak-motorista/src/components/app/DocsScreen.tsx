@@ -69,7 +69,7 @@ export function DocsScreen({
 
       <section className="mt-4 shrink-0 rounded-3xl border border-border bg-surface-2/40 p-3.5">
         <SectionTitle>Informacoes do frete</SectionTitle>
-        <div className="mt-2 grid gap-2">
+        <div className="mt-2 grid grid-cols-1 gap-2">
           <div className="flex items-start gap-3 rounded-2xl bg-background/55 p-3">
             <MapPin className="mt-0.5 h-4.5 w-4.5 shrink-0 text-primary" />
             <div className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function DocsScreen({
         </span>
       </motion.button>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-hidden">
+      <div className="mt-4 shrink-0">
         <SectionTitle>Arquivos do frete</SectionTitle>
         <div className="space-y-2">
           {docs.map((d) => (

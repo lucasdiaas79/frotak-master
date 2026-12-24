@@ -478,7 +478,7 @@ function StationSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={loading || stations.length === 0}
-        className="mt-1 w-full bg-transparent text-[15px] font-semibold outline-none disabled:text-muted-foreground"
+        className="mt-1 w-full bg-transparent text-[16px] font-semibold outline-none disabled:text-muted-foreground"
       >
         <option value="">
           {loading
@@ -591,7 +591,7 @@ function Field({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full bg-transparent text-[15px] font-semibold outline-none placeholder:text-muted-foreground/60 disabled:opacity-70"
+        className="mt-1 w-full bg-transparent text-[16px] font-semibold outline-none placeholder:text-muted-foreground/60 disabled:opacity-70"
       />
     </label>
   );

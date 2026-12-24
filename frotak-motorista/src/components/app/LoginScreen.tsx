@@ -41,7 +41,7 @@ export function LoginScreen({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden px-5 pt-7 pb-5">
+    <div className="no-scrollbar flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-5 pt-7 pb-5">
       <header className="shrink-0">
         <div className="font-display text-[34px] leading-none font-extrabold tracking-tight">
           frota<span className="text-primary">k</span>
@@ -53,7 +53,7 @@ export function LoginScreen({
         </p>
       </header>
 
-      <div className="flex min-h-0 flex-1 items-center">
+      <div className="flex flex-1 shrink-0 items-center">
         <form onSubmit={submit} className="w-full space-y-3">
           <Field
             icon={<Phone className="h-4.5 w-4.5" />}

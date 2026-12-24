@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { blockBrowserZoom } from "../lib/blockBrowserZoom";
 import { ThemeProvider } from "../lib/theme";
 import { isClientDatabaseBuild } from "../lib/supabase";
 
@@ -83,7 +84,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       {
         name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1",
+        content:
+          "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
       },
       { title: "FrotaK Motorista" },
       { name: "description", content: "Aplicativo oficial do motorista FrotaK." },
@@ -136,6 +138,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // Sem zoom de pinca no celular (o iOS ignora user-scalable=no da meta viewport).
+  useEffect(() => blockBrowserZoom(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

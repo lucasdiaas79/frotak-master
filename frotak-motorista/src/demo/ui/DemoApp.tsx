@@ -83,7 +83,7 @@ export function DemoApp({ live = false }: { live?: boolean }) {
         {moving ? <DrivingLock navigate={navigate} /> : null}
       </div>
 
-      <nav className="relative z-30 grid shrink-0 grid-cols-4 border-t border-border bg-background/90 px-2 pt-1.5 pb-3 backdrop-blur-xl">
+      <nav className="relative z-30 grid shrink-0 grid-cols-4 border-t border-border bg-background/90 px-2 pt-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (

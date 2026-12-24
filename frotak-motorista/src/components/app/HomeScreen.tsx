@@ -53,7 +53,7 @@ export function HomeScreen({
   const scopeLabel = tripScoped ? "viagem" : "frete";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden px-4 pt-3 pb-3">
+    <div className="no-scrollbar flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-3">
       <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
         <div className="font-display text-[25px] leading-none font-extrabold tracking-tight">
           frota<span className="text-primary">k</span>
@@ -68,10 +68,7 @@ export function HomeScreen({
         </button>
       </header>
 
-      <motion.div
-        layout
-        className="surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] p-4"
-      >
+      <motion.div layout className="surface-card flex shrink-0 grow flex-col rounded-[24px] p-4">
         <div className="flex items-center justify-between gap-3">
           <Chip pulse tone={idle ? "muted" : "primary"}>
             {stage.statusLabel}
@@ -82,9 +79,7 @@ export function HomeScreen({
         </div>
 
         <h2 className="mt-3 text-[26px] leading-[1.05] font-extrabold">{stage.title}</h2>
-        <p className="mt-1 line-clamp-2 text-[14px] text-muted-foreground">
-          {stage.subtitle}
-        </p>
+        <p className="mt-1 line-clamp-2 text-[14px] text-muted-foreground">{stage.subtitle}</p>
 
         {!idle && (
           <>
@@ -98,8 +93,9 @@ export function HomeScreen({
           </>
         )}
 
+        {/* Empurra o botao para o fim do card em tela alta e garante um respiro em tela baixa. */}
+        <div aria-hidden className="min-h-4 flex-1" />
         <ActionButton
-          className="mt-auto"
           onClick={onOpenTrip}
           icon={<ArrowRight className="h-5 w-5" />}
           hint={idle ? undefined : stage.eta}

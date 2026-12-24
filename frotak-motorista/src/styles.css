@@ -138,6 +138,8 @@
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
+    /* Sem zoom de toque duplo (a rolagem continua: manipulation libera pan). */
+    touch-action: manipulation;
   }
 
   #root {

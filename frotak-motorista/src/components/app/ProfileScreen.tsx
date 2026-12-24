@@ -21,7 +21,7 @@ export function ProfileScreen({ trip, onLogout }: { trip: DriverTrip; onLogout: 
     .toUpperCase();
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden px-4 pt-4 pb-3">
+    <div className="no-scrollbar flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-3">
       <div className="flex shrink-0 items-center gap-3">
         <div className="grid h-13 w-13 shrink-0 place-items-center rounded-3xl bg-gradient-primary text-[20px] font-extrabold text-primary-foreground">
           {initials || "FK"}
@@ -101,7 +101,7 @@ export function ProfileScreen({ trip, onLogout }: { trip: DriverTrip; onLogout: 
         </div>
       </div>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-hidden">
+      <div className="mt-4 shrink-0">
         <SectionTitle>Conta</SectionTitle>
         <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-2/40">
           {[

@@ -40,6 +40,7 @@ import { clearFinancialAccessCache, getFinancialAccess } from "@/modules/financi
 import type { FinancialAccess } from "@/modules/financial/domain/types";
 import { vehicleTrailerLabel } from "@/modules/fleet-core/domain/vehicleTrailers";
 import { perfCount, perfStart } from "@/lib/performance";
+import { useBlockBrowserZoom } from "@/hooks/use-block-browser-zoom";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import {
   hasTmsAccess,
@@ -864,6 +865,14 @@ export function AppLayout() {
     loc.pathname.startsWith("/embarcador/") ||
     loc.pathname.startsWith("/motorista/");
   const hasOwnSession = isPublicRoute && loc.pathname !== "/login";
+  // Links abertos no celular como app (cliente, motorista, cadastro e convite do embarcador):
+  // sem zoom do navegador. O portal do embarcador logado e o painel mantem o zoom.
+  const blocksBrowserZoom =
+    loc.pathname.startsWith("/acompanhar/") ||
+    loc.pathname.startsWith("/motorista/") ||
+    loc.pathname === "/embarcador/cadastro" ||
+    loc.pathname.startsWith("/embarcador/convite/");
+  useBlockBrowserZoom(blocksBrowserZoom);
   const [checkingAuth, setCheckingAuth] = React.useState(true);
   const [initializationError, setInitializationError] = React.useState<string | null>(null);
   const [profile, setProfile] = React.useState<Profile | null>(null);
@@ -973,7 +982,13 @@ export function AppLayout() {
   }, [collapsed]);
 
   if (isPublicRoute) {
-    return <Outlet />;
+    // html e body tem overflow hidden (o painel rola por dentro): a pagina publica precisa
+    // do proprio rolador, senao o celular nao rola. Telas de 100dvh cabem sem rolagem extra.
+    return (
+      <div className="h-[100dvh] overflow-y-auto overscroll-contain">
+        <Outlet />
+      </div>
+    );
   }
 
   if (checkingAuth) {

@@ -294,7 +294,9 @@ function FuelProduct({
           <span
             className={cn(
               "grid h-9 w-9 place-items-center rounded-2xl",
-              accent === "diesel" ? "bg-primary/12 text-primary" : "bg-surface-2 text-muted-foreground",
+              accent === "diesel"
+                ? "bg-primary/12 text-primary"
+                : "bg-surface-2 text-muted-foreground",
             )}
           >
             <Fuel className="h-4.5 w-4.5" />
@@ -346,14 +348,19 @@ function Field({
   compact?: boolean;
 }) {
   return (
-    <label className={cn("block rounded-2xl border border-border bg-surface-2/40 px-4", compact ? "py-2.5" : "py-3")}>
+    <label
+      className={cn(
+        "block rounded-2xl border border-border bg-surface-2/40 px-4",
+        compact ? "py-2.5" : "py-3",
+      )}
+    >
       <span className="label-xs">{label}</span>
       <input
         placeholder={placeholder}
         inputMode={numeric ? "decimal" : "text"}
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
-        className="mt-1 w-full bg-transparent text-[15px] font-semibold outline-none placeholder:text-muted-foreground/60"
+        className="mt-1 w-full bg-transparent text-[16px] font-semibold outline-none placeholder:text-muted-foreground/60"
       />
     </label>
   );
