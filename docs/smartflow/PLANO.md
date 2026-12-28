@@ -93,9 +93,9 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Módulo `smartflow_docs` no banco, no Central e no TMS, desligado em todos | ✅ `202612280001`, `supabase/tests/smartflow_module.sql` |
 | Permissões do SmartFlow no catálogo de permissões | ✅ 10 permissões, padrão por cargo ao ligar o módulo |
 | Banco local descartável com todas as migrations e dados de teste | ✅ `scripts/smartflow-e2e/stack.sh` e `seed-base.sql` |
-| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | ⬜ |
-| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ⬜ |
-| Roteiro E2E com gravação de tela | ⬜ |
+| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | ⬜ passa para a Onda 2, junto do código que o usa (teste de conexão), e cresce nas Ondas 4 e 6 |
+| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ⬜ passa para a Onda 2, junto do código que o usa, e cresce na Onda 5 |
+| Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
 
 ## Depende do cliente

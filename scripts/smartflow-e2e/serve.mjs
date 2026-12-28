@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+// Sobe o TMS e o App Motorista como na VPS, na maquina local e com o banco frotak-sf:
+// - agente falso: o GET /resolve do deploy/db/agent/frotak_agent.py, com a mesma resposta;
+// - proxy igual ao Caddy: /app-motorista* vai para o App Motorista, o resto para o TMS;
+// - TMS e App Motorista em build de producao, no modo banco por cliente.
+//
+//   node scripts/smartflow-e2e/serve.mjs [--build]
+//
+// Cliente de teste: http://sf-teste.localhost:57580 (o Chrome resolve *.localhost sozinho).
+// Variaveis: SUPABASE_CLI, SMARTFLOW_STACK_DIR, SMARTFLOW_LOG_DIR.
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { agentToken, apiUrl, clientUrl, container, logDir, ports, repo, stackDir } from "./config.mjs";
+
+const isWindows = process.platform === "win32";
+
+// No Windows, .cmd so roda pelo shell; o comando vai inteiro numa string (sem argumentos soltos).
+function runCommand(command, options) {
+  return execFileSync(command, [], { ...options, shell: true });
+}
+
+function stackKeys() {
+  const cli = process.env.SUPABASE_CLI ?? "supabase";
+  const output = runCommand(`"${cli}" status -o env`, {
+    cwd: stackDir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const read = (name) => output.match(new RegExp(`^${name}="?([^"\\r\\n]+)"?`, "m"))?.[1];
+  const keys = { anonKey: read("ANON_KEY"), serviceRoleKey: read("SERVICE_ROLE_KEY") };
+  if (!keys.anonKey || !keys.serviceRoleKey) throw new Error("supabase status sem as chaves");
+  return keys;
+}
+
+function clientsFromDatabase() {
+  const output = execFileSync(
+    "docker",
+    ["exec", "-i", container, "psql", "-X", "-A", "-t", "-F", "|", "-U", "postgres", "-d", "postgres"],
+    {
+      encoding: "utf8",
+      input:
+        "select t.slug, coalesce(t.trade_name, t.legal_name), t.id, w.id from public.tenants t " +
+        "join public.workspaces w on w.tenant_id = t.id and w.is_default;",
+    },
+  );
+  const clients = new Map();
+  for (const line of output.split(/\r?\n/).filter(Boolean)) {
+    const [slug, name, tenantId, workspaceId] = line.split("|");
+    clients.set(slug, { slug, name, tenantId, workspaceId });
+  }
+  return clients;
+}
+
+function send(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+function startAgent(keys, clients) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://agent");
+    if (url.pathname === "/health") return send(res, 200, { ok: true });
+    if (req.headers.authorization !== `Bearer ${agentToken}`) {
+      return send(res, 401, { error: "UNAUTHORIZED" });
+    }
+    if (url.pathname === "/resolve" && req.method === "GET") {
+      const host = (url.searchParams.get("host") ?? "").toLowerCase().replace(/\.$/, "");
+      const slug = host.endsWith(".localhost") ? host.slice(0, -".localhost".length) : "";
+      const client = clients.get(slug);
+      if (!client) return send(res, 404, { error: "UNKNOWN_HOST" });
+      return send(res, 200, {
+        ...client,
+        internalUrl: apiUrl,
+        publicUrl: apiUrl,
+        anonKey: keys.anonKey,
+        serviceRoleKey: keys.serviceRoleKey,
+        hosts: [host],
+        clientUrl: clientUrl(slug),
+      });
+    }
+    return send(res, 404, { error: "NOT_FOUND" });
+  });
+  return new Promise((resolve) => server.listen(ports.agent, "127.0.0.1", () => resolve(server)));
+}
+
+function startProxy() {
+  const server = http.createServer((req, res) => {
+    const target = (req.url ?? "").startsWith("/app-motorista") ? ports.motorista : ports.tms;
+    const upstream = http.request(
+      {
+        host: "127.0.0.1",
+        port: target,
+        method: req.method,
+        path: req.url,
+        headers: {
+          ...req.headers,
+          "x-forwarded-for": req.socket.remoteAddress ?? "127.0.0.1",
+          "x-forwarded-proto": "http",
+          "x-forwarded-host": req.headers.host ?? "",
+        },
+      },
+      (response) => {
+        res.writeHead(response.statusCode ?? 502, response.headers);
+        response.pipe(res);
+      },
+    );
+    upstream.on("error", (error) => {
+      if (!res.headersSent) res.writeHead(502, { "Content-Type": "text/plain" });
+      res.end(`proxy: ${error.message}`);
+    });
+    req.pipe(upstream);
+  });
+  return new Promise((resolve) => server.listen(ports.proxy, "127.0.0.1", () => resolve(server)));
+}
+
+function buildEnv(keys) {
+  return {
+    ...process.env,
+    NITRO_PRESET: "node-server",
+    VITE_SUPABASE_URL: apiUrl,
+    VITE_SUPABASE_ANON_KEY: keys.anonKey,
+    VITE_FROTAK_HIDE_PROTOTYPES: "true",
+    VITE_FROTAK_MULTI_DB: "true",
+    VITE_FROTAK_CONTROL_PANEL: "true",
+  };
+}
+
+function build(app, keys) {
+  console.log(`[serve] construindo ${app}`);
+  const log = fs.openSync(path.join(logDir, `build-${app}.log`), "w");
+  runCommand(isWindows ? "npm.cmd run build" : "npm run build", {
+    cwd: path.join(repo, app),
+    env: buildEnv(keys),
+    stdio: ["ignore", log, log],
+  });
+}
+
+function startApp(app, port, extraEnv) {
+  const log = fs.openSync(path.join(logDir, `${app}.log`), "a");
+  const child = spawn(process.execPath, [path.join(repo, app, ".output/server/index.mjs")], {
+    cwd: path.join(repo, app),
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), ...extraEnv },
+    stdio: ["ignore", log, log],
+  });
+  child.on("exit", (code) => console.log(`[serve] ${app} saiu com codigo ${code}`));
+  return child;
+}
+
+async function waitFor(url, headers = {}) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const ok = await new Promise((resolve) => {
+      const request = http.get(url, { headers }, (response) => {
+        response.resume();
+        resolve((response.statusCode ?? 500) < 500);
+      });
+      request.on("error", () => resolve(false));
+    });
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`sem resposta de ${url}`);
+}
+
+async function main() {
+  fs.mkdirSync(logDir, { recursive: true });
+  const keys = stackKeys();
+  if (process.argv.includes("--build")) {
+    build("frotak-tms", keys);
+    build("frotak-motorista", keys);
+  }
+  const clients = clientsFromDatabase();
+  await startAgent(keys, clients);
+  await startProxy();
+  const children = [
+    startApp("frotak-tms", ports.tms, {
+      FROTAK_AGENT_URL: `http://127.0.0.1:${ports.agent}`,
+      FROTAK_AGENT_TOKEN: agentToken,
+      FROTAK_CLIENT_BASE_DOMAIN: "localhost",
+    }),
+    startApp("frotak-motorista", ports.motorista, {}),
+  ];
+  const stop = () => {
+    for (const child of children) child.kill();
+    process.exit(0);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+
+  await waitFor(`http://127.0.0.1:${ports.tms}/__frotak/health`);
+  await waitFor(`http://127.0.0.1:${ports.motorista}/app-motorista/`);
+  console.log(`[serve] clientes: ${[...clients.keys()].join(", ") || "nenhum"}`);
+  console.log(`[serve] pronto: ${clientUrl("sf-teste")}`);
+}
+
+main().catch((error) => {
+  console.error(`[serve] ${error.stack ?? error}`);
+  process.exit(1);
+});

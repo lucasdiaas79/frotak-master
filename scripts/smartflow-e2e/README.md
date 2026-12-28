@@ -45,6 +45,42 @@ A frota tem três cavalos próprios (SFA1A11, SFB2B22, SFC3C33) e um de terceiro
 implementos próprios e um de terceiro, dois motoristas próprios e um terceiro, além de dois
 remetentes, dois destinatários e dois produtos.
 
+## Telas como na VPS
+
+[serve.mjs](serve.mjs) sobe o TMS e o App Motorista em build de produção, no modo banco por
+cliente, com um agente falso que responde o `GET /resolve` igual ao `frotak_agent.py` e um proxy
+igual ao Caddy (`/app-motorista*` vai para o App Motorista, o resto para o TMS). O cliente de
+teste abre em http://sf-teste.localhost:57580; um endereço que não é de cliente mostra "Empresa
+não encontrada", como na VPS.
+
+```bash
+node scripts/smartflow-e2e/serve.mjs --build   # sem --build, usa o último build
+```
+
+| Porta | O quê |
+|---|---|
+| 57580 | proxy (endereço do cliente) |
+| 57590 | agente falso |
+| 57532 | TMS |
+| 57533 | App Motorista |
+
+## Cenários com vídeo
+
+[run.mjs](run.mjs) roda os cenários de uma onda (`scenarios/<onda>.mjs`) no Chrome instalado,
+gravando um vídeo por cenário, com a legenda do passo na tela, além de prints e o resultado de
+cada verificação.
+
+```bash
+cd ../smartflow-qa/tools && npm install playwright-core@1.63.0 && npx playwright-core install ffmpeg
+node scripts/smartflow-e2e/run.mjs onda-0            # todos os cenários da onda
+node scripts/smartflow-e2e/run.mjs onda-1 kanban     # só um cenário
+```
+
+A saída fica em `../smartflow-qa/<onda>/<cenário>/` (`video.mp4`, `NN-nome.png`,
+`result.json`) e o resumo em `../smartflow-qa/<onda>/summary.json`. O vídeo sai em MP4 (H.264)
+pelo `ffmpeg` do sistema. `SMARTFLOW_HEADED=1` abre o navegador na tela, e `SMARTFLOW_SLOWMO`
+muda a pausa entre ações (padrão 120 ms).
+
 ## Testes SQL
 
 `stack.sh test-sql` roda cada arquivo de `supabase/tests` que termina em `rollback`, então nada
