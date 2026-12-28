@@ -1,0 +1,2058 @@
+             Superintendência de Tecnologia – SUTEC
+
+  DOCUMENTO DE CONTRATO DE SERVIÇO
+Pagamento Eletrônico de Frete – Serviços PEF
+
+                     Versão Piso Mínimo de Frete
+
+                     na ina 1 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+
+Objetivo do Documento
+O objetivo deste documento é definir a forma e os métodos que serão disponibilizados para identificar se o transportador está apto ou não para realizar o transporte
+Rodoviário de Cargas no sistema do PEF e registrar as informações das operações de transporte.
+
+Nome do Projeto                Pagamento Eletrônico de Frete - PEF
+Responsável do Projeto / Área  José Aires Amaral Filho
+E-mail                         pef@antt.gov.br
+
+Data        Autor                                                      Contrato de Serviço      Versão
+15/04  SUTEC/ANTT                                                                                 1.0
+                                                                         Histórico de Mudanças
+13/05  SUROC/ANTT                                                                                 1.1
+                                                         Descrição
+                               Atualização para contemplar a Medida Provisória
+                               nº 1.343/2026 – Piso Mínimo de Frete
+                               Ajustes e padronizações de documentação.
+
+                                                                    na ina 2 de 66
+                                                                                           Superintendência de Tecnologia – SUTEC
+Introdução
+Neste será disposto a forma de integração entre as Instituições de Pagamento - IP, as Empresas transportadoras Rodoviárias de Carga– ETC e a ANTT, com o
+intuito de consulta dos dados do transportador e frota de veículos, permitindo identificar se o transportador está apto ou não a realizar o Transporte Rodoviário
+Remunerado de Cargas; e também registrar e consultar as operações de transportes e os dados das operações de transporte cadastradas. Sendo assim, aqui
+serão definidos as especificações e os critérios técnicos necessários para a integração entre o PEF e os sistemas de informações das IPs e das Empresas
+Transportadoras Rodoviárias de Carga, atendendo aos dispositivos da regulamentação do Pagamento Eletrônico de Frete, conforme previsto na Resolução ANTT
+nº 5.892/2019 e a Medida Provisória nº 1.343/2026
+Este documento especificará como será esta integração através da utilização de serviços para garantir a sincronização das informações.
+
+                                                                                na ina 3 de 66
+                                                                                             Superintendência de Tecnologia – SUTEC
+
+Sumário
+
+Web Service PEF ................................................................................................................................................................................. 7
+   Estrutura de Dados ........................................................................................................................................................................... 7
+   Serviços ............................................................................................................................................................................................ 8
+
+Arquitetura do serviço...........................................................................................................................................................................8
+   Modelo Conceitual ............................................................................................................................................................................ 8
+      Padrão de Comunicação ............................................................................................................................................................... 9
+      Padrão de Segurança da Informação............................................................................................................................................9
+      Resumo dos Padrões Técnicos................................................................................................................................................... 10
+
+WebService ........................................................................................................................................................................................ 10
+   Premissas do Mecanismo de Utilização.......................................................................................................................................... 10
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 11
+      Leiaute Mensagem de Saída....................................................................................................................................................... 12
+
+02 – ConsultarFrotaTransportador ..................................................................................................................................................... 14
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 14
+      Leiaute Mensagem de Saída....................................................................................................................................................... 15
+
+03 – DeclaracaoOperacaoTransporte ................................................................................................................................................ 18
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 18
+      Leiaute Mensagem de Saída....................................................................................................................................................... 27
+
+                                                                                 na ina 4 de 66
+                                                                                             Superintendência de Tecnologia – SUTEC
+
+04 – CancelamentoOperacaoTransporte ........................................................................................................................................... 29
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 29
+      Leiaute Mensagem de Saída....................................................................................................................................................... 30
+
+05 – RetificacaoOperacaoTransporte ................................................................................................................................................. 32
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 32
+      Leiaute Mensagem de Saída....................................................................................................................................................... 35
+
+06 – EncerramentoOperacaoTransporte ............................................................................................................................................ 36
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 36
+      Leiaute Mensagem de Saída....................................................................................................................................................... 39
+
+07 – ConsultarExcecao ...................................................................................................................................................................... 40
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 40
+      Leiaute Mensagem de Saída....................................................................................................................................................... 41
+
+08 – ConsultarCIOTGerado................................................................................................................................................................ 42
+      Leiaute Mensagem de Entrada ................................................................................................................................................... 42
+      Leiaute Mensagem de Saída....................................................................................................................................................... 43
+
+Validação de regras de negócios do webservice................................................................................................................................ 44
+Validação do Certificado..................................................................................................................................................................... 63
+
+      Validação do Certificado de Transmissão ................................................................................................................................... 63
+      Final do Processamento da Solicitação....................................................................................................................................... 63
+WebServices – Informações Adicionais ............................................................................................................................................. 64
+
+                                                                                 na ina 5 de 66
+                                                                                         Superintendência de Tecnologia – SUTEC
+
+Regras de Validação....................................................................................................................................................................... 64
+Informações Adicionais - Protocolos de Retorno ............................................................................................................................ 65
+Informações Adicionais - Ambiente de Homologação e Contingência ............................................................................................ 65
+Endereços dos WebServices de Integração ANTT ......................................................................................................................... 66
+
+                                                                              na ina 6 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+Web Service PEF
+Estrutura de Dados
+Para viabilizar a recepção dos dados, faz-se necessária a existência de uma base de dados que contenha as seguintes informações:
+
+Informação                     Descrição da Informação
+IP - Instituição de Pagamento  Pessoa jurídica que, aderindo a um ou mais arranjos de pagamento, tenha como atividade principal ou acessória, alternativa
+                               ou cumulativamente, e execute as atividades estabelecidas na Lei nº 12.865, de 9 de outubro de 2013
+Transportador
+                               Informações referentes aos dados cadastrais do transportador, inclusive se estão ativos no RNTRC ou não, e a categoria
+Veículo                        (ETC, CTC ou TAC).
+Tabela de validação
+Contratante                    Contém informações dos veículos cadastrados no RNTRC, inclusive o vínculo com o transportador
+                               Contém os dados de validação enviados no certificado digital e como parâmetros no serviço.
+                               Pessoa física ou jurídica responsável pelo pagamento do frete ao Transportador para prestação do serviço de transporte
+                               rodoviário de cargas.
+
+                               na ina 7 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+
+Serviços
+Será disponibilizado um webservice contendo 8 serviços para consumo:
+
+     ● ConsultarSituacaoTransportador: Este serviço será responsável por receber os dados do transportador e validá-los junto ao Sistema RNTRC, retornando
+          os seus dados e informação da categoria (TAC, ETC ou CTC) e se este equipara-se ao TAC;
+
+     ● ConsultarFrotaTransportador: Este serviço é destinado a verificar a situação de cada veículo sob a posse ou propriedade do transportador.
+     ● DeclaracaoOperacaoTransporte: Este serviço é destinado a recepcionar e armazenar os dados das operações de transporte e retornar o protocolo de
+
+          autorização;
+     ● CancelamentoOperacaoTransporte: Este serviço é destinado a cancelar uma determinada operação de transporte, desde que ela ainda não tenha sido
+
+          realizada.
+     ● RetificacaoOperacaoTransporte: Este serviço é destinado para retificar uma determinada operação de transporte, caso a mesma tenha sido declarada
+
+          com algum tipo de erro ou haja alguma mudança nos dados até a data limite para a retificação.
+     ● EncerramentoOperacaoTransporte: Este serviço é destinado encerrar uma operação de transporte, declarando que a mesma foi executada com sucesso
+
+          e que chegou ao seu fim.
+     ● ConsultarCIOTGerado: Este serviço será responsável por retornar o código de identificação da operação de transporte mais o digito verificador gerado
+
+          na ANTT.
+     ● ConsultarExcecao: Este método permite verificar se o transportador está contido na lista de exceções à Resolução 5862.
+
+Arquitetura do serviço
+
+Modelo Conceitual
+ O serviço de disponibilização das informações segue o modelo de comunicação com Web Service Síncronos. O serviço é de uso restrito e o controle de acesso
+ será realizado através do certificado digital utilizado para estabelecer a conexão com os protocolos TLS e HTTPS com autenticação mútua.
+
+                                                                                 na ina 8 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+                                                                                           Padrão de Comunicação
+
+O meio físico de comunicação utilizado será a Internet com o uso dos protocolos TLS versão 1.2 e HTTPS, com autenticação mútua, que além de garantir um duto
+de comunicação seguro na Internet, permite a identificação do servidor e do cliente através de certificados digitais, eliminando a necessidade de identificação do
+usuário através de nome ou código de usuário e senha.
+A IP terá que utilizar certificado cliente para realizar a requisição, o receptor irá verificar na sua lista de usuário se o certificado utilizado é válido e se o mesmo está
+cadastrado previamente¹, caso sim, a integração dos dois por meio da chamada dos serviços irá ser realizada.
+O modelo de comunicação segue o padrão de WebServices. A troca de mensagens entre o WebService da ANTT e o sistema de sincronismo do PEF, será
+realizada no padrão REST com Json usando os métodos POST ou GET.
+
+Padrão de Segurança da Informação
+O certificado digital utilizado no estabelecimento da conexão segura com autenticação mútua será emitido por Autoridade Certificadora credenciada pela
+Infraestrutura de Chaves Públicas Brasileira – ICP-Brasil, tipo A1 ou A3, devendo conter o CNPJ da pessoa jurídica, titular do certificado digital, o campo otherName
+OID =2.16.76.1.3.3 e ter a extensão Extended Key Usage com permissão de "Autenticação Cliente". Este certificado deve conter no mínimo as principais
+informações que constam em um certificado digital : chave pública do titular; nome e endereço de e-mail; período de validade do certificado;
+nome da Autoridade Certificadora - AC que emitiu o certificado; número de série do certificado digital; assinatura digital da AC.
+
+                                                                                 na ina 9 de 66
+                                            Superintendência de Tecnologia – SUTEC
+
+Resumo dos Padrões Técnicos
+A tabela a seguir resume os principais padrões de tecnologia utilizados.
+
+Características                                                           Descrição
+
+WebServices                    Padrão REST
+
+Meio lógico de comunicação WebServices de troca de informações disponibilizados pela ANTT
+
+Meio físico de comunicação Internet
+
+Protocolo Internet             TLS versão 1.23.0 e HTTPS, com autenticação mútua através de certificado digital.
+
+Padrão de troca de mensagens RESTful com JSON(data-interchange format)
+
+Padrão da mensagem             Método POST OU GET, isso vai depender da ação do serviço.
+
+Padrão de certificado digital  X.509 versão 3, emitido por Autoridade Certificadora credenciada pela Infraestrutura de Chaves Públicas Brasileira – ICP-
+                               Brasil, do tipo A1 ou A3, devendo conter no mínimo as principais informações que constam em um certificado digital: chave
+                               pública do titular; nome e endereço de e-mail; período de validade do certificado; nome da Autoridade Certificadora - AC que
+                               emitiu o certificado; número de série do certificado digital; assinatura digital da AC.
+
+WebService
+
+Premissas do Mecanismo de Utilização
+
+O mecanismo de utilização do WebService segue as seguintes premissas:
+a) Serão disponibilizados WebServices síncronos para os serviços de integração;
+b) O envio da solicitação e a obtenção do retorno serão realizados na mesma conexão através de um único método;
+c) O processo de utilização dos WebServices sempre é iniciado pelo interessado com o envio de informações, na chamada de um serviço no padrão RESTful, no
+formato JSON, através do protocolo TSL e HTTPS.
+
+                                            na ina 10 de 66
+                               Superintendência de Tecnologia – SUTEC
+
+01 – ConsultarSituacaoTransportador
+
+Leiaute Mensagem de Entrada
+      Entrada: Informações passada com o formato JSON no padrão RESTful,usando verbo https POST.
+      Serviço: ConsultarSituacaoTransportador
+
+    Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#  Campo                 Tipo  Obrig.                                           Tam.           Regras                        Descrição/Observação
+                          C       S                                           11 ou 14
+1  CpfCnpjInteressado                                                                                  CPF ou CNPJ do Interessado. Se informado:
+                                                                              11 ou 14                 - 11 dígitos CPF; ou
+                                                                                                       - 14 dígitos CNPJ.
+                                                                                   9
+2  CpfCnpjTransportador  C     S                                                               B112    CPF ou CNPJ do Transportador. Se informado:
+                                                                                                       - 11 dígitos CPF; ou
+                                                                                                       - 14 dígitos CNPJ.
+
+3  RNTRCTransportador    C     S                                                               B3 B60  Número do RNTRC do Transportador.
+                                                                                                       Caso, seja informado 8 dígitos, deverá ser incluso um
+                                                                                                       zero “0” à esquerda, completando os 9 dígitos. Mas
+                                                                                                       informando 7 dígitos ele será considerado inválido.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+será necessário solicitar à ANTT o host e contexto.
+
+                                                                              na ina 11 de 66
+                                    Superintendência de Tecnologia – SUTEC
+
+{
+ "CpfCnpjInteressado": "string",
+ "CpfCnpjTransportador": "string",
+ "RNTRCTransportador": "string"
+
+}
+
+Leiaute Mensagem de Saída
+
+#                          Campo    Tipo   Obrigatório                      Tam.                Descrição/Observação
+                                        C              S                    11 ou 14
+1  CPFCNPJTransportador                                                               CPF ou CNPJ do Transportador
+                                        C              S                         9    - 11 dígitos CPF; ou
+2  RNTRCTransportador                                                                 - 14 dígitos CNPJ.
+                                                                               200    Número do RNTRC do Transportador.
+3  NomeRazaoSocialTransportador     C                S                           1    RNTRC do transportador consultado.
+                                                                                 3    Caso, tenha sido informado 8 dígitos e
+4  RNTRCAtivo                       B                S                           1    este seja válido, deverá ser recuperado
+                                                                                      com zero “0” à esquerda, completando
+6  TipoTransportador                C                S                                os 9 dígitos.
+                                                                                      Nome ou Razão Social do
+7  EquiparadoTAC                    B                S                                Transportador.
+                                                                                      Situação do RNTRC Ativa:
+                                                                                      false - Situação não é ativa
+                                                                                      true - Situação é ativa
+
+                                                                                      Transportador:
+                                                                                      - TAC
+                                                                                      - ETC
+                                                                                      - CTC
+                                                                                      Transportador é equiparado ao TAC:
+                                                                                      false – Não
+
+                                    na ina 12 de 66
+               Superintendência de Tecnologia – SUTEC
+
+                                                                                                       true - Sim
+
+8   Protocolo                                                                 C                S  16   Protocolo retornado após consumo do
+
+                                                                                                       serviço
+
+9   Codigo                                                                    A                S  6    Código do erro ou sucesso no retorno
+
+                                                                                                       da informação.
+
+10  Mensagem                                                                  A                S  200  Mensagem de erro ou sucesso no
+
+                                                                                                       retorno da informação.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CpfCnpjTransportador": "string",
+ "RNTRCTransportador": "string",
+ "NomeRazaoSocialTransportador": "string",
+ "RNTRCAtivo": true,
+ "Mensagem": "string",
+ "Protocolo": "string",
+ "Codigo": "string",
+ "TipoTransportador": "string",
+ "EquiparadoTAC": true
+
+}
+
+                                                                              na ina 13 de 66
+                                                                                             Superintendência de Tecnologia – SUTEC
+
+02 – ConsultarFrotaTransportador
+
+Leiaute Mensagem de Entrada
+      Entrada: Informações passada com o formato JSON no padrão RESTful,usando verbo https POST.
+      Serviço: ConsultarFrotaTransportador
+
+    Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#         Campo         Tipo                                                  Obrig.  Tam.        Regras                                           Descrição/Observação
+                              C                                                  S     11 ou 14
+1 CPFCNPJInteressado                                                             S                                                   CPF ou CNPJ do Interessado.
+                                                                                 S                                                   Sendo:
+2 CPFCNPJTransportador  C                                                             11 ou 14 B112                                  - 11 dígitos CPF;
+                                                                                 S                                                   - 14 dígitos CNPJ.
+3 RNTRCTransportador    C                                                                      9  B3 B60
+                                                                                                                                     CPF ou CNPJ do Transportador.
+4 Placas                A                                                                      7  B1                                 Sendo:
+                                                                                                                                     - 11 dígitos CPF;
+                                                                                                                                     - 14 dígitos CNPJ.
+
+                                                                                                                                     RNTRC do transportador consultado.
+                                                                                                                                     Caso, tenha sido informado 8
+                                                                                                                                     dígitos e este seja válido, deverá
+                                                                                                                                     ser recuperado com zero “0” à
+                                                                                                                                     esquerda, completando os 9
+                                                                                                                                     dígitos.
+
+                                                                                                                                     Placas dos veículos a serem
+                                                                                                                                     pesquisados.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação ”string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+                                                                              na ina 14 de 66
+                                                     Superintendência de Tecnologia – SUTEC
+
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CpfCnpjInteressado": "string",
+ "CpfCnpjTransportador": "string",
+ "RNTRCTransportador": "string",
+ "Placas": [
+   "string"
+ ]
+
+}
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON
+
+#                          Campo                     Tipo    Obrigatório      Tam.                          Descrição/Observação
+                                                          C           S        11 ou 14
+1  CpfCnpjTransportador                                               S                      Dado retornado com o CPF ou CNPJ do
+                                                          C                         9        transportador. Sendo:
+2  RNTRCTransportador                                                 S                      - 11 dígitos CPF;
+                                                                                  200        - 14 dígitos CNPJ.
+3  NomeRazaoSocialTransportador                      C                                       Dado recuperado com o número do RNTRC
+                                                                                             do transportador consultado.
+                                                                                             Caso, tenha sido informado 8 dígitos e este
+                                                                                             seja válido, deverá ser recuperado com zero
+                                                                                             “0” à esquerda, completando os 9 dígitos.
+
+                                                                                             Campo com o Nome ou Razão Social do
+
+                                                             na ina 15 de 66
+                                            Superintendência de Tecnologia – SUTEC
+
+                                                                                    Transportador.
+
+4  RNTRCAtivo                               B  S                1                   Situação do RNTRC Ativa:
+
+                                                                                    false - Situação não é ativa
+
+                                                                                    true - Situação é ativa
+
+5  Frota                                    A  S                -                   Campo que retorna as situações de todos os
+
+                                                                                    veículos pesquisados.
+
+5.1 PlacaVeiculo                            C  S                7                   Placa do Veículo.
+
+5.2 SituacaoVeiculoFrotaTransportador       C  S                1                   Situação do Veículo:
+
+                                                                                    false - Não pertence ao Transportador
+
+                                                                                    true - Pertence ao Transportador
+
+6  Protocolo                                C  S                16                  Protocolo retornado após consumo do serviço
+
+7  Codigo                                   A  S                6                   Código do erro ou sucesso no retorno da
+
+                                                                                    informação.
+
+8  Mensagem                                 A  S                200                 Mensagem de erro ou sucesso no retorno da
+
+                                                                                    informação.
+
+  C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CpfCnpjTransportador": "string",
+ "RNTRCTransportador": "string",
+ "NomeRazaoSocialTransportador": "string",
+ "RNTRCAtivo": true,
+
+                                               na ina 16 de 66
+                                             Superintendência de Tecnologia – SUTEC
+
+ "Mensagem": "string",
+ "Protocolo": "string",
+ "Codigo": "string",
+ "Frota": [
+
+   {
+     "PlacaVeiculo": "string",
+     "SituacaoVeiculoFrotaTransportador": 0
+
+   }
+ ]
+}
+
+                                             na ina 17 de 66
+                          Superintendência de Tecnologia – SUTEC
+
+03 – DeclaracaoOperacaoTransporte
+
+ Leiaute Mensagem de Entrada
+      Entrada:Informações passadas com o formato JSON no padrão RESTful, usando verbo https POST.
+      Serviço: DeclaracaoOperacaoTransporte
+      Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#                  Campo  Nível  Tipo             Obrig    Tam.                                    Regras                 Observações
+                            1      C                 S       12                                    B17 B24
+1  IdOperacaoTransporte                                                                            B25 B31  Código Identificador da Operação
+                                                     S        1                                    B32 B33  de Transporte
+2  TipoOperacao           1      N                   S   11 ou 14
+                                                     S                                               B115   1 - Operação Carga Lotação 2 -
+                                                     S        9                                             Operação Carga Fracionada 3 -
+                                                    N    11 ou 14                                       -   Operação TAC-Agregado
+                                                     S
+3  CpfCnpjContratado      1      C                   S        9                                    B3 B27
+                                                     S   11 ou 14                                   B3 B14
+4  RNTRCContratado        1      C
+                                                           10,2                                       B60
+5  CpfCnpjContratante     1      C                           19                                         -
+
+6  RNTRCContratante       1      C                                                                 B60 B71  Quando informado, deve validar se
+                                                                                                            pertence ao CpfCnpjContratante
+7  CpfCnpjDestinatario    1      C                                                                 B62 B66
+                                                                                                            Não deve ser informado para
+                                                                                                            tipoOperacao=3
+
+8  ValorFrete             1      F                                                                 B80 B120 Deve ser maior que zero
+
+9  DataDeclaracao         1      D                                                                 B11 B19
+                                                                                                      B96
+
+                                 na ina 18 de 66
+                               Superintendência de Tecnologia – SUTEC
+
+10  IndContingencia            1  B                S  -                     -   true = contingência / false = fora da
+                                                                                contingência
+11  JustificativaContingencia  1  C                N  255                B103
+                                                                         B104   indContingencia = true →
+                                                                                justificativa de contingência
+                                                                       B6 B12   obrigatória
+                                                                       B21 B22  indContingencia = false →
+                                                                       B30 B56  justificativa de contingência não
+                                                                       B13 B21  permitida
+
+12  DataInicioViagem           1  D                S  10                  B30
+
+13  DataFimViagem              1  D                S  10
+
+13  Veiculos                   1  A                S  -                B15 B49
+                                                                       B73 B83
+13.1 Placa                     2  C                S  7
+                                                                          B84
+
+                                                                       B5 B20
+                                                                         B117
+
+13.2 RNTRCVeiculo              2  C                N  9                B15 B60
+
+13.3 NumeroEixos               2  C                S  2 B101 Para veículo automotor: 2 a 4 eixos. Implemento: 1 a 4.
+
+                                  na ina 19 de 66
+                               Superintendência de Tecnologia – SUTEC
+
+14      OrigemDestino          1  A                N  -                B62 B109  Quando dentro de um par OD for
+                                                                          B110   informado mais de um tipo, deve se
+14.1 Origem                    2  O                N  -                   B111   utilizar sempre o mais específico:
+                                                                                 LatLong-> CEP-> Cidade
+14.1.1  CodigoMunicipioOrigem  3  N                N  7                     -
+14.1.2  CepOrigem                                                                Obrigatório se
+14.1.3  LatitudeOrigem         3  C                N  8                     -    TipoOperacao = 1 e
+                                                                            -    TipoOperacao = 2
+                               3  F                N  10,6                  -    Objeto vinculado ao item de
+                                                                            -    origemDestino.
+14.1.4 LongitudeOrigem         3  F                N  10,6
+                                                                            -    Obrigatório se
+14.2 Destino                   2  O                N  -                          TipoOperacao = 1 e
+                                                                                 TipoOperacao = 2
+                                                                                 Código do município conforme
+                                                                                 tabela oficial adotada pelo sistema
+                                                                                 (tabela adotada: código IBGE).
+                                                                                 Informar somente números.
+                                                                                 Deve ser informada em conjunto
+                                                                                 com longitudeOrigem, quando
+                                                                                 aplicável.
+                                                                                 Deve ser informada em conjunto
+                                                                                 com latitudeOrigem, quando
+                                                                                 aplicável.
+                                                                                 Objeto vinculado ao item de
+                                                                                 origemDestino.
+
+                                                                                 Obrigatório se
+                                                                                 TipoOperacao = 1 e
+                                                                                 TipoOperacao = 2
+
+                                  na ina 20 de 66
+                                Superintendência de Tecnologia – SUTEC
+
+14.2.1  CodigoMunicipioDestino  3  N                N  7                    -    Código do município conforme
+14.2.2  CepDestino                                                          -    tabela oficial adotada pelo sistema.
+14.2.3  LatitudeDestino         3  C                N  8                    -
+                                                                            -    Informar somente números.
+                                3  F                N  10,6
+                                                                        B62 B82  Deve ser informada em conjunto
+14.2.4 LongitudeDestino         3  F                N  10,6                      com longitudeDestino, quando
+                                                                          B62    aplicável.
+14.3 DistanciaPercorrida        2  N                N  8                B9 B69   Deve ser informada em conjunto
+                                                                                 com latitudeDestino, quando
+15      DadosCarga              1  O                N  -                   B18   aplicável.
+                                                                                 Deve ser maior que zero. Medida
+15.1 CodigoNaturezaCarga        2  N                N  4                     -   em km
+15.2 PesoCarga
+                                2  F                N  10,2                      Obrigatório se
+                                                                                 TipoOperacao = 1 e
+15.3 CodigoTipoCarga            2  N                N  2                         TipoOperacao= 2
+                                                                                 Informações da carga.
+                                                                                 Obrigatório se
+                                                                                 TipoOperacao = 1 e
+                                                                                 TipoOperacao = 2
+
+                                                                                 Obrigatório se TipoOperacao = 1 e
+                                                                                 TipoOperacao = 2
+
+                                                                                 Deve ser maior que zero.
+                                                                                 Obrigatório se TipoOperacao= 1 e
+                                                                                 TipoOperacao = 2
+                                                                                 1 - Granel sólido
+                                                                                 2 - Granel líquido
+                                                                                 3 - Frigorificada ou Aquecida
+                                                                                 4 - Conteinerizada
+                                                                                 5 - Carga Geral
+                                                                                 6 - Neogranel
+                                                                                 7 - Perigosa (granel sólido)
+
+                                   na ina 21 de 66
+                                  Superintendência de Tecnologia – SUTEC
+
+                                                                             8 - Perigosa (granel líquido)
+                                                                             9 - Perigosa (Frigorificada ou
+                                                                             Aquecida)
+                                                                             10 - Perigosa (conteinerizada)
+                                                                             11 - Perigosa (carga geral)
+                                                                             12 - Carga Granel Pressurizada
+
+                                                                             Obrigatório se TipoOperacao= 1 e
+
+                                                                             TipoOperacao = 2
+
+15.4 ContratantesCargaFrac        2  A                N 11 ou 14 B64 B67 CPF E CNPJ Obrigatório se
+                                                                                   B119 TipoOperacao = 2
+
+16  InfPagamento                  1  O                S  -                -  Informações do pagamento do frete
+
+                                                                             1-IP (cartão pré-pago emitido por
+
+                                                                             IP ou IF), 2-Conta Corrente,
+
+16.1 TipoPagamento                2  N                S 1 B100 3-Conta Poupança, B118 4-Conta Pagamento,
+                                                                                               5-Outros
+
+                                                                             6-Pix
+
+                                                                             Obrigatório quando tipoPagamento
+
+                                                                             = 1, 2, 3 ou 4.
+
+16.2 CodigoInstituicaoFinanceira  2  N                N  3                B92 B99 campos bancários não devem ser
+
+                                                                             informados quando tipoPagamento
+
+                                                                             ≠ 1, 2, 3 ou 4
+
+                                                                             Obrigatório quando tipoPagamento
+
+                                                                             = 2, 3 ou 4.
+
+16.3 NumeroAgencia                2  C                N  10               B92 B99 campos bancários não devem ser
+
+                                                                             informados quando tipoPagamento
+
+                                                                             ≠ 1, 2, 3 ou 4
+
+                                     na ina 22 de 66
+                       Superintendência de Tecnologia – SUTEC
+
+                                                                  Identificador do meio de
+                                                                  pagamento utilizado, podendo
+
+                                                                  representar:
+
+                                                                  - Conta bancária (quando aplicável)
+
+                                                                  - Número do cartão (quando
+
+16.4 NumeroConta       2  C                N 20 B92 B99 pagamento via instituição de pagamento)
+                                                                                    - Outro identificador equivalente
+16.5 ChavePix
+16.6 CpfCnpjCreditado                                             Obrigatório quando tipoPagamento
+16.7 CodigoPagamento
+16.8 IdentificadorPix                                             = 1, 2, 3 ou 4. campos bancários
+16.9 IndPagamento
+                                                                  não devem ser informados quando
+
+                                                                  tipoPagamento ≠ 1, 2, 3 ou 4
+
+                                                                  Obrigatório quando tipoPagamento
+
+                                                                  = 6.
+
+                       2  C                N  77               B92 B99 campos PIX não devem ser
+
+                                                                  informados quando tipoPagamento
+
+                                                                  ≠ 6
+
+                       2  C                S  11 ou 14         -  Recebedor do pagamento
+
+                                                                  Código identificador do pagamento
+
+                                                                  realizado, utilizado para registrar ou
+
+                                                                  rastrear a transação associada à
+
+                       2  N                N  50               -  operação de transporte.
+
+                                                                  Exemplo: código de boleto
+
+                                                                  bancário, identificador de depósito
+
+                                                                  ou referência de pagamento.
+
+                                                                  Obrigatório quando tipoPagamento
+
+                       2  C                N 32 B92 B99 = 6. campos PIX não devem ser informados quando tipoPagamento
+
+                                                                  ≠ 6
+
+                       2  N                S  1                -  0 = à vista / 1 = a prazo
+
+                          na ina 23 de 66
+                                Superintendência de Tecnologia – SUTEC
+
+16.10.1 NumeroParcela           3  N                N                                    3     B105  Obrigatório quando indPagamento
+                                                                                               B106  = 1.
+16.10.2 DataVencimento          3  D                N                                    10          Não deve ser informados quando
+                                                                                               B105  indPagamento = 0
+16.10.3 ValorParcela            3  F                N                                    12,2  B106  Obrigatório quando indPagamento
+                                                                                                     = 1.
+17  InfIndicadoresOperacionais  1  O                N                                    -     B105  Não deve ser informados quando
+                                                                                               B106  indPagamento = 0
+17.1 IndAltoDesempenho          2  B                N                                    -           Obrigatório quando indPagamento
+                                                                                                 -   = 1.
+17.2 IndRetornoVazio            2  B                N                                    -           Não deve ser informados quando
+                                                                                                 -   indPagamento = 0
+17.3 ComposicaoVeicular         2  B                N                                    -           Objeto que agrupa os indicadores
+                                                                                                 -   operacionais
+                                                                                                     Obrigatório se TipoOperacao = 1
+                                                                                                 -   true = operação de alto
+                                                                                                     desempenho / false = padrão
+                                                                                                     Obrigatório se TipoOperacao = 1
+
+                                                                                                     true = operação com retorno vazio /
+
+                                                                                                     false = sem previsão de retorno
+
+                                                                                                     vazio
+
+                                                                                                     Obrigatório se TipoOperacao = 1
+                                                                                                     true = é composição veicular / false
+                                                                                                     = não é composição veicular
+                                                                                                     Obrigatório se TipoOperacao = 1
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array; F – Float; B – Boleano; O – Objeto
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+                                   na ina 24 de 66
+será necessário solicitar à ANTT o host e contexto.  Superintendência de Tecnologia – SUTEC
+
+{                                                              na ina 25 de 66
+ "IdOperacaoTransporte": "string",
+ "TipoOperacao": 0,
+ "CpfCnpjContratado": "string",
+ "RNTRCContratado": "string",
+ "CpfCnpjContratante": "string",
+ "RNTRCContratante": "string",
+ "CpfCnpjDestinatario": "string",
+ "ValorFrete": "string",
+ "DataDeclaracao": "string",
+ "IndContingencia": "string",
+ "JustificativaContingencia": "string",
+ "DataInicioViagem": "string",
+ "DataFimViagem": "string",
+ "Veiculos": [
+   {
+     "Placa": "string",
+     "RNTRC": "string",
+     "NumeroEixos": "string"
+   }
+ ],
+ "OrigemDestino": [
+   {
+     "Origem": {
+      "CodigoMunicipioOrigem": "string",
+      "CepOrigem": "string",
+      "LatitudeOrigem": "string",
+      "LongitudeOrigem": "string"
+     },
+     "Destino": {
+     "CodigoMunicipioDestino": "string",     Superintendência de Tecnologia – SUTEC
+     "CepDestino": "string",
+     "LatitudeDestino": "string",                      na ina 26 de 66
+     "LongitudeDestino": "string"
+   },
+   "DistanciaPercorrida": 0
+ }
+],
+"DadosCarga": {
+ "CodigoNaturezaCarga": "string",
+ "PesoCarga": "string",
+ "CodigoTipoCarga": "string",
+ "ContratantesCargFrac": [
+   "string"
+ ]
+},
+"InfPagamento": [
+ {
+   "TipoPagamento": 0,
+   "CodigoInstituicaoFinanceira": "string",
+   "NumeroAgencia": "string",
+   "NumeroConta": "string",
+   "ChavePix": "string",
+   "CpfCnpjCreditado": "string",
+   "CodigoPagamento": "string",
+   "IdentificadorPix": "string",
+   "IndPagamento": "string",
+   "NumeroParcela": "string",
+   "DataVencimento": "string",
+   "ValorParcela": "string"
+ }
+],
+"InfIndicadoresOperacionais": {
+                                           Superintendência de Tecnologia – SUTEC
+
+   "IndAltoDesempenho": "string",
+   "IndRetornoVazio": "string",
+   "ComposicaoVeicular": "string"
+ }
+}
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON.
+
+#                          Campo   Tipo    Obrigatório      Tam.                                   Descrição/Observação
+                                        C              S         12                CIOT – Código Identificador da
+1  CodigoIdentificacaoOperacao                                                     Operação de Transporte
+                                                                  4
+2  CodigoVerificador               N       S                     16                Código verificador gerado pela ANTT validando
+                                                                                   os dados enviados – protocolo de autorização.
+3  Protocolo                       C       S                                       Retorna o número do protocolo de erro ou de
+                                                                                   sucesso da operação de declaração.
+
+                                           na ina 27 de 66
+                          Superintendência de Tecnologia – SUTEC
+
+4  Codigo              A                                                                  S  6      Código do erro ou sucesso no retorno da
+                                                                                                    informação.
+5  Mensagem            A                                                                  S  200
+                                                                                                    Mensagem de erro ou sucesso no retorno da
+6  AvisoTransportador  C                                                                  S  0-300  informação.
+
+                                                                                                    Mensagem de aviso cadastrada pela ANTT para
+                                                                                                    o contratado. Sempre que existir esta
+                                                                                                    mensagem, sua apresentação ao transportador
+                                                                                                    e impressão no documento correspondente é
+                                                                                                    obrigatória.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano; O – Objeto
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "IdOperacaoTransporte": "string",
+ "CodigoVerificador": "string",
+ "Protocolo": "string",
+ "Codigo": "string",
+ "Mensagem": "string",
+ "AvisoTransportador": "string"
+
+}
+
+                          na ina 28 de 66
+                                                                                             Superintendência de Tecnologia – SUTEC
+
+04 – CancelamentoOperacaoTransporte
+
+Leiaute Mensagem de Entrada
+      Entrada: Informações passada com o formato JSON no padrão RESTful,usando verbo https POST.
+      Serviço: CancelamentoOperacaoTransporte
+
+     Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#  Campo                                   Tipo                               Obrig.  Tam.             Regras                                   Descrição/Observação
+                                                                                 S        16
+1  CodigoIdentificacaoOperacao             C                                                        B34 B35                          CIOT – Código Identificador da
+                                                                                                    B36 B37                          Operação de Transporte (com
+                                                                                                    B38 B113                         Código Verificador).
+
+2  MotivoCancelamento                      C                                  S                500  B34 B37
+                                                                                                    B39
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da
+
+implementação será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CodigoIdentificacaoOperacao": "string",
+ "MotivoCancelamento": "string"
+
+}
+
+                                                                              na ina 29 de 66
+                                                  Superintendência de Tecnologia – SUTEC
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON
+
+#                          Campo                  Tipo    Obrigatório      Tam.                           Descrição/Observação
+                                                       C               S        16
+1  CodigoIdentificacaoOperacao                                                                 CIOT – Código Identificador da
+                                                                                               Operação de Transporte (com Código
+                                                                                               Verificador).
+
+2  DataCancelamento                               D       S                               19   Data/Hora do Cancelamento da
+
+                                                                                               Operação de Transporte.
+
+3  Protocolo                                      C       S                               16   Protocolo de sucesso no Cancelamento.
+
+4  Codigo                                         A       S                               6    Código do erro ou sucesso no retorno da
+
+                                                                                               informação.
+
+5  Mensagem                                       A       S                               200  Mensagem de erro ou sucesso no
+
+                                                                                               retorno da informação.
+
+   C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CodigoIdentificacaoOperacao": "string",
+ "DataCancelamento": "2026-04-29T12:20:42.521Z",
+
+                                                          na ina 30 de 66
+                         Superintendência de Tecnologia – SUTEC
+
+ "Protocolo": "string",
+ "Codigo": "string",
+ "Mensagem": "string"
+}
+
+                         na ina 31 de 66
+                                                                                             Superintendência de Tecnologia – SUTEC
+
+05 – RetificacaoOperacaoTransporte
+
+ Leiaute Mensagem de Entrada
+      Entrada: Informações passada com o formato JSON no padrão RESTful,usando verbo https POST.
+      Serviço: RetificacaoOperacaoTransporte
+
+    Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#         Campo  Nível Tipo Obrig. Tam. Regras                                                                                       Observações
+
+                                           B34
+
+                                           B37
+
+1 CodigoIdentificacaoOpe B38 1 C S 16 B39 CIOT – Código Identificador da Operação de
+   racao                                   B40 Transporte (com Código Verificador).
+
+                                           B113
+
+                                           B121
+
+2 ValorFrete     1 F N 10,2 B80 B120 Deve ser maior que zero
+3 DataFimViagem
+4 OrigemDestino                            B13
+
+                 B21 1 D N 10 B30 Obrigatório se
+                                                                B57 TipoOperacao = 3
+
+                                           B64
+
+                          B62
+
+                          B64
+
+                 1  O  N  - B109 Obrigatório TipoOperacao = 3
+
+                          B110
+
+                          B111
+
+                          na ina 32 de 66
+                                   Superintendência de Tecnologia – SUTEC
+
+                                                          Objeto vinculado ao item de origemDestino.
+
+4.1 Origem               2      O  N  -                -  Obrigatório se
+
+                                                          TipoOperacao = 3
+
+4.1.1 CodigoMunicipioOrigem 3   N  N  7                - Código do município conforme tabela oficial adotada pelo sistema.
+
+4.1.2 CepOrigem          3      C  N  8                -  Informar somente números.
+
+4.1.3 LatitudeOrigem     3      F N 10,6 - Deve ser informada em conjunto com longitudeOrigem, quando aplicável.
+
+4.1.4 LongitudeOrigem    3      F N 10,6 - Deve ser informada em conjunto com latitudeOrigem, quando aplicável.
+
+4.2 Destino              2      O  N  -                - Objeto vinculado ao item de origemDestino. Obrigatório se TipoOperacao = 3
+
+4.2.1 CodigoMunicipioDestino 3  N  N  7                - Código do município conforme tabela oficial adotada pelo sistema.
+
+4.2.2 CepDestino         3      C  N  8                -  Informar somente números.
+
+4.2.3 LatitudeDestino    3      F N 10,6 - Deve ser informada em conjunto com longitudeDestino, quando aplicável.
+
+4.2.4 LongitudeDestino   3      F N 10,6 - Deve ser informada em conjunto com latitudeDestino, quando aplicável.
+
+5 DadosCarga             1      O  N  - B62 B64 Para carga fracionada o usuário pode ou não retificar a informação.
+
+5.1 CodigoNaturezaCarga  2      N  N  4
+
+5.2 PesoCarga            2      F  N  10,2                Deve ser maior que zero.
+
+                                      na ina 33 de 66
+                                                 Superintendência de Tecnologia – SUTEC
+
+5.3 CodigoTipoCarga                        2  N  N                                        2  Deve existir na tabela de domínio de tipo de carga.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano; O – Objeto
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CodigoIdentificacaoOperacao": "string",
+ "ValorFrete": "string",
+ "DataFimViagem": "string",
+ "OrigemDestino": [
+   {
+     "Origem": {
+      "CodigoMunicipioOrigem": "string",
+      "CepOrigem": "string",
+      "LatitudeOrigem": "string",
+      "LongitudeOrigem": "string"
+     },
+     "Destino": {
+      "CodigoMunicipioDestino": "string",
+      "CepDestino": "string",
+      "LatitudeDestino": "string",
+      "LongitudeDestino": "string"
+     }
+   }
+ ],
+ "DadosCarga": {
+
+                                                    na ina 34 de 66
+                                     Superintendência de Tecnologia – SUTEC
+
+   "CodigoNaturezaCarga": "string",
+   "PesoCarga": "string",
+   "CodigoTipoCarga": "string"
+ }
+}
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON.
+
+#                          Campo     Tipo                                     Obrigatório      Tam.                      Descrição/Observação
+                                           C                                         S              16
+1  CodigoIdentificacaoOperacao                                                       S              19  CIOT – Código Identificador da Operação de
+                                           D                                                            Transporte (com Código Verificador).
+2  DataRetificacao                                                                   S              16  Data/Hora da Retificação da Operação de
+                                                                                     S               6  Transporte.
+3  Protocolo                         C
+                                                                                     S             200  Protocolo de erro ou sucesso na retificação
+4  Codigo                            A
+                                                                                                        Código do erro ou sucesso no retorno da
+5  Mensagem                          A                                                                  informação.
+
+                                                                                                        Mensagem de erro ou sucesso no retorno da
+                                                                                                        informação.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+será necessário solicitar à ANTT o host e contexto.
+
+                                                                              na ina 35 de 66
+                                                  Superintendência de Tecnologia – SUTEC
+
+{
+  "CodigoIdentificacaoOperacao": "string",
+  "DataRetificacao": "2026-04-29T12:20:42.524Z",
+  "Codigo": "string",
+  "Mensagem": "string",
+  "Protocolo": "string"
+
+}
+
+06 – EncerramentoOperacaoTransporte
+
+Leiaute Mensagem de Entrada
+
+    Entrada: Informações passada com o formato JSON no padrão RESTful, usando verbo https POST.
+    Serviço: EncerramentoOperacaoTransporte
+
+   Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#            Campo                                Nível Tipo Obrig. Tam. Regras                  Observações
+
+                                                                         B34 B37
+
+1 CodigoIdentificacaoOperaca o 1 C S 16 B38 B46 Código Identificador da Operação de B113 Transporte (com Código Verificador).
+
+                                                                                          B116
+
+2    OrigemDestino                                1  O  N                       B57 B58
+                                                                      - B64 B109 Estrutura do tipo array. Obrigatório se B110 TipoOperacao = 3
+
+                                                                                  B111
+
+                                                                                                 Objeto vinculado ao item de
+
+2.1  Origem                                       2  O  N             -                   -      origemDestino. Obrigatório se
+
+                                                                                                 TipoOperacao = 3
+
+                                                     na ina 36 de 66
+                               Superintendência de Tecnologia – SUTEC
+
+2.1.1  CodigoMunicipioOrigem   3 N N 7 - Código do município conforme tabela oficial adotada pelo sistema.
+2.1.2  CepOrigem
+2.1.3  LatitudeOrigem          3  C                                                       N  8     -  Informar somente números.
+2.1.4  LongitudeOrigem
+                               3  F                                                       N  10,6  - Deve ser informada em conjunto com longitudeOrigem, quando aplicável.
+ 2.2   Destino
+                               3  F                                                       N  10,6  - Deve ser informada em conjunto com latitudeOrigem, quando aplicável.
+2.2.1  CodigoMunicipioDestino
+2.2.2  CepDestino                                                                                     Objeto vinculado ao item de
+2.2.3  LatitudeDestino
+2.2.4  LongitudeDestino        2  O                                                       N  -     -  origemDestino. Obrigatório se
+ 2.3   DistanciaPercorrida
+                                                                                                      TipoOperacao = 3
+
+                               3 N N 7 - Código do município conforme tabela oficial adotada pelo sistema.
+
+                               3  C                                                       N  8     -  Informar somente números.
+
+                               3  F                                                       N  10,6  - Deve ser informada em conjunto com longitudeDestino, quando aplicável.
+
+                               3  F                                                       N  10,6  - Deve ser informada em conjunto com latitudeDestino, quando aplicável.
+
+                               2 N N 8 - Deve ser maior que zero. Medida em km Obrigatório se TipoOperacao = 3
+
+2.4    QtdViagens              2  N                                                       N  3     -  Obrigatório se TipoOperacao = 3
+
+3      PesoCarga               2  F                                                       N  10,2 B18 B57 Deve ser maior que zero. Obrigatório se B62 B65 TipoOperacao = 1
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano; O – Objeto
+
+                                     na ina 37 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da
+implementação será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CodigoIdentificacaoOperacao": "string",
+ "OrigemDestino": [
+   {
+     "Origem": {
+      "CodigoMunicipioOrigem": "string",
+      "CepOrigem": "string",
+      "LatitudeOrigem": "string",
+      "LongitudeOrigem": "string"
+     },
+     "Destino": {
+      "CodigoMunicipioDestino": "string",
+      "CepDestino": "string",
+        "LatitudeDestino": "string",
+       "LongitudeDestino": "string"
+     },
+     "DistanciaPercorrida": 0,
+     "QtdViagens": 0
+   }
+ ],
+ "DadosCarga": {
+   "PesoTotalCarga": "string"
+ }
+
+}
+
+                                                                                na ina 38 de 66
+                               Superintendência de Tecnologia – SUTEC
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON.
+
+#            Campo             Tipo                                           Obrigatório      Tam.                    Descrição/Observação
+                                     C                                                    S         16
+1 CodigoIdentificacaoOperacao                                                             S         19  CIOT – Código Identificador da Operação de
+                                                                                          S         16  Transporte (com Código Verificador).
+2 DataEncerramento             D                                                          S          6
+                                                                                          S        200  Data/Hora do encerramento da Operação de
+3 Protocolo                    C                                                                        Transporte.
+
+4 Codigo                       A                                                                        Protocolo de erro ou de sucesso no
+                                                                                                        encerramento
+5 Mensagem                     A
+                                                                                                        Código do erro ou sucesso no retorno da
+                                                                                                        informação.
+
+                                                                                                        Mensagem de erro ou sucesso no retorno da
+                                                                                                        informação.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da
+
+implementação será necessário solicitar à ANTT o host e contexto.
+
+{
+                     "CodigoIdentificacaoOperacao": "string",
+
+                     "DataEncerramento": "2026-04-28T19:30:38.809Z",
+
+                                                                              na ina 39 de 66
+                                             Superintendência de Tecnologia – SUTEC
+
+                     "Protocolo": "string",
+                     "Codigo": “string”,
+                     "Mensagem": “string”
+
+}
+
+07 – ConsultarExcecao
+
+Leiaute Mensagem de Entrada
+
+     Entrada: Informações passada no formato de parâmetro de consulta na URL no padrão RESTful, utilizando o verbo HTTP GET..
+     Serviço: ConsultarExcecao
+
+    Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#                      Campo                 Tipo                             Obrig.  Tam.       Regras            Descrição/Observação
+                                                C                                S     11 ou 14  B112
+1  CPFCNPJTransportador                                                                          B122    CPF ou CNPJ:
+                                                                                                         - 11 dígitos ou
+                                                                                                         - 14 dígitos CNPJ.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de requisição padrão GET com query parameter:
+api/ConsultarExcecao?CPFCNPJTransportador=”12345678901”
+
+                                                                              na ina 40 de 66
+                           Superintendência de Tecnologia – SUTEC
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON.
+
+#           Campo          Tipo     Obrigatório                                              Tam.                      Descrição/Observação
+                                O               S                                                  -
+1 Retorno                        A              S                                                       CPF ou CNPJ:
+                                                                                              11 ou 14  - 11 dígitos ou
+1.1 CPFCNPJTransportador         B              S                                                       - 14 dígitos CNPJ
+                                                                                                   -    Indica se o CNPJ do transportador está na
+1.2 Flag                                                                                                lista ou não:
+                                                                                                   6    false – CNPJ não está na lista
+2 Codigo                   A                                                              S      200    true – CNPJ está na lista
+                                                                                                        Código do erro ou sucesso no retorno da
+3 Mensagem                 A                                                              S             informação.
+                                                                                                        Mensagem de erro ou sucesso no retorno da
+                                                                                                        informação.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B – Boleano; O - Objeto
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da
+implementação será necessário solicitar à ANTT o host e contexto.
+
+{
+ "Retorno": {
+   "CpfCnpjTransportador": "string",
+   "Flag": true
+ },
+ "Codigo": "string",
+ "Mensagem": "string"
+
+                                    na ina 41 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+}
+
+08 – ConsultarCIOTGerado
+
+Leiaute Mensagem de Entrada
+
+     Entrada: Informações passada com o formato JSON no padrão RESTful,usando verbo https POST.
+     Serviço: ConsultarCIOTGerado
+
+    Observação: Garantir que todos os campos de entrada atendam às regras B1 e B4.
+
+#                         Campo                     Tipo                      Obrig.           Tam.  Regras                                        Descrição/Observação
+                                                        C                        S              12
+1  CodigoIdentificacaoOperacao                                                                         B34                          CIOT – Código Identificador da
+                                                                                                      B113                          Operação de Transporte
+
+2  AnoDeclaracao                                    N                         N                4                                    Ano de declaração
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem requisição padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+
+será necessário solicitar à ANTT o host e contexto.
+
+{
+          "CodigoIdentificacaoOperacao": "string",
+          "AnoDeclaracao": 0
+
+                                                                              na ina 42 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+}
+
+Leiaute Mensagem de Saída
+     Saída: Padrão JSON.
+
+#                          Campo  Tipo                                        Obrigatório      Tam.                                                Descrição/Observação
+                                        C                                              S            16
+1 CodigoIdentificacaoOperacao                                                                                                       CIOT – Código Identificador da Operação de
+                                                                                       S             6                              Transporte (com Código Verificador).
+2 Codigo                          A
+                                                                                       S           200                              Código do erro ou sucesso no retorno da
+3 Mensagem                        A                                                                                                 informação.
+
+                                                                                                                                    Código e mensagem de erro ou sucesso no
+                                                                                                                                    retorno da informação.
+
+C – Alfanumérico; N – Numérico; D – Data; A – Array ; F – Float; B - Boleano
+
+Exemplo de uma mensagem de retorno padrão JSON:
+Observação: A informação “string” na mensagem JSON é realmente a informação que deve ser passada a um campo específico. No momento da implementação
+será necessário solicitar à ANTT o host e contexto.
+
+{
+ "CodigoIdentificacaoOperacao": "string",
+ "Codigo": [
+   "string"
+ ],
+ "Mensagem": [
+   "string"
+
+                                                                              na ina 43 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+
+ ]
+}
+
+Validação de regras de negócios do webservice
+Validação de regras de negócios
+
+#  Regra de Validação                                 Crítica  Validação da Mensagem                                                Mensagem
+                                                                 Ms Efeito
+                                                                   g
+
+         Regra geral de obrigatoriedade de            Obrig 229  Rej            Rejeição: O campo <nome do campo> é obrigatório.
+B1 campos Verifica se todos os campos obrigatórios
+                                                      Obrig 203  Rej.
+         estão sendo enviados na requisição.
+                                                      Obrig 207 Rej. Rejeição: Não foi encontrado transportador contratado com CPF/CNPJ
+B2 Verifica se o serviço está ativo.                                                         {0} e RNTRC {1}.
+
+         Verifica se existe transportador contratado  Obrig 205  Rej.           Rejeição: O campo <nome do campo> é inválido.
+         cadastrado com o CPF/CNPJ e o RNTRC
+B3 informados, rejeitando a requisição caso
+         não seja encontrado.
+
+         Regra geral de validação de campos
+         Verifica se todos os campos informados na
+B4 requisição estão em conformidade com o
+         tipo de dado, tamanho, formato e estrutura
+         definidos neste documento, rejeitando a
+
+                                                               na ina 44 de 66
+                                                  Superintendência de Tecnologia – SUTEC
+
+requisição caso algum campo esteja em
+desacordo.
+Complementos da regra geral:
+Formato de data/hora: yyyy-MM-
+ddTHH:mm:ss
+Formato de data: yyyy-MM-dd
+CPF: 11 dígitos, com validação de DV
+CNPJ: 14 dígitos, com validação de DV
+Código Identificador da Operação de
+Transporte: Código Identificador da
+Operação de Transporte: deve ser gerado
+conforme padrão definido pela ANTT,
+utilizando a DDL/Executável disponibilizada
+para geração do identificador;
+Placa: Padrão brasileiro: 3 letras seguidas
+de 4 números (AAA9999) ou Padrão
+Mercosul: 3 letras, 1 número, 1 letra e 2
+números (AAA9A99)
+
+         Verifica se existem placas de veículos
+B5 duplicadas na lista de veículos informados, rejeitando a requisição caso exista Obrig 268 Rej. Rejeição: Existe duplicidade de placa na lista informada
+
+         duplicidade.
+
+Verifica, quando a declaração for realizada
+
+         fora da contingencia (indContingencia =  Obrig 208  Rej.  Rejeição: A data de início da viagem não pode ser inferior à data atual.
+B6 false), se a data de início da viagem
+
+informada é maior ou igual à data atual,
+
+                                                  na ina 45 de 66
+                                                       Superintendência de Tecnologia – SUTEC
+
+         rejeitando a requisição caso seja inferior.   Obrig 211  Rej.  Rejeição: O código da natureza da carga informado não existe.
+
+         Verifica se o código da natureza da carga     Obrig 269 Rej. Rejeição: A data e hora da declaração está fora do intervalo de
+B9 (codigoNaturezaCarga) informado existe na                                                  tolerância permitido para esta operação.
+
+         base de dados, rejeitando a requisição        Obrig 225 Rej. Rejeição: A data de início da viagem não pode ser inferior à data de
+         caso não exista.                                                                     declaração.
+
+         Verifica, quando a declaração estiver fora    Obrig 270 Rej. Rejeição: A data prevista para término da viagem deve ser maior ou
+         da contingência (indContingencia = false),                                           igual a data de início da viagem.
+         se a data e hora da declaração está
+B11 dentro do intervalo de tolerância de 15            Obrig 216 Rej. Rejeição: CPF/CNPJ e RNTRC informados não correspondem a um
+         minutos antes até 5 minutos após a                                                   transportador com RNTRC ativo.
+         data/hora atual, considerando o horário
+         oficial de Brasília, rejeitando a requisição
+         caso esteja fora desse intervalo.
+
+         Verifica se a data de início da viagem
+B12 (dataInicioViagem) é maior ou igual à data
+
+         de declaração (dataDeclaracaoTransporte),
+         rejeitando a requisição caso seja inferior.
+
+         Verifica se a data prevista para o término
+         da viagem (dataFimViagem) é maior ou
+B13 igual à data de início da viagem
+         (dataInicioViagem), rejeitando a requisição
+         caso seja inferior.
+
+         Verifica se o CPF/CNPJ e o RNTRC
+B14 informados pertencem ao mesmo
+
+         transportador e se o RNTRC está na
+
+                                                       na ina 46 de 66
+                                                    Superintendência de Tecnologia – SUTEC
+
+situação “Ativo”, rejeitando a requisição caso
+não atenda a essas condições.
+
+Verifica se as placas dos veículos
+
+informados estão vinculadas aos
+
+respectivos RNTRCs dos transportadores,
+
+quando o RNTRC for informado na
+
+operação. Nesses casos, deverá também                                Rejeição: A placa {0} não pertence ao transportador de RNTRC {1}, ou o
+
+B15 verificar se o transportador se encontra        Obrig 217 Rej. mesmo não está ativo.
+
+com situação ativa. A requisição deverá ser
+
+rejeitada caso o veículo não esteja
+
+vinculado ao RNTRC informado ou caso o
+
+transportador não esteja autorizado a
+
+realizar a operação de transporte.
+
+         Verifica se o Código Identificador da
+B16 Operação de Transporte informado pela administradora está no formato válido (ID da Obrig 205 Rej. Rejeição: O campo <nome do campo> é inválido.
+
+         administradora e DV)
+
+         Verifica se o código de identificação da   Obrig 219  Rej.  Rejeição: Código de identificação da operação já cadastrado.
+B17 operação já existe para o mesmo ano da
+
+         declaração atual, rejeitando a requisição
+         caso exista.
+
+B18 Verifica se peso da carga é maior que zero. Obrig 226      Rej.  Rejeição: Peso da carga deve ser maior que 0 e menor 9999999.99
+
+B19 Verifica, quando a declaração estiver em contingência (flagContingencia = true), se a Obrig 227 Rej. Rejeição: A data da declaração deve ser menor ou igual à data atual e não pode ser anterior a 30 dias em relação à data atual.
+
+                                                    na ina 47 de 66
+                                                                                  Superintendência de Tecnologia – SUTEC
+
+         data da declaração é menor ou igual à                                    Obrig 228 Rej. Rejeição: O veículo do tipo automotor informado não possui vínculo com
+         data atual e se a diferença entre as datas                                                                      o transportador contratado.
+         não excede 30 dias, rejeitando a requisição
+         caso não atenda a essas condições.                                       Obrig 234 Rej. Rejeição: O intervalo entre a data de início e a data de fim da viagem
+                                                                                                                         não pode ser superior a 90 dias.
+         Verifica se o veículo do tipo automotor
+B20 informado possui vínculo com o                                                Obrig 271 Rej. Rejeição: A data de início da viagem excede o limite máximo de 30 dias
+                                                                                                                         em relação à data atual.
+         transportador contratado, rejeitando a
+         requisição caso não possua.                                                               Rejeição: Já existem 2 CIOTs abertos entre o contratante e o contratado
+
+         Verifica, quando o tipo de operação for                                  Obrig 244  Rej.  informados, com um ou mais veículos já relacionados em operação de
+         igual a carga lotação (tipoOperacao = 1) ou
+B21 fracionada (tipoOperacao = 2), se o                                                            transporte do tipo TAC-Agregado.
+         intervalo entre a data de início e a data de
+         fim da viagem é menor ou igual a 90 dias,
+         rejeitando a requisição caso seja superior.
+
+         Verifica, quando a declaração for realizada
+         fora de contingência (indContingencia =
+B22 false), verifica se a data de início da viagem é menor ou igual à data atual
+         acrescida de 30 dias, rejeitando a
+         requisição caso seja superior.
+
+         Verifica se existem 2 (dois) ou mais CIOTs
+         na situação em aberto entre o contratante e
+B24 o contratado, para os mesmos veículos já
+         relacionados em operações de transporte
+         do tipo TAC-Agregado, rejeitando a
+
+                                                                                  na ina 48 de 66
+                                                       Superintendência de Tecnologia – SUTEC
+
+         requisição caso existam.                      Obrig 245 Rej. Rejeição: Não é possível declarar uma nova operação de transporte de
+                                                                                              TAC-Agregado, pois existe um CIOT pendente de encerramento.
+         Verifica se existe algum CIOT na situação
+B25 “PENDENTE” entre o contratante e o                 Obrig 247 Rej. Rejeição: O contratado informado deve ser do tipo TAC para operações
+                                                                                              do tipo TAC-Agregado.
+         contratado, rejeitando a requisição caso
+         exista.                                                        Rejeição: O intervalo entre a data de início e a data de fim da viagem,
+
+         Verifica, para operações de transporte do     Obrig 250  Rej.  para operação de transporte do tipo TAC-Agregado, não pode ser
+B27 tipo TAC-Agregado, se o contratado é do
+                                                                        superior a 30 dias.
+         tipo TAC, rejeitando a requisição caso não
+         seja.                                         Obrig 264 Rej. Rejeição: Já existem 2 CIOTs vigentes entre o contratante e o
+                                                                                              contratado informados, relacionando os mesmos veículos.
+         Verifica , quando o tipo de operação for
+         TAC-Agregado (tipoOperacao = 3), se o         Obrig 265  Rej. Rejeição: Já existem 2 CIOTs, um aberto e um vigente, entre o
+         intervalo entre a data de início da viagem                          contratante e o contratado informados, relacionando os mesmos veículos.
+B30 (dataInicioViagem) e a data de fim da
+         viagem (dataFimViagem) é menor ou igual
+         a 30 dias, rejeitando a requisição caso seja
+         superior.
+
+         Verifica, para operações de transporte do
+         tipo TAC-Agregado, se já existem 2 (dois)
+         CIOTs declarados para o mesmo
+B31 contratante e contratado, com os mesmos
+         veículos e dentro do período de vigência,
+         rejeitando a requisição caso existam.
+
+         Verifica, para operações de transporte do
+B32 tipo TAC-Agregado, se já existem 2 (dois)
+
+         CIOTs declarados para o mesmo
+
+                                                       na ina 49 de 66
+                                                      Superintendência de Tecnologia – SUTEC
+
+         contratante e contratado, sendo um na        Obrig 266  Rej.
+         situação “ABERTO” (não vigente) e outro      Obrig 220             Rejeição: Existem CIOTs pendentes de encerramento pelo contratante há
+         vigente, rejeitando a requisição caso                              mais de 60 dias: <CIOT + DV>.
+         existam.
+                                                                 Rej. Rejeição: Não foi encontrada nenhuma Operação de Transporte com os
+         Verifica, para operações de transporte do                           dados informados.
+         tipo TAC-Agregado, se existe CIOT
+         pendente de encerramento pelo contratante    Obrig 221 Rej. Rejeição: O prazo para cancelamento da operação de transporte foi
+B33 há mais de 60 dias para o mesmo                                                          excedido.
+         contratante, rejeitando a requisição caso
+         exista.                                      Obrig 235 Rej. Rejeição: Não é possível cancelar uma operação de transporte já
+                                                                                             consultada pela fiscalização da ANTT.
+         Verifica se a operação de transporte
+B34 (CodigoIdentificacaoOperacao) informada           Obrig 222  Rej.  Rejeição: Operação de Transporte já está cancelada.
+
+         existe, rejeitando a requisição caso não
+         exista.
+
+         Verifica se a data de solicitação de
+         cancelamento é menor ou igual a 24 horas
+B35 após a data de início da viagem
+         (dataInicioViagem), rejeitando a requisição
+         caso seja superior.
+
+         Verifica se a operação de transporte já foi
+B36 consultada pela fiscalização, não permitindo
+
+         o cancelamento caso tenha sido consultada.
+
+B37 Verifica se a situação da operação de
+         transporte é diferente de “Cancelada”,
+
+                                                      na ina 50 de 66
+                                                        Superintendência de Tecnologia – SUTEC
+
+         rejeitando a requisição caso esteja            Obrig 251  Rej.  Rejeição: Operação de Transporte já está encerrada
+         cancelada.
+                                                        Obrig 236 Rej. Rejeição: O prazo para retificação da operação de transporte foi
+         Verifica se a situação da operação de                                                 expirado para o tipo de operação informado.
+         transporte é diferente de encerrada,
+B38 rejeitando a requisição caso esteja                 Obrig 237  Rej.  Rejeição: Não é possível retificar uma operação de transporte já
+         encerrada.
+
+         Prazo para Retificação da Operação
+         Verifica se o prazo para retificação da
+         operação de transporte está vigente,
+         considerando o tipo de operação e o status
+         da viagem.
+         Para operações do tipo carga fracionada
+         (tipoOperacao = 2), a retificação é permitida
+         até o encerramento da operação de
+B39 transporte. Para operações do tipo TAC-Agregado
+         (tipoOperacao = 3), a retificação é permitida
+         em até 30 dias após a data de fim da
+         viagem.
+         A validação deve ser aplicada somente
+         quando o status da viagem estiver como
+         “Declarado”.
+         A requisição deve ser rejeitada caso o prazo
+         esteja expirado.
+
+B40 Verifica se a operação de transporte já foi
+
+                                                        na ina 51 de 66
+         consultada pela fiscalização da ANTT, não       Superintendência de Tecnologia – SUTEC
+         permitindo a retificação caso tenha sido                                            consultada pela fiscalização da ANTT
+         consultada.
+                                                      Obrig 218 Rej. Rejeição: Esta administradora não tem permissão para declarar
+         Verifica se a administradora (operador                                              operações de transporte para o contratante de CNPJ {0}
+B42 financeiro) possui bloqueio para declarar
+                                                      Obrig 260 Rej. Rejeição: Os dados da viagem são obrigatórios no encerramento de
+         operações de transporte para o contratante                                          operação de transporte de TAC-Agregado.
+         especificado.
+                                                      Obrig 261 Rej. Rejeição: Os dados da viagem não devem ser informados no
+         Verifica se os dados das viagens estão                                              encerramento de operação de transporte Padrão.
+B43 preenchidos para operações de transporte
+                                                      Obrig 263 Rej. Rejeição: Não é possível encerrar uma operação de transporte antes da
+         com TAC-agregado.                                                                   data de início cadastrada.
+
+         Verifica se os dados das viagens são nulos   Obrig 276 Rej. Rejeição: Somente é permitido informar até 5 veículos para uma
+B44 para operações de transporte padrão.                                                     declaração de operação de transporte
+
+         Verifica se a data em que está sendo         Obrig 257  Rej. Rejeição: A data de início da viagem não deve ser informada na
+         encerrada a operação de transporte é maior                         declaração de operação de transporte de TAC-Agregado.
+B46 ou igual à data de início da operação de
+         transporte (dataInicioOperacao), rejeitando
+         a requisição caso seja inferior.
+
+         Verifica se a quantidade de veículos
+         (placas) informados na declaração de
+B49 operação de transporte é menor ou igual a
+         5, rejeitando a requisição caso seja
+         superior.
+
+B56 Verifica, quando o tipo de operação for igual
+         a TAC-Agregado (tipoOperacao = 3), se o
+
+                                                      na ina 52 de 66
+                                                     Superintendência de Tecnologia – SUTEC
+
+campo data de início da viagem
+(dataInicioViagem) não foi informado,
+atribuindo à data de início da viagem o valor
+da data da declaração
+(dataDeclaracaoTransporte) e rejeitando a
+requisição caso o campo seja informado.
+
+         Verifica se, quando o tipo de operação for  Obrig 274            Rejeição: Não é permitido informar o campo <nome do campo> no serviço
+         carga fracionada (tipoOperacao = 2), o                 Rej de <declaração/retificação/encerramento> para operações do tipo carga
+         campo <nome do campo>
+         (<campoTecnico>) não foi informado no                            fracionada.
+B57 serviço de
+         <declaração/retificação/encerramento>,
+         rejeitando a requisição caso esteja
+         preenchido.
+
+Verifica se, quando o tipo de operação for
+
+TAC-Agregado (tipoOperacao = 3), o campo
+
+<nome do campo> (<campoTecnico>) foi                                  Rejeição: O campo <nome do campo> é obrigatório no serviço de
+
+B58 informado no serviço de                          Obrig 280  Rej   <declaração/retificação/encerramento> para operações do tipo TAC-
+
+<declaração/retificação/encerramento>,                                Agregado.
+
+rejeitando a requisição caso não esteja
+
+preenchido.
+
+         Regra – Normalização do RNTRC                          Rej   Rejeição: O campo <nome do campo> é inválido.
+         Verifica se o RNTRC informado possui:
+B60 8 dígitos → completar com zero à esquerd Obrig 205
+
+         9 dígitos →ma nte r va lor informa do;
+
+                                                     na ina 53 de 66
+                                                     Superintendência de Tecnologia – SUTEC
+
+         rejeitando a requisição caso a quantidade   Obrig 281            Rejeição: Não é permitido informar o <nome do campo> no serviço de
+         de dígitos seja diferente.                             Rej <declaração/retificação/encerramento> da operação de transporte do tipo
+
+         Verifica se, quando o tipo de operação for                       TAC-Agregado.
+         TAC-Agregado (tipoOperacao = 3), o campo
+         <nome do campo> (<campoTecnico>) não                         Rejeição: Não é permitido informar o campo <nome do campo> no
+B62 foi informado no serviço de
+         <declaração/retificação/encerramento>,      Obrig 261  Rej.  serviço de <declaração/retificação/encerramento> para operações do
+         rejeitando a requisição caso esteja
+         preenchido.                                                  tipo carga lotação.
+
+         Verifica se, quando o tipo de operação for  Obrig 239        Rejeição: O campo <nome do campo> é obrigatório no serviço de
+         carga lotação (tipoOperacao = 1), o campo                    <declaração/retificação/encerramento> para operações do tipo carga
+         <nome do campo> (<campoTecnico>) não                         lotação.
+B64 foi informado no serviço de
+         <declaração/retificação/encerramento>,      Obrig 230  Rej. Rejeição: CPF/CNPJ do destinatário obrigatório para o tipo de operação
+         rejeitando a requisição caso esteja
+         preenchido.
+
+         Verifica se, quando o tipo de operação for
+         carga lotação (tipoOperacao = 1), o campo
+         <nome do campo> (<campoTecnico>) foi
+B65 informado no serviço de
+         <declaração/retificação/encerramento>,
+         rejeitando a requisição caso não esteja
+         preenchido.
+
+B66 Verifica, quando o tipo de operação for
+
+                                                     na ina 54 de 66
+         carga lotação (tipoOperacao = 1) ou          Superintendência de Tecnologia – SUTEC
+         fracionada (tipoOperacao=2), se o                                              informado.
+         CPF/CNPJ do destinatário
+         (cpfCnpjDestinatario) foi informado,                          Rejeição: O campo <nome do campo> é obrigatório no serviço de
+         rejeitando a requisição caso não esteja
+         preenchido.                                  Obrig 231  Rej.  <declaração/retificação/encerramento> para operações do tipo carga
+
+         Verifica se, quando o tipo de operação for                    fracionada.
+         carga fracionada (tipoOperacao = 2), o
+         campo <nome do campo>                        Obrig 241 Rej. Rejeição: Natureza da carga obrigatória para o tipo de operação
+B67 (<campoTecnico>) foi informado no serviço                                                informado.
+         de <declaração/retificação/encerramento>,
+         rejeitando a requisição caso não esteja      Obrig 258 Rej. Rejeição: O RNTRC informado não pertence ao CPF/CNPJ do
+         preenchido.                                                                         contratante informado.
+
+         Verifica , quando o tipo de operação for     Obrig 285 Rej. Rejeição: O(s) veículo(s) de placas {0} está(ão) contratado(s) para
+         igual a carga lotação (tipoOperacao = 1) ou                                         outro contratante.
+B69 carga fracionada (tipoOperacao = 2), se o
+         código da natureza da carga foi informado,
+         rejeitando a requisição caso não esteja
+         preenchido.
+
+         Verifica se, quando informado, o RNTRC
+B71 do contratante pertence ao CPF/CNPJ do
+
+         contratante informado, rejeitando a
+         requisição caso não pertença.
+
+B73 Verifica se os veículos informados estão
+         vinculados com exclusividade em uma
+
+                                                      na ina 55 de 66
+                                                        Superintendência de Tecnologia – SUTEC
+
+         operação do tipo TAC Agregado a outro          Obrig 291 Rej. Rejeição: O valor do frete informado é menor do que o valor mínimo de
+         contratante, considerando operações de                                                frete estabelecido.
+         transporte ainda vigentes.
+         A exclusividade dos veículos:                                   Rejeição: Distância não compatível com a Origem/Destino informados.
+          ocorre durante os 30 dias a partir da data
+         de início da operação de transporte; e         Obrig 292  Rej.  Revise a distância declarada ou seja mais específico nas informações
+          se encerra no que ocorrer primeiro:
+                                                                         de origem e destino.
+           no dia seguinte à data de término da
+         operação de transporte, ou
+
+           no momento do encerramento da
+         operação.
+         Caso o veículo possua vínculo de
+         exclusividade ativo com outro contratante, a
+         requisição deve ser rejeitada.
+
+         Validação do valor do frete
+         Verifica, quando o tipo de operação for igual
+         a carga lotação (tipoOperacao = 1), se o
+B80 valor do frete informado é maior ou igual ao
+         piso mínimo de frete aplicável à operação
+         de transporte, rejeitando a requisição caso
+         seja inferior ao valor mínimo estabelecido.
+
+         Validação da Distância
+         Verifica, quando o tipo de operação for
+B82 igual a 1 (carga lotação), se a distância
+         declarada é compatível com a
+         Origem/Destino informados, rejeitando a
+
+                                                        na ina 56 de 66
+                                                    Superintendência de Tecnologia – SUTEC
+
+         requisição caso seja inferior.                                                               Rej. Rejeição: É necessário informar ao menos um veículo do tipo
+                                                                                                                  automotor.
+         Verifica se ao menos um dos veículos
+B83 informados é do tipo automotor, rejeitando a requisição caso não exista veículo Obrig 293         Rej. Rejeição: Somente um veículo deve ser do tipo automotor.
+                                                                                                      Rej. Rejeição: Operação de Transporte já está cancelada.
+         automotor entre os veículos informados.                                                      Rej. Rejeição: O campo <nome do campo> não deve ser informado na
+
+         Verifica se existe, no máximo, um veículo do                                                             retificação de operação de transporte de TAC-Agregado.
+B84 tipo automotor entre os veículos informados, rejeitando a requisição caso haja mais de Obrig 294  Rej. Rejeição: Os campos obrigatórios para o tipo de pagamento informado
+
+         um.                                                                                                      não foram preenchidos.
+                                                                                                      Rej. Rejeição: A data da declaração não pode ser anterior a 168 horas em
+B86 Verifica se situação da operação é diferente de cancelada (pode ser encerrada). Obrig 222
+                                                                                                                 relação à data atual.
+Verifica se o campo <nome do campo> não
+
+B87 foi informado em retificação de TAC-            Obrig 296
+
+Agregado.
+
+         Obrigatoriedade de campos por tipo de      Obrig 233
+         pagamento
+         Verifica se os campos obrigatórios foram
+B92 informados conforme o tipo de pagamento
+         selecionado, rejeitando a requisição caso
+         algum campo obrigatório não tenha sido
+         informado.
+
+         Verifica se a data da declaração
+B96 (dataDeclaracaoTransporte) é maior ou igual Obrig 214
+
+         à data atual subtraída de 168 horas,
+
+                                                    na ina 57 de 66
+      rejeitando a requisição caso seja inferior        Superintendência de Tecnologia – SUTEC
+                                                     Obrig 224 Rej. Rejeição: Foram informados campos não aplicáveis ao tipo de
+         Restrição de campos por tipo de
+         pagamento                                                                          pagamento selecionado.
+         Verifica se foram informados campos não     Obrig 204 Rej. Rejeição: Não é permitido o tipo de pagamento informado para
+B99 aplicáveis ao tipo de pagamento
+         selecionado, rejeitando a requisição caso                                          transportador TAC ou equiparado.
+         algum campo indevido tenha sido
+         informado.
+
+B100  Restrição de tipo de pagamento para
+      TAC ou equiparado
+      Verifica se o transportador contratado é do
+      tipo TAC ou equiparado e se o tipo de
+      pagamento informado é igual 5 (Outros),
+      rejeitando a requisição caso a condição
+      seja atendida.
+
+B101  Verifica se a quantidade de eixos informada    Obrig 210  Rej.  Rejeição: Quantidade de eixos inválida para o tipo de veículo informado.
+      atende aos critérios conforme o tipo de
+      veículo, sendo:
+      veículo do tipo automotor: entre 2 (dois) e 4
+      (quatro) eixos;
+      veículo do tipo implemento: entre 1 (um) e
+      4 (quatro) eixos;
+      rejeitando a requisição caso esteja fora dos
+      intervalos estabelecidos.
+
+B103 Verifica se, quando <campo-condição> =          Obrig 215  Rej.  Rejeição: O campo <campo dependente> é obrigatório quando <campo-
+
+                                                     na ina 58 de 66
+      true, o campo <campo dependente> foi            Superintendência de Tecnologia – SUTEC
+      informado,rejeitando a requisição caso não                                          condição> = true.
+      atenda a essas condições.
+                                                   Obrig 229 Rej. Rejeição: Não é permitido informar o campo <campo dependente>
+B104  Verifica se, quando <campo-condição> =                                              quando <campo-condição> = false.
+      false, o campo <campo dependente> não
+      foi informado,rejeitando a requisição caso   Obrig 252 Rej. Rejeição: Os campos de parcelamento devem ser informados quando o
+      não atenda a essas condições.                                                       pagamento for parcelado.
+
+B105  Obrigatoriedade de campos de
+      parcelamento
+      Verifica se os campos numeroParcela,
+      dataVencimento e valorParcela foram
+      informados quando indPagamento for igual
+      a 1 (parcelado), rejeitando a requisição
+      caso algum deles não tenha sido
+      informado.
+
+B106  Restrição de campos de parcelamento          Obrig 215 Rej. Rejeição: Os campos de parcelamento não devem ser informados
+      Verifica se os campos numeroParcela,                                                quando o pagamento for à vista.
+      dataVencimento e valorParcela não foram
+      informados quando indPagamento for igual
+      a 0 (à vista), rejeitando a requisição caso
+      algum deles tenha sido informado.
+
+B107  Verifica se cada veículo informado não       Obrig 307  Rej.
+      consta na lista de veículos bloqueados
+      judicialmente no RNTRC, rejeitando a
+      requisição caso conste.
+
+                                                   na ina 59 de 66
+                                                      Superintendência de Tecnologia – SUTEC
+
+B109  Obrigatoriedade de localização                  Obrig 30 Rej. Rejeição: Deve ser informada ao menos uma forma válida de
+      Verifica se é possível identificar um tipo de          8                localização para origem e destino (município, CEP ou coordenadas)
+      localização válido para a origem e para o
+      destino, rejeitando a requisição caso
+      nenhuma das formas de localização
+      (município, CEP ou coordenadas
+      geográficas) tenha sido informada.
+
+B110  Validação de coordenadas geográficas            Obrig 30 Rej. Rejeição: Latitude e longitude devem ser informadas em conjunto.
+      Verifica se, ao informar coordenadas                           9
+      geográficas, os campos latitude e longitude
+      foram informados em conjunto, rejeitando a
+      requisição caso apenas um dos campos
+      tenha sido informado.
+
+B111  Consistência entre origem e destino             Obrig 310 Rej. Rejeição: O tipo de localização informado para origem deve ser o
+      Verifica se o tipo de localização identificado                                         mesmo informado para destino.
+      para a origem é o mesmo do tipo de
+      localização identificado para o destino,
+      rejeitando a requisição caso sejam
+      diferentes.
+
+      Verifica se, quando o certificado digital       Obrig  311 Rejeição: O CPF/CNPJ do certificado digital não corresponde ao
+B112  utilizado não pertence a uma IP, o                        Rej. transportador (CpfCnpjTransportador) informado e, por isso, não possui
+      CPF/CNPJ do transportador informado
+      (cpfCnpjTransportador) é igual ao                                       permissão para realizar a operação.
+      CPF/CNPJ vinculado ao certificado digital,
+      rejeitando a requisição caso sejam
+
+                                                             na ina 60 de 66
+                                                    Superintendência de Tecnologia – SUTEC
+
+      diferentes.
+
+      Verifica se, quando o certificado digital            312 Rejeição: O CPF/CNPJ do certificado digital não corresponde ao
+B113  utilizado não pertence a uma IP, o código da  Obrig      Rej. transportador responsável pelo CIOT informado e, por isso, não possui
+      operação de transporte informado pertence
+      ao CPF/CNPJ vinculado ao certificado                                  permissão para realizar a operação.
+      digital, rejeitando a requisição caso não
+      pertença.
+
+      Verifica se o CPF/CNPJ do contratante                                 Rejeição: O contratante informado encontra-se bloqueado em função de
+      informado possui registro de penalidade
+B114  ativa ou condição de bloqueio vigente no      Obrig 313  Rej.         penalidade vigente, não sendo permitido registrar nova operação de
+      sistema, decorrente de descumprimento do
+      piso mínimo de frete ou reincidência, não                             transporte.
+      permitindo a realização da operação de
+      transporte caso identificado.
+
+B115  Verifica se, quando a empresa estiver         Obrig 314 Rej. Rejeição: A empresa transportadora só pode emitir CIOT diretamente
+      emitindo CIOT em nome próprio, o                                                     em nome próprio quando for o transportador contratado.
+      CPF/CNPJ do contratado
+      (cpfCnpjContratado) é igual ao CNPJ da        Obrig 315 Rej. Rejeição: A operação de transporte do tipo TAC-Agregado não pode ser
+      empresa emissora identificado no acesso à                                            encerrada após 10 dias da data de início da viagem.
+      API, rejeitando a requisição caso sejam
+      diferentes.
+
+B116  Verifica se, quando o tipo de operação for
+      TAC-Agregado (tipoOperacao = 3), a data
+      de encerramento da operação de
+      transporte (dataEncerramento) é menor ou
+
+                                                           na ina 61 de 66
+                                                      Superintendência de Tecnologia – SUTEC
+
+      igual à data de início da viagem
+      (dataInicioViagem) acrescida de 10 dias,
+      rejeitando a requisição caso seja superior.
+
+B117  Verifica se, quando o tipo de operação for      Obrig 316 Rej. Rejeição: É obrigatório informar ao menos um implemento quando o
+      carga lotação (tipoOperacao = 1) ou carga                                              veículo automotor for do tipo cavalo-trator.
+      fracionada (tipoOperacao = 2), e o veículo
+      automotor informado for do tipo cavalo-
+      trator, foi informada ao menos uma unidade
+      de implemento vinculada à operação,
+      rejeitando a requisição caso não informado.
+
+B118  Verifica se, quando o certificado digital       Obrig 317 Rej. Rejeição: Não é permitido informar o tipo de pagamento por cartão pré-
+      utilizado não pertence a uma IP, o tipo de                                             pago quando o certificado digital não pertence a uma IP.
+      pagamento informado (tipoPagamento) não
+      é do tipo cartão pré-pago emitido por IP ou
+      IF, rejeitando a requisição caso seja
+      informado.
+
+B119  Verifica se, quando o tipo de operação for      Obrig 318 Rej. Rejeição: O(s) contratante(s) da carga fracionada não pode(m) ser
+      carga fracionada (tipoOperacao = 2), o(s)                                              igual(is) ao contratante da operação de transporte.
+      contratante(s) da carga fracionada
+      (contratantesCargaFracionada) é(são)
+      diferente(s) do contratante da operação de
+      transporte (cpfCnpjContratante), rejeitando
+      a requisição caso exista igualdade.
+
+         Verifica se o valor do frete (ValorFrete) é  Obrig 319  Rej.  Rejeição: O valor do frete deve ser informado
+B120 maior que 0.
+
+                                                      na ina 62 de 66
+B121  Verifica se, quando o tipo de operação for        Superintendência de Tecnologia – SUTEC
+      carga lotação (tipoOperacao = 1), o serviço    Obrig 320 Rej. Rejeição: Não é permitido realizar retificação para operações do tipo
+      de retificação não foi acionado, rejeitando a
+      requisição caso seja utilizado.                                                       carga lotação.
+
+B122  Verifica se, quando o usuário autenticado      Obrig 321 Rej. Rejeição: Não é possível consultar operações de transporte vinculadas
+      for do tipo Transportador, o CPF/CNPJ                                                 a CPF/CNPJ diferente do transportador autenticado.
+      informado na consulta é igual ao
+      CPF/CNPJ do transportador autenticado
+      (cpfCnpjTransportador), rejeitando a
+      requisição caso sejam diferentes.
+
+Validação do Certificado
+Validação do Certificado de Transmissão
+
+                                                     Validação do Certificado Digital do Transmissor
+
+#     Regra de Validação                                    Crítica Msg         Efeito                                          Mensagem
+
+      Verifica que o certificado digital não pertence a uma IP e que Obrig.  -  Rej.                  Rejeição: O CPF/CNPJ do certificado digital não
+                                                                                                      corresponde a nenhum transportador cadastrado
+   C1 o certificado digital não pertence ao CPF/CNPJ de um                                            no RNTRC.
+
+      transportador registrado no RNTRC.
+
+Final do Processamento da Solicitação
+
+                                                            na ina 63 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+
+O processamento das solicitações poderá resultar em:
+
+Rejeição – Solicitação não atendida, com retorno do código do status do motivo da rejeição;
+Manutenção realizada com sucesso com retorno do seguinte status:
+110 Dados inseridos com sucesso!
+111 Consulta realizada com sucesso!
+
+WebServices – Informações Adicionais                                                                                                Aplicação
+ Regras de Validação                                                                                                                Específico
+ As regras de validação aplicadas nos WebService estão agrupadas da seguinte forma:                                                 Específico
+
+                                               Grupo
+      B Validação dos métodos do serviço
+      C Validação do Certificado
+
+                                                                                na ina 64 de 66
+                                                                                            Superintendência de Tecnologia – SUTEC
+Informações Adicionais - Protocolos de Retorno
+Os protocolos de retorno são os identificadores retornados após a execução de determinados serviços, garantindo assim que os dados foram recebidos e
+processados pela ANTT.
+
+Informações Adicionais - Ambiente de Homologação e Contingência
+      Ambiente de Homologação
+       A Agência Nacional de Transportes Terrestres disponibilizará para as IP e Empresas Transportadoras de Carga um ambiente de homologação do WebService
+       de Cadastramento de operação de transporte. Este ambiente de homologação é específico para a realização de testes de integração das aplicações tanto
+       durante a fase de implementação e adequação do cadastramento da operação de transporte, da geração do Código Identificador da Operação de Transporte
+       (CIOT), quanto para os testes provenientes de alterações de escopo ou funcionalidades que aconteçam após a implementação do sistema.
+       Todas as funcionalidades presentes no ambiente de produção estarão disponíveis no ambiente de homologação, porém os dados retornados pela chamada
+       de qualquer um desses métodos não representarão dados reais, bem como os protocolos de autorização retornados pela ANTT não terão nenhuma validade
+       e não poderão ser usados para a geração de contratos de transporte. Todos os requisitos de restrição de acesso e segurança de comunicação também serão
+       exigidos para o acesso ao ambiente de homologação.
+       A declaração de operações de transporte, bem como a utilização de qualquer um dos demais métodos do WebService no ambiente de produção fica
+       condicionada à prévia aprovação das equipes de TI e de negócios da própria IP ou ETC , que deverá avaliar a adequação, comportamento e performance
+       de seu sistema de declaração de operação de transporte no ambiente de homologação.
+
+                                                                                na ina 65 de 66
+                                                           Superintendência de Tecnologia – SUTEC
+
+Endereços dos WebServices de Integração ANTT
+Homologação:
+
+        • https://appservices-hml.antt.gov.br/pefServices
+
+Produção:
+        • https://appservices.antt.gov.br/pefServices
+
+                                                           na ina 66 de 66
+

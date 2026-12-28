@@ -17,9 +17,10 @@ begin
   end if;
 
   select count(*) into v_count from public.modules;
-  -- 202610310001 adiciona driver_app ao catalogo inicial.
-  if v_count <> 6 then
-    raise exception 'Expected seed to contain exactly 6 modules, found %', v_count;
+  -- 202610310001 adiciona driver_app; 2026111700xx, os 5 modulos da operacao do motorista;
+  -- 202612280001, o smartflow_docs.
+  if v_count <> 12 then
+    raise exception 'Expected seed to contain exactly 12 modules, found %', v_count;
   end if;
 
   select count(*) into v_count from public.plan_modules;

@@ -7,7 +7,13 @@
 export type ProductCode = "tms" | "view";
 
 export type ModuleCode =
-  "fleet_core" | "financial" | "cte_issuance" | "frotak_ai" | "driver_app" | "frotak_tracking";
+  | "fleet_core"
+  | "financial"
+  | "cte_issuance"
+  | "frotak_ai"
+  | "driver_app"
+  | "frotak_tracking"
+  | "smartflow_docs";
 
 export type ProductDefinition = {
   code: ProductCode;
@@ -78,6 +84,14 @@ export const modules: ModuleDefinition[] = [
     product: "tms",
     name: "Rastreadores",
     description: "Integração Sascar: posições e telemetria dos veículos.",
+    core: false,
+  },
+  {
+    code: "smartflow_docs",
+    product: "tms",
+    name: "SmartFlow documental",
+    description:
+      "NF-e, CT-e e MDF-e pela Focus NF, CIOT na ANTT, pacote do motorista e liberação da viagem.",
     core: false,
   },
 ];

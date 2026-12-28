@@ -6,6 +6,7 @@ import { financialModule } from "@/modules/financial/module";
 import { fleetCoreModule } from "@/modules/fleet-core/module";
 import { frotakAiModule } from "@/modules/frotak-ai/module";
 import { frotakTrackingModule } from "@/modules/frotak-tracking/module";
+import { smartflowDocsModule } from "@/modules/smartflow-docs/module";
 import type { NavItem, TmsModule } from "@/modules/types";
 
 /** Todos os modulos do TMS. Para um modulo novo: criar src/modules/<modulo>/module.ts e listar aqui. */
@@ -17,6 +18,7 @@ export const tmsModules: TmsModule[] = [
   driverAppModule,
   frotakTrackingModule,
   driverOpsModule,
+  smartflowDocsModule,
 ];
 
 export { fleetCoreModule };

@@ -16,7 +16,8 @@ export type ModuleCode =
   | "driver_safety"
   | "fuel_control"
   | "delivery_routes"
-  | "driver_performance";
+  | "driver_performance"
+  | "smartflow_docs";
 
 export type WorkspaceEntitlements = {
   workspaceId: string;
@@ -29,13 +30,17 @@ export type WorkspaceEntitlements = {
 
 // Rotas, menu e rotulos de cada modulo ficam nos manifestos (src/modules/registry.ts).
 
-/** Modulos da operacao com embarcador: so aparecem onde foram ligados, mesmo no banco legado. */
+/**
+ * Modulos que so aparecem onde foram ligados, mesmo no banco legado: os da operacao com
+ * embarcador e o SmartFlow documental (desligado por padrao, ligado cliente a cliente).
+ */
 export const OPT_IN_MODULES: readonly ModuleCode[] = [
   "driver_journey",
   "driver_safety",
   "fuel_control",
   "delivery_routes",
   "driver_performance",
+  "smartflow_docs",
 ];
 
 /** Sem informacao (falha de rede, modo local) o app nao bloqueia; o servidor decide. */

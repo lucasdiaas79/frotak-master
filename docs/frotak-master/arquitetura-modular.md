@@ -29,6 +29,7 @@ Desligar não apaga dados, só bloqueia o acesso. Religar devolve o estado anter
 | App Motorista (`driver_app`) | `private.current_driver()` (toda RPC do app) e `createDriverAppAccess` | — |
 | Rastreadores (`frotak_tracking`) | `/api/sascar/sync`, que agora sempre exige `workspaceId` | — |
 | Emissão de CT-e (`cte_issuance`) | Ainda não há tela nem API de CT-e no TMS | — |
+| SmartFlow documental (`smartflow_docs`) | `private.assert_smartflow_enabled` e `private.assert_smartflow_can` nas RPCs do SmartFlow; `assertWorkspaceModule` em `/api/smartflow/*`. Nasce desligado em todos os clientes (opt-in), e ligar aplica as permissões padrão por cargo | Coluna Documentação, segmento Própria/Terceiros e painel documental do frete; com ele desligado, o TMS fica como antes |
 | Produto TMS (`tms`) | Desligado, nenhum módulo do TMS vale | O app mostra "TMS FrotaK não liberado" |
 | Cliente suspenso ou cancelado | `workspace_has_module` só libera tenants `active` e `trial` | O app mostra "Acesso da empresa suspenso" |
 

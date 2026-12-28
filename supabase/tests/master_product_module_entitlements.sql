@@ -20,9 +20,9 @@ begin
   from public.modules m
   join public.platform_products p on p.id = m.platform_product_id
   where p.code = 'tms'
-    and m.code in ('fleet_core', 'financial', 'cte_issuance', 'frotak_ai', 'driver_app', 'frotak_tracking');
-  if v_count <> 6 then
-    raise exception 'Expected 6 TMS modules linked to the tms product, found %', v_count;
+    and m.code in ('fleet_core', 'financial', 'cte_issuance', 'frotak_ai', 'driver_app', 'frotak_tracking', 'smartflow_docs');
+  if v_count <> 7 then
+    raise exception 'Expected 7 TMS modules linked to the tms product, found %', v_count;
   end if;
 
   if not exists (select 1 from public.modules where code = 'fleet_core' and is_core) then
@@ -122,6 +122,9 @@ begin
   end if;
   if not (v_entitlements -> 'modules') ? 'financial' then
     raise exception 'Expected entitlements to list financial, got %', v_entitlements;
+  end if;
+  if (v_entitlements -> 'modules') ? 'smartflow_docs' then
+    raise exception 'Expected smartflow_docs to stay off until the Master enables it, got %', v_entitlements;
   end if;
 
   perform set_config('request.jwt.claim.sub', v_outsider_id::text, true);
