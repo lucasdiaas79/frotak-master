@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { perfRender } from "@/lib/performance";
+import { SmartflowFiscalButton } from "@/modules/smartflow-docs/ui/SmartflowFiscalButton";
 
 const blank: Vehicle = {
   id: "",
@@ -390,6 +391,10 @@ export function VeiculosPage() {
                       >
                         <Eye className="size-3.5" />
                       </button>
+                      <SmartflowFiscalButton
+                        targets={[{ kind: "vehicle", id: v.id }]}
+                        label={v.plate}
+                      />
                       <button
                         onClick={() => setEditing(v)}
                         className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary"

@@ -17,6 +17,7 @@ import {
 } from "@/modules/control-panel/ui/shared";
 import { TenantEntitlementsPanel } from "@/modules/entitlements/ui/TenantEntitlementsPanel";
 import { ClientIntegrationsTab } from "@/modules/integrations/ui/ClientIntegrationsTab";
+import { ClientFiscalTab } from "@/modules/smartflow-fiscal/ui/ClientFiscalTab";
 import { LegacyImportPanel } from "@/modules/legacy-import/ui/LegacyImportPanel";
 import { getClientEnvironmentFn } from "@/modules/tenants/admin-server";
 import { resourceChecklist, type ClientResources } from "@/modules/tenants/domain/client-admin";
@@ -35,6 +36,7 @@ export type ClientDetailTab =
   | "logins"
   | "modulos"
   | "integracoes"
+  | "fiscal"
   | "migracao"
   | "cadastro";
 
@@ -45,6 +47,7 @@ export const clientDetailTabs: ClientDetailTab[] = [
   "logins",
   "modulos",
   "integracoes",
+  "fiscal",
   "migracao",
   "cadastro",
 ];
@@ -56,6 +59,7 @@ const tabLabels: Record<ClientDetailTab, string> = {
   logins: "Logins",
   modulos: "Produtos e módulos",
   integracoes: "Integrações",
+  fiscal: "Fiscal",
   migracao: "Migração",
   cadastro: "Cadastro",
 };
@@ -333,6 +337,9 @@ export function ClientDetailPage({
         </TabsContent>
         <TabsContent value="integracoes">
           <ClientIntegrationsTab tenantId={tenant.id} canOperate={canOperate} />
+        </TabsContent>
+        <TabsContent value="fiscal">
+          <ClientFiscalTab tenantId={tenant.id} canOperate={canOperate} />
         </TabsContent>
         {resources && isAdmin ? (
           <TabsContent value="migracao">

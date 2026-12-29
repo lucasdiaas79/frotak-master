@@ -199,3 +199,118 @@ class Notificacoes(unittest.TestCase):
             self.assertEqual(raised.exception.status, 400)
         finally:
             agent.dispatch_notifications_async = saved_dispatch
+
+
+class SmartflowFiscal(unittest.TestCase):
+    TENANT = "11111111-1111-4111-8111-111111111111"
+
+    def setUp(self):
+        self.saved = (agent.psql, agent.client_env, agent.client_meta, agent.names_for)
+        self.statements = []
+        self.answer = '{"ok": true}'
+        self.failure = None
+        agent.client_env = lambda slug: {}
+        agent.client_meta = lambda slug: {"tenantId": self.TENANT}
+        agent.names_for = lambda slug: {"db": f"frotak_{slug}"}
+
+        def fake_psql(database, statement, user="supabase_admin"):
+            self.statements.append((database, statement))
+            if self.failure:
+                raise self.failure
+            return self.answer
+
+        agent.psql = fake_psql
+
+    def tearDown(self):
+        (agent.psql, agent.client_env, agent.client_meta, agent.names_for) = self.saved
+
+    def emitter(self, **patch):
+        base = {key: "x" for key in agent.SMARTFLOW_EMITTER_KEYS}
+        base.update(patch)
+        return base
+
+    def test_funcoes_do_banco_do_cliente_com_o_tenant_dele(self):
+        self.assertEqual(agent.smartflow_overview("acme"), {"ok": True})
+        database, statement = self.statements[-1]
+        self.assertEqual(database, "frotak_acme")
+        self.assertTrue(statement.startswith("\\set VERBOSITY terse\n"))
+        self.assertIn(f"public.smartflow_admin_fiscal('{self.TENANT}'::uuid)", statement)
+
+        agent.smartflow_save_emitter("acme", {"emitter": self.emitter(legalName="Transportes D'Ávila"), "actor": "a" * 300})
+        statement = self.statements[-1][1]
+        self.assertIn("smartflow_admin_save_emitter(", statement)
+        # json.dumps escreve o acento como \u00c1, que o jsonb do Postgres volta para "Á".
+        self.assertIn("Transportes D''\\u00c1vila", statement, "aspas simples escapadas")
+        self.assertIn("'" + "a" * 200 + "')", statement, "autor cortado em 200")
+
+        patch = {"secrets": {"token_homologacao": {"v": 1, "alg": "A256GCM"}}, "status": "inactive"}
+        agent.smartflow_save_integration("acme", "focus_nfe", {"patch": patch, "actor": "ops@frotak"})
+        statement = self.statements[-1][1]
+        self.assertIn("smartflow_admin_save_integration('" + self.TENANT + "'::uuid, 'focus_nfe', ", statement)
+        self.assertIn('"A256GCM"', statement)
+
+        self.answer = ""
+        self.assertEqual(agent.smartflow_secrets("acme", "antt_ciot"), {})
+        self.assertIn("smartflow_admin_secrets(", self.statements[-1][1])
+        agent.smartflow_remove_integration("acme", "antt_ciot")
+        self.assertIn("smartflow_admin_remove_integration(", self.statements[-1][1])
+
+    def test_pedido_invalido_nao_chega_ao_banco(self):
+        casos = [
+            lambda: agent.smartflow_save_emitter("acme", {"emitter": "tudo"}),
+            lambda: agent.smartflow_save_emitter("acme", {"emitter": self.emitter(cnpj=123)}),
+            lambda: agent.smartflow_save_emitter("acme", {"emitter": self.emitter(email="a\nb")}),
+            lambda: agent.smartflow_save_emitter("acme", {"emitter": self.emitter(legalName="x" * 201)}),
+            lambda: agent.smartflow_save_integration("acme", "focus_nfe", {"patch": {}}),
+            lambda: agent.smartflow_save_integration("acme", "focus_nfe", {"patch": {"credentials": {}}}),
+            lambda: agent.smartflow_save_integration("acme", "focus_nfe", {"patch": "status"}),
+            lambda: agent.smartflow_save_integration(
+                "acme", "antt_ciot", {"patch": {"secrets": {"certificate": "x" * (agent.SMARTFLOW_PATCH_MAX + 1)}}}
+            ),
+        ]
+        for caso in casos:
+            with self.assertRaises(agent.AgentError) as raised:
+                caso()
+            self.assertEqual(raised.exception.status, 400)
+        for caso in (
+            lambda: agent.smartflow_save_integration("acme", "sascar", {"patch": {"status": "active"}}),
+            lambda: agent.smartflow_secrets("acme", "outro"),
+        ):
+            with self.assertRaises(agent.AgentError) as raised:
+                caso()
+            self.assertEqual(raised.exception.status, 404)
+        self.assertEqual(self.statements, [])
+
+    def test_erro_de_negocio_volta_com_o_codigo_para_o_central(self):
+        casos = [
+            ("ERROR:  SMARTFLOW_FISCAL_INVALID:cnpjRoot", 400, "SMARTFLOW_FISCAL_INVALID", "SMARTFLOW_FISCAL_INVALID:cnpjRoot"),
+            ("ERROR:  SMARTFLOW_PRODUCTION_CONFIRM", 400, "SMARTFLOW_PRODUCTION_CONFIRM", "SMARTFLOW_PRODUCTION_CONFIRM"),
+            ("ERROR:  SMARTFLOW_TENANT_NOT_FOUND", 404, "SMARTFLOW_TENANT_NOT_FOUND", "SMARTFLOW_TENANT_NOT_FOUND"),
+            ("ERROR:  MODULE_DISABLED", 400, "MODULE_DISABLED", "MODULE_DISABLED"),
+        ]
+        for stderr, status, code, message in casos:
+            self.failure = agent.AgentError(500, "SQL_FAILED", f"SQL falhou em frotak_acme: {stderr}")
+            with self.assertRaises(agent.AgentError) as raised:
+                agent.smartflow_overview("acme")
+            self.assertEqual((raised.exception.status, raised.exception.code, raised.exception.message), (status, code, message))
+        # Falha que nao e de negocio continua 500, sem detalhe para o Central.
+        self.failure = agent.AgentError(500, "SQL_FAILED", "SQL falhou em frotak_acme: connection refused")
+        with self.assertRaises(agent.AgentError) as raised:
+            agent.smartflow_overview("acme")
+        self.assertEqual(raised.exception.status, 500)
+
+    def test_rotas(self):
+        handler = object.__new__(agent.Handler)
+        bodies = {"emitter": self.emitter(), "patch": {"status": "inactive"}}
+        handler.body = lambda: bodies
+        self.assertEqual(handler.smartflow_route("acme", "GET", []), (200, {"ok": True}))
+        self.assertEqual(handler.smartflow_route("acme", "POST", ["emitter"])[0], 200)
+        self.assertIn("save_emitter", self.statements[-1][1])
+        self.assertEqual(handler.smartflow_route("acme", "POST", ["integrations", "antt_ciot"])[0], 200)
+        self.assertIn("save_integration", self.statements[-1][1])
+        self.assertEqual(handler.smartflow_route("acme", "GET", ["integrations", "antt_ciot", "secrets"])[0], 200)
+        self.assertEqual(handler.smartflow_route("acme", "DELETE", ["integrations", "focus_nfe"])[0], 200)
+        for method, rest in (("GET", ["emitter"]), ("POST", []), ("GET", ["integrations", "focus_nfe", "x"]), ("PUT", ["integrations", "focus_nfe"])):
+            with self.assertRaises(agent.AgentError) as raised:
+                handler.smartflow_route("acme", method, rest)
+            self.assertEqual(raised.exception.status, 404)

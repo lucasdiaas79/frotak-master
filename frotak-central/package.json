@@ -18,7 +18,8 @@
     "test:client-admin": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-client-admin-module.ts",
     "test:notifications": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-notifications-module.ts",
     "test:integrations": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-integrations-module.ts",
-    "test:legacy-import": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-legacy-import-module.ts"
+    "test:legacy-import": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-legacy-import-module.ts",
+    "test:smartflow-fiscal": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-smartflow-fiscal-module.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -63,6 +64,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
     "motion": "^12.43.0",
+    "node-forge": "1.6.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
@@ -81,6 +83,7 @@
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "^2.8.2",
     "@types/node": "^22.16.5",
+    "@types/node-forge": "1.3.14",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",

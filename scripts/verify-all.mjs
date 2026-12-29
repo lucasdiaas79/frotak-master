@@ -122,6 +122,7 @@ if (scopes.has("central")) {
   exec("Central: testes de admin de clientes", npmCmd, ["run", "test:client-admin"], cwd);
   exec("Central: testes de integracoes", npmCmd, ["run", "test:integrations"], cwd);
   exec("Central: testes da migracao do servidor antigo", npmCmd, ["run", "test:legacy-import"], cwd);
+  exec("Central: testes da configuracao fiscal do SmartFlow", npmCmd, ["run", "test:smartflow-fiscal"], cwd);
   if (!skipLint) runEslint("Central: ESLint", cwd, "frotak-central");
   runTsc("Central: TypeScript", cwd);
   if (runBuild) {

@@ -5,9 +5,16 @@ import { getWorkspaceEntitlements } from "@/lib/entitlementsAccess";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import type {
   SmartflowChangeFeed,
+  SmartflowFiscalRepository,
+  SmartflowReadinessFeed,
   SmartflowRepository,
   SmartflowSession,
 } from "@/modules/smartflow-docs/application/ports";
+import {
+  linkUnitOwner,
+  loadReadiness,
+  saveCadastroCorrection,
+} from "@/modules/smartflow-docs/application/readiness";
 import {
   loadSmartflowAccess,
   reclassifyFreight,
@@ -17,9 +24,31 @@ import {
   SupabaseSmartflowChangeFeed,
   SupabaseSmartflowRepository,
 } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflow";
+import {
+  SupabaseSmartflowFiscalRepository,
+  SupabaseSmartflowReadinessFeed,
+} from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowFiscal";
 
 export const smartflowRepository: SmartflowRepository = new SupabaseSmartflowRepository(supabase);
 export const smartflowChanges: SmartflowChangeFeed = new SupabaseSmartflowChangeFeed(supabase);
+export const smartflowFiscal: SmartflowFiscalRepository = new SupabaseSmartflowFiscalRepository(
+  supabase,
+);
+export const smartflowReadinessFeed: SmartflowReadinessFeed = new SupabaseSmartflowReadinessFeed(
+  supabase,
+);
+
+export function getSmartflowReadiness(freightId: string) {
+  return loadReadiness(smartflowFiscal, freightId);
+}
+
+export function saveSmartflowCadastro(input: Parameters<typeof saveCadastroCorrection>[1]) {
+  return saveCadastroCorrection(smartflowFiscal, input);
+}
+
+export function linkSmartflowUnitOwner(input: Parameters<typeof linkUnitOwner>[1]) {
+  return linkUnitOwner(smartflowFiscal, input);
+}
 
 const ACTIVE_WORKSPACE_KEY = "frotak-active-workspace-id";
 

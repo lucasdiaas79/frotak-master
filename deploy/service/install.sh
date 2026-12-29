@@ -50,8 +50,18 @@ if [ ! -f /etc/frotak/vapid.env ]; then
   ' > /etc/frotak/vapid.env
 fi
 
+# Chave das credenciais fiscais do SmartFlow (docs/smartflow D29): o Central cifra o token da
+# Focus NF e o certificado A1 com ela, e o TMS abre para emitir. Gerada uma vez e nunca trocada
+# por este script: sem ela, os tokens e certificados gravados de todos os clientes nao abrem
+# mais e precisam ser enviados de novo. Entra no backup de /etc/frotak.
+if [ ! -f /etc/frotak/smartflow.env ]; then
+  echo "SMARTFLOW_SECRETS_KEY=$(openssl rand -base64 32)" > /etc/frotak/smartflow.env
+fi
+chmod 600 /etc/frotak/smartflow.env
+
 # O servidor fala com a API e com o agente pela WireGuard; o navegador usa o endereco publico.
-cat > /etc/frotak/master.env <<EOF
+{
+  cat <<EOF
 HOST=127.0.0.1
 PORT=3001
 SUPABASE_URL=http://${WG_DB}:8000
@@ -64,6 +74,8 @@ FROTAK_SENTINEL_DB_URL=http://${WG_DB}:9101
 FROTAK_SENTINEL_SERVICE_URL=http://${WG_SERVICE}:9101
 FROTAK_SENTINEL_TOKEN=${FROTAK_SENTINEL_TOKEN}
 EOF
+  cat /etc/frotak/smartflow.env
+} > /etc/frotak/master.env
 
 {
   cat <<EOF
@@ -78,6 +90,7 @@ REDIS_URL=redis://:${redis_password}@127.0.0.1:6379/0
 VAPID_SUBJECT=https://${MASTER_HOST}
 EOF
   cat /etc/frotak/vapid.env
+  cat /etc/frotak/smartflow.env
 } > /etc/frotak/tms.env
 
 # App Motorista (<cliente>.frotak.com/app-motorista): so pagina; o banco vem do TMS do mesmo endereco.

@@ -950,6 +950,110 @@ commit;""",
     return list_integrations(slug)
 
 
+# ---------------------------------------------------------------- SmartFlow fiscal
+# Empresa emitente, Focus NF e ANTT de cada cliente (demandas 05 e 06). O Central valida, cifra os
+# segredos e manda pronto; o agente so chama as funcoes smartflow_admin_* do banco do cliente, que
+# conferem tudo de novo. Erro de negocio (SMARTFLOW_*) volta como 400 com o codigo, e o Central
+# traduz para o operador.
+
+SMARTFLOW_PROVIDERS = ("focus_nfe", "antt_ciot")
+SMARTFLOW_EMITTER_KEYS = (
+    "cnpj", "legalName", "tradeName", "stateRegistration", "taxRegime", "rntrc", "addressStreet",
+    "addressNumber", "addressComplement", "addressDistrict", "postalCode", "ibgeCityCode", "phone",
+    "email",
+)
+SMARTFLOW_PATCH_KEYS = ("environment", "confirmProduction", "status", "baseUrls", "certificate", "secrets", "test")
+SMARTFLOW_PATCH_MAX = 200_000
+SMARTFLOW_ERROR_RE = re.compile(r"\b(SMARTFLOW_[A-Z_]+(?::[A-Za-z0-9]+)?|MODULE_DISABLED)\b")
+
+
+def smartflow_provider(name):
+    if name not in SMARTFLOW_PROVIDERS:
+        raise AgentError(404, "NOT_FOUND", "Integração desconhecida.")
+    return name
+
+
+def smartflow_sql(slug, statement):
+    """Uma funcao smartflow_admin_* no banco do cliente, com o JSON que ela devolve."""
+    try:
+        return psql_json(names_for(slug)["db"], "\\set VERBOSITY terse\n" + statement)
+    except AgentError as error:
+        match = SMARTFLOW_ERROR_RE.search(error.message) if error.code == "SQL_FAILED" else None
+        if not match:
+            raise
+        code = match.group(1)
+        status = 404 if code == "SMARTFLOW_TENANT_NOT_FOUND" else 400
+        raise AgentError(status, code.split(":")[0], code) from error
+
+
+def smartflow_overview(slug):
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(slug, f"select public.smartflow_admin_fiscal({literal(tenant)}::uuid);")
+
+
+def smartflow_actor(payload):
+    return str(payload.get("actor") or "")[:200]
+
+
+def smartflow_save_emitter(slug, payload):
+    client_env(slug)
+    emitter = payload.get("emitter")
+    if not isinstance(emitter, dict):
+        raise AgentError(400, "INVALID_INPUT", "Empresa emitente inválida.")
+    clean = {}
+    for key in SMARTFLOW_EMITTER_KEYS:
+        value = emitter.get(key)
+        if value is None:
+            value = ""
+        if not isinstance(value, str) or len(value) > 200 or not INTEGRATION_TEXT_RE.match(value or " "):
+            raise AgentError(400, "INVALID_INPUT", "Empresa emitente inválida.")
+        clean[key] = value
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(
+        slug,
+        f"select public.smartflow_admin_save_emitter({literal(tenant)}::uuid, "
+        f"{literal(json.dumps(clean))}::jsonb, {literal(smartflow_actor(payload))});",
+    )
+
+
+def smartflow_save_integration(slug, provider, payload):
+    client_env(slug)
+    provider = smartflow_provider(provider)
+    patch = payload.get("patch")
+    if not isinstance(patch, dict) or not patch or any(key not in SMARTFLOW_PATCH_KEYS for key in patch):
+        raise AgentError(400, "INVALID_INPUT", "Alteração da integração inválida.")
+    encoded = json.dumps(patch)
+    if len(encoded) > SMARTFLOW_PATCH_MAX:
+        raise AgentError(400, "INVALID_INPUT", "Alteração da integração grande demais.")
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(
+        slug,
+        f"select public.smartflow_admin_save_integration({literal(tenant)}::uuid, {literal(provider)}, "
+        f"{literal(encoded)}::jsonb, {literal(smartflow_actor(payload))});",
+    )
+
+
+def smartflow_secrets(slug, provider):
+    """Envelopes cifrados, so para o servidor do Central abrir; o agente nao tem a chave."""
+    client_env(slug)
+    provider = smartflow_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(
+        slug, f"select public.smartflow_admin_secrets({literal(tenant)}::uuid, {literal(provider)});"
+    ) or {}
+
+
+def smartflow_remove_integration(slug, provider):
+    client_env(slug)
+    provider = smartflow_provider(provider)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(
+        slug,
+        f"select public.smartflow_admin_remove_integration({literal(tenant)}::uuid, {literal(provider)});",
+    )
+
+
 def sync_integration(slug, provider):
     """Sincroniza agora pelo TMS do cliente, com o mesmo token do agendamento."""
     client_env(slug)
@@ -2487,6 +2591,22 @@ class Handler(BaseHTTPRequestHandler):
             return 200, discard_import(slug, import_id)
         raise AgentError(404, "NOT_FOUND", "Rota inexistente.")
 
+    def smartflow_route(self, slug, method, rest):
+        """/clients/<slug>/smartflow[/emitter | /integrations/<fornecedor>[/secrets]]"""
+        if not rest and method == "GET":
+            return 200, smartflow_overview(slug)
+        if rest == ["emitter"] and method == "POST":
+            return 200, smartflow_save_emitter(slug, self.body())
+        if len(rest) in (2, 3) and rest[0] == "integrations":
+            provider = smartflow_provider(rest[1])
+            if len(rest) == 2 and method == "POST":
+                return 200, smartflow_save_integration(slug, provider, self.body())
+            if len(rest) == 2 and method == "DELETE":
+                return 200, smartflow_remove_integration(slug, provider)
+            if len(rest) == 3 and rest[2] == "secrets" and method == "GET":
+                return 200, smartflow_secrets(slug, provider)
+        raise AgentError(404, "NOT_FOUND", "Rota inexistente.")
+
     def route(self):
         path = self.path.split("?")[0].rstrip("/")
         parts = path.split("/")[1:]
@@ -2529,6 +2649,8 @@ class Handler(BaseHTTPRequestHandler):
                     return 200, sync_integration(slug, provider)
                 if method == "DELETE" and provider and len(parts) == 4:
                     return 200, remove_integration(slug, provider)
+            if action == "smartflow":
+                return self.smartflow_route(slug, method, parts[3:])
             if action == "imports":
                 return self.import_route(slug, method, parts[3:])
             if method == "POST" and action == "notification-rules":

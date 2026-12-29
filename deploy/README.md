@@ -269,3 +269,13 @@ O destino do backup na VPS de Serviço aceita a chave só pela WireGuard, só pa
 - Ubuntu 26.10 não é LTS, com suporte de cerca de 9 meses. Para produção longa, prefira reinstalar em LTS.
 - `vehicle_positions` guarda só as últimas 24 horas de cada cliente, mesmo prazo da produção atual.
 - Sem `FROTAK_AGENT_URL`, Master e TMS funcionam em banco único, como na produção atual (Lovable, Vercel e Supabase).
+
+## Chave das credenciais fiscais (SmartFlow)
+
+`service/install.sh` gera uma vez `/etc/frotak/smartflow.env` com `SMARTFLOW_SECRETS_KEY` (32 bytes
+em base64) e copia a linha para `master.env` e `tms.env`. O Central cifra com ela o token da Focus
+NF e o certificado A1 de cada cliente (AES-256-GCM); o banco do cliente guarda só o envelope, e o
+TMS vai abrir com a mesma chave para emitir. O script nunca troca esta chave: sem ela, os tokens e
+certificados já gravados não abrem mais, e cada cliente precisa enviá-los de novo pelo Central.
+Guarde o arquivo junto do backup de `/etc/frotak`. Sem a variável, a aba Fiscal do Central mostra o
+cadastro, mas gravar ou testar credencial responde que o servidor não está configurado.

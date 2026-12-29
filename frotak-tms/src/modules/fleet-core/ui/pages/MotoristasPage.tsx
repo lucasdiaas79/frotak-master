@@ -20,6 +20,7 @@ import {
 import type { Driver } from "@/lib/types";
 import { vehicleTrailerLabel } from "@/modules/fleet-core/domain/vehicleTrailers";
 import { Link2, Pencil, Plus, Search, UserRound, UsersRound } from "lucide-react";
+import { SmartflowFiscalButton } from "@/modules/smartflow-docs/ui/SmartflowFiscalButton";
 import { toast } from "sonner";
 
 const blank: Driver = { id: "", name: "", phone: "", cnh: "", active: true };
@@ -201,6 +202,10 @@ export function MotoristasPage() {
                           <Link2 className="size-3.5" />
                         </button>
                       )}
+                      <SmartflowFiscalButton
+                        targets={[{ kind: "driver", id: d.id }]}
+                        label={d.name}
+                      />
                       <button
                         onClick={() => setEditing(d)}
                         className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary"

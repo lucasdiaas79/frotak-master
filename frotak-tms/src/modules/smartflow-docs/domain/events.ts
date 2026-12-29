@@ -215,6 +215,17 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         tone: "warning",
         actor,
       };
+    case "cadastro.corrigido": {
+      // Correcao explicita pelo checklist (demanda 07): o banco grava o antes e o depois.
+      const name = text(details.name);
+      const message = sentence(event.message);
+      return {
+        title: message?.includes(" cadastrado:") ? "Cadastro incluído" : "Cadastro corrigido",
+        description: [message, name ? `Registro: ${name}.` : null].filter(Boolean).join(" "),
+        tone: "info",
+        actor,
+      };
+    }
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

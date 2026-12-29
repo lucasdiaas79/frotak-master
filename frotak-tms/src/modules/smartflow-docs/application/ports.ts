@@ -1,5 +1,12 @@
 import type { SmartflowAccess } from "@/modules/smartflow-docs/domain/access";
+import type { CadastroKind } from "@/modules/smartflow-docs/domain/cadastroFields";
 import type { FleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import type {
+  OwnerSnapshot,
+  PartySnapshot,
+  ReadinessSnapshot,
+  UnitSnapshot,
+} from "@/modules/smartflow-docs/domain/readiness";
 import type {
   DocEvent,
   FiscalDocument,
@@ -39,6 +46,50 @@ export interface SmartflowChangeFeed {
     },
   ): () => void;
   watchFreight(freightId: string, onChange: () => void): () => void;
+}
+
+export interface Municipality {
+  code: string;
+  name: string;
+  uf: string;
+}
+
+/** Cadastro com os dados fiscais, para a correcao fora do frete (telas de cadastro). */
+export type FiscalRecord =
+  | { kind: "sender" | "recipient"; party: PartySnapshot }
+  | { kind: "driver"; driver: { id: string; name: string | null; cpf: string | null } }
+  | { kind: "vehicle" | "trailer"; unit: UnitSnapshot }
+  | { kind: "owner"; owner: OwnerSnapshot };
+
+export interface CadastroCorrection {
+  kind: CadastroKind;
+  /** null so para proprietario novo (com tenantId). */
+  id: string | null;
+  patch: Record<string, string | null>;
+  /** Com o frete, a timeline registra o antes e o depois. */
+  freightId?: string | null;
+  tenantId?: string | null;
+}
+
+export interface CadastroCorrectionResult {
+  id: string;
+  created: boolean;
+  changed: string[];
+}
+
+/** Prontidao e correcao de cadastro (Onda 2, demanda 07), com a sessao do usuario. */
+export interface SmartflowFiscalRepository {
+  getReadiness(freightId: string): Promise<ReadinessSnapshot>;
+  loadFiscalRecord(kind: CadastroKind, id: string): Promise<FiscalRecord | null>;
+  correctCadastro(input: CadastroCorrection): Promise<CadastroCorrectionResult>;
+  searchMunicipalities(query: string, uf: string | null, limit: number): Promise<Municipality[]>;
+  findMunicipality(code: string): Promise<Municipality | null>;
+  listOwners(tenantId: string): Promise<OwnerSnapshot[]>;
+}
+
+/** Qualquer mudanca que muda o checklist do frete: documentos, cadastros e emitente. */
+export interface SmartflowReadinessFeed {
+  watchReadiness(input: { freightId: string; tenantId: string }, onChange: () => void): () => void;
 }
 
 /** Workspace aberto no TMS e se o Master liberou o modulo para ele. */

@@ -25,9 +25,47 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
     "SMARTFLOW_DOCUMENT_FIELD_IMMUTABLE",
     "Frete, tipo e referência de um documento emitido não podem mudar.",
   ],
+  ["SMARTFLOW_CADASTRO_NOT_FOUND", "Cadastro não encontrado. Atualize a página e tente de novo."],
+  ["SMARTFLOW_CADASTRO_KIND_INVALID", "Este cadastro não tem dados fiscais no SmartFlow."],
 ];
 
+// Campo recusado por SMARTFLOW_FISCAL_INVALID:<campo> (correcao de cadastro, Onda 2).
+const FISCAL_FIELD_LABEL: Record<string, string> = {
+  taxId: "CNPJ ou CPF",
+  cpf: "CPF",
+  stateRegistration: "inscrição estadual",
+  street: "logradouro",
+  number: "número",
+  complement: "complemento",
+  district: "bairro",
+  postalCode: "CEP",
+  ibgeCityCode: "município",
+  phone: "telefone",
+  renavam: "RENAVAM",
+  tareKg: "tara",
+  capacityKg: "capacidade em kg",
+  capacityM3: "capacidade em m³",
+  wheelType: "tipo de rodado",
+  bodyType: "tipo de carroceria",
+  licenseUf: "UF de licenciamento",
+  axles: "eixos",
+  ownerId: "proprietário",
+  name: "nome",
+  rntrc: "RNTRC",
+  uf: "UF",
+  ownerKind: "tipo de proprietário",
+  owner: "proprietário (CPF/CNPJ e nome)",
+  patch: "dados enviados",
+};
+
+/** Campo apontado pelo banco em SMARTFLOW_FISCAL_INVALID:<campo>, ou null. */
+export function fiscalInvalidField(message: string): string | null {
+  return /SMARTFLOW_FISCAL_INVALID:([A-Za-z]+)/.exec(message)?.[1] ?? null;
+}
+
 export function smartflowErrorMessage(message: string): string {
+  const field = fiscalInvalidField(message);
+  if (field) return `Confira ${FISCAL_FIELD_LABEL[field] ?? field}: o valor não foi aceito.`;
   const match = SMARTFLOW_ERRORS.find(([code]) => message.includes(code));
   return match ? match[1] : message;
 }

@@ -25,6 +25,7 @@ import type {
   FreightSmartflowState,
 } from "@/modules/smartflow-docs/domain/types";
 import { DocStatusBadge, WaitingLoadingBadge } from "@/modules/smartflow-docs/ui/DocStatusBadge";
+import { ReadinessChecklist } from "@/modules/smartflow-docs/ui/ReadinessChecklist";
 import { ReclassifyFleetDialog } from "@/modules/smartflow-docs/ui/ReclassifyFleetDialog";
 import { DOC_TONE_CLASS, DOC_TONE_DOT } from "@/modules/smartflow-docs/ui/tone";
 import { useSmartflowFreight } from "@/modules/smartflow-docs/ui/useSmartflowFreight";
@@ -60,6 +61,7 @@ export function SmartflowFreightPanel({
 }) {
   const canRead = canSmartflow(access, "smartflow.documents.read");
   const canReclassify = canSmartflow(access, "smartflow.freights.reclassify");
+  const canPrepare = canSmartflow(access, "smartflow.documents.prepare");
   const detail = useSmartflowFreight(freightId, canRead);
   const [reclassifyOpen, setReclassifyOpen] = useState(false);
 
@@ -140,6 +142,14 @@ export function SmartflowFreightPanel({
           />
         ))}
       </div>
+
+      {canRead && documentationStarted && access?.tenantId && (
+        <ReadinessChecklist
+          freightId={freightId}
+          tenantId={access.tenantId}
+          canPrepare={canPrepare}
+        />
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center gap-2">

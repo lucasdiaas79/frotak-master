@@ -26,6 +26,7 @@ import { useFleet } from "@/modules/fleet-core/container";
 import { UFS } from "@/lib/types";
 import type { Recipient, Sender } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SmartflowFiscalButton } from "@/modules/smartflow-docs/ui/SmartflowFiscalButton";
 
 type CustomerRole = "sender" | "recipient" | "both";
 type LocationSource = "geocoded" | "manual";
@@ -515,13 +516,24 @@ export function CustomersPage() {
                     <StatusPill active={row.active} />
                   </td>
                   <td className="text-right">
-                    <button
-                      title="Editar"
-                      onClick={() => openEdit(row)}
-                      className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary"
-                    >
-                      <Pencil className="size-3.5" />
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <SmartflowFiscalButton
+                        targets={[
+                          ...(row.senderId ? [{ kind: "sender" as const, id: row.senderId }] : []),
+                          ...(row.recipientId
+                            ? [{ kind: "recipient" as const, id: row.recipientId }]
+                            : []),
+                        ]}
+                        label={row.name}
+                      />
+                      <button
+                        title="Editar"
+                        onClick={() => openEdit(row)}
+                        className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -15,6 +15,7 @@ import {
 import type { Trailer } from "@/lib/types";
 import { TRAILER_TYPES } from "@/lib/types";
 import { Container, Pencil, Plus, Search } from "lucide-react";
+import { SmartflowFiscalButton } from "@/modules/smartflow-docs/ui/SmartflowFiscalButton";
 import { toast } from "sonner";
 
 const blank: Trailer = {
@@ -194,7 +195,11 @@ export function CarretasPage() {
                     <StatusPill linked={!!t.vehicleId} />
                   </td>
                   <td>
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-1">
+                      <SmartflowFiscalButton
+                        targets={[{ kind: "trailer", id: t.id }]}
+                        label={t.identifier}
+                      />
                       <button
                         onClick={() => setEditing(t)}
                         className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary"
