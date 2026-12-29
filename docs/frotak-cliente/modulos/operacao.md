@@ -30,6 +30,8 @@ Fonte canonica: `src/lib/freight-workflow.ts`, `src/lib/types.ts` e RPCs atuais.
 
 `stageOfVehicle` prefere freightStage e faz fallback de status legado. `macroStageOfVehicle` trata currentFreightId. Eventos do app/SQL tambem mudam etapa; nao reconstruir o workflow apenas pela ordem dos cards no browser.
 
+Com o modulo opcional `smartflow_docs` ligado (perfil de quadro `documentation`, decisao D22 em `docs/smartflow/DECISOES.md`), a coluna Aguardando CT-e/MDF-e vira Documentacao e `AGUARDANDO_NOTA` passa para ela; o quadro ganha as abas Frota propria e Terceiros, e o card da coluna mostra o microstatus documental, que nasce quando o frete entra em Documentacao (D27). Desligado, vale a tabela acima (D2).
+
 ### RULE-CREATE: assistente de criacao
 
 | Modo | Campos e validacao | Handler/servico/efeito |

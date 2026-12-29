@@ -30,7 +30,11 @@ fica riscada com a data da mudança.
   os implementos são próprios; qualquer item de terceiro faz o frete ser `terceiro`. A
   classificação é gravada no frete e no histórico quando o frete nasce. Trocar exige ação com
   permissão e motivo, registrada na timeline; arrastar card nunca troca. A coluna `ownership` de
-  hoje continua com o mesmo significado, para a rentabilidade por frota não mudar.
+  hoje continua com o mesmo significado, para a rentabilidade por frota não mudar. Enquanto nada
+  foi enviado, a classificação automática acompanha os cadastros; no primeiro envio de CT-e, CIOT
+  ou MDF-e (mesmo que depois rejeitado) e no encerramento do frete ela trava, e o painel diz por
+  quê. Depois disso só a reclassificação troca, e o diálogo avisa que os documentos já enviados não
+  mudam (`fleet_type_locked`, `FLEET_TYPE_LOCK_HINT`).
 - **D4. Documentação por cima das etapas atuais.** A macroetapa Documentação junta "carregado,
   aguardando NF-e", "NF-e em conferência", "NF-e aprovada" e "aguardando confirmação do
   motorista". As etapas internas (`freight_stage`) continuam as mesmas, e o microstatus é uma
@@ -84,3 +88,64 @@ fica riscada com a data da mudança.
 - **D19. Clean architecture.** Módulo `frotak-tms/src/modules/smartflow-docs/` em camadas
   (`domain` puro, `application` com portas, `infrastructure` com adaptadores, `api` com as rotas,
   `ui` com as telas). Mapeadores e regras ficam no `domain`, testáveis sem banco.
+
+## Decisões da Onda 1 (2026-12-28)
+
+- **D20. O card mostra a próxima pendência; o que já saiu aparece por documento.** O microstatus
+  do frete é o que falta fazer agora, como o TMS de hoje faz ("Aguardando CTE" depois da nota
+  aprovada). Os 17 status do backlog (demanda 03) aparecem assim:
+
+  | Status do backlog | Onde aparece |
+  |---|---|
+  | NF-e recebida, NF-e em conferência, NF-e reprovada | microstatus do frete (card, tabela, detalhe) |
+  | CT-e pendente, CT-e processando, CT-e rejeitado | microstatus do frete |
+  | CIOT pendente, CIOT rejeitado | microstatus do frete |
+  | MDF-e pendente, MDF-e processando, MDF-e rejeitado | microstatus do frete |
+  | Aguardando confirmação do motorista, Documentação concluída | microstatus do frete |
+  | NF-e aprovada, CT-e autorizado, CIOT gerado, MDF-e autorizado | status do documento: ponto da frente no card ("NF-e: Aprovada"), cartão da frente no detalhe e evento na timeline; o microstatus passa para a pendência seguinte |
+
+  Dois microstatus a mais: "Aguardando NF-e" (carregado, sem nota) e "CIOT processando" (enviado
+  à ANTT, sem resposta). Código: `private.smartflow_compute_doc_state` e
+  `domain/microstatus.ts`. O selo do card cabe numa linha da coluna do desktop (até 22 letras,
+  conferido no teste); por isso "Aguardando confirmação do motorista" vira "Confirmação pendente"
+  no card, com a bolinha do motorista em destaque, e o detalhe e a tabela mostram o texto completo.
+- **D21. Acesso lido por espaço de trabalho.** `get_smartflow_access(workspace)` devolve se o
+  módulo está ligado e as permissões do usuário naquele espaço. A tela esconde o que o perfil não
+  pode (Reclassificar, documentos e timeline); o banco confere de novo em cada função. A tela
+  revalida a cada minuto e na volta do foco, como o menu do app.
+- **D22. Perfil de quadro "documentation".** Com o módulo ligado, a coluna "Aguardando
+  CT-e/MDF-e" vira "Documentação" e recebe também "carregado, aguardando nota" e "nota em
+  conferência" (D4). Continuam cinco colunas, sem coluna de CT-e, CIOT ou MDF-e. A conciliação
+  manual usa o mesmo perfil para dizer em que coluna cada microetapa cai. Código:
+  `fleet-core/domain/freightWorkflow.ts` (`freightMacroStagesFor`).
+- **D23. Duas visões, no endereço e lembradas.** Frota própria e Terceiros são abas no topo da
+  Central de Fretes, com `?frota=propria|terceiros` no endereço e a última escolha guardada no
+  navegador. Busca e filtros contam as duas visões: quando o resultado está na outra, um aviso diz
+  quantos e leva até lá. Veículo sem frete cai na visão pela composição (cavalo, motorista e
+  implementos).
+- **D24. Ordem da timeline até o microssegundo.** Eventos gravam `clock_timestamp()`, então a nota
+  aprovada vem antes do microstatus que ela causou, mesmo na mesma transação. A tela ordena pelo
+  instante com microssegundos (`eventInstant`), porque `Date.parse` corta em milissegundos.
+- **D25. Identificadores no detalhe (demanda 04).** Cada frente mostra número e série, chave em
+  blocos de quatro, protocolo, datas de emissão, autorização, encerramento e cancelamento,
+  arquivos guardados, fornecedor e ambiente, número de tentativas, referência interna e o último
+  erro com o código. O documento aponta o frete e não copia veículo, motorista, remetente ou valor.
+  "Emitido em" só aparece para o CT-e, CIOT ou MDF-e que chegou a valer (autorizado ou gerado,
+  mesmo que depois encerrado ou cancelado); em processamento, contingência, rejeitado ou denegado
+  a data é a do envio ("Enviado em"), e pendente não mostra data. A NF-e já chega emitida pelo
+  remetente (`issuedAtLabel`; o teste cobre toda situação aceita pelo banco).
+- **D26. CT-e anexado à mão não conta como emitido.** Pela D15, o PDF de CT-e/MDF-e anexado no
+  fluxo de hoje não vira CT-e autorizado no SmartFlow. Com o módulo ligado, o frete fica em "CT-e
+  pendente" até a emissão pela Focus NF (Onda 4). Como o módulo segue desligado nos clientes
+  reais (U1), isso só aparece no cliente de homologação.
+- **D27. O microstatus nasce na entrada da coluna Documentação.** Segue o fluxo da demanda 03 ("o
+  frete entra em Documentação; o sistema atribui o microstatus"). O frete nasce só classificado
+  (evento "Frete classificado"). A Documentação começa quando a etapa do veículo chega a
+  "carregado, aguardando nota" ou além, ou quando chega o primeiro documento fiscal: o banco
+  grava `doc_started_at`, o evento "Documentação iniciada" e o primeiro microstatus, nessa ordem.
+  Antes disso o card e a tabela mostram a situação operacional, a busca ignora o microstatus e o
+  detalhe mostra "Aguardando carregamento". Se o frete voltar para Carregamento, o início
+  continua registrado e a tela volta a esconder o microstatus. Código:
+  `private.smartflow_doc_stage_started`, gatilho `vehicles_smartflow_stage`,
+  `macroStageReachedDocumentation` e `docPanelView`; o teste do fluxo confere que banco e tela
+  usam as mesmas etapas.

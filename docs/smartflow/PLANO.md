@@ -39,15 +39,15 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 
 | # | Demanda | Onda | Depende de | Situação | Commit / evidência |
 |---|---|---|---|---|---|
-| 01 | Segregar Kanban de Frota Própria | 1 | — | ⬜ | |
-| 02 | “Aguardando CT-e/MDF-e” vira “Documentação” | 1 | 03, 04 | ⬜ | |
-| 03 | Microstatus documentais | 1 | 04 | ⬜ | |
-| 04 | Estrutura central de documentos | 1 | — | ⬜ | |
+| 01 | Segregar Kanban de Frota Própria | 1 | — | ✅ | `0b0d3e5`, `1786557` · `onda-1/kanban-por-tipo-de-frota`, `classificacao-e-reclassificacao` (D3, D23) |
+| 02 | “Aguardando CT-e/MDF-e” vira “Documentação” | 1 | 03, 04 | ✅ | `0b0d3e5`, `1786557` · `onda-1/coluna-documentacao` (D22); o passo 4, liberar o avanço, é a demanda 39 (D14) |
+| 03 | Microstatus documentais | 1 | 04 | ✅ | `0b0d3e5`, `1786557` · `onda-1/microstatus-nfe-pela-tela`, `documentos-fiscais-e-erros` (D20, D27) |
+| 04 | Estrutura central de documentos | 1 | — | ✅ | `0b0d3e5`, `1786557` · `onda-1/documentos-fiscais-e-erros` (D6, D25) |
 | 05 | Configuração fiscal e Focus NF por cliente | 2 | 0 | ⬜ | |
 | 06 | Configuração ANTT para CIOT direto | 2 | 0 | ⬜ | |
 | 07 | Prontidão documental | 2 | 04, 05, 06 | ⬜ | |
 | 08 | Receber e vincular NF-e | 3 | 03, 04 | ⬜ | |
-| 09 | Aprovar ou reprovar NF-e | 3 | 08 | ⬜ | |
+| 09 | Aprovar ou reprovar NF-e | 3 | 08 | ⬜ | hoje a reprovação deixa o frete em `NOTA_APROVADA_AG_CTE` (observação da Onda 1 na matriz) |
 | 10 | Reaproveitamento e override | 3 | 07, 09 | ⬜ | |
 | 11 | Tela de conferência do CT-e | 4 | 10, 12 | ⬜ | |
 | 12 | Mapear Frotak → CT-e Focus NF | 4 | 05, 07, 10 | ⬜ | |
@@ -81,8 +81,8 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 40 | Conciliação manual | 7 | 03, 43 | ⬜ | |
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
-| 43 | Timeline documental completa | 1 → 8 | 04 | ⬜ | |
-| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | ⬜ | |
+| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; cancelamento, correção e encerramento chegam nas Ondas 4 a 6 |
+| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; registro de cada chamada, métricas e alertas da Onda 2 em diante |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
 
@@ -97,6 +97,19 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ⬜ passa para a Onda 2, junto do código que o usa, e cresce na Onda 5 |
 | Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
+| Publicação na VPS | ✅ junto da Onda 1, versão `20261228-221004-1786557` |
+
+## Onda 1 · base documental
+
+| Item | Situação |
+|---|---|
+| Banco: estado documental do frete, documentos fiscais, tentativas de integração e eventos imutáveis; tipo de frota com trava no primeiro envio (D3) e Documentação começando na entrada da coluna (D27) | ✅ `202612280002`, `supabase/tests/smartflow_documents_base.sql` (§1 a §13, §3b, §11b) |
+| Quadro: abas Frota própria e Terceiros (D23), coluna Documentação (D22), microstatus no card, na tabela e no detalhe (D20), documentos e timeline no detalhe (D25), reclassificação com motivo | ✅ `frotak-tms/src/modules/smartflow-docs` e `fleet-core` |
+| Testes de unidade | ✅ 117 de 117, com os 22 de `test-smartflow-docs-module.ts` |
+| E2E com vídeo e prints (desktop, celular de 390px, tema escuro) | ✅ 7 cenários, 236 verificações, `smartflow-qa/onda-1` |
+| `verify-all --build` | ✅ 19 de 19 |
+| Commits | ✅ `0b0d3e5` (código), `1786557` (E2E) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-28, versão `20261228-221004-1786557`: migrations em todos os bancos, nenhum cliente ligado, tabelas novas vazias (`onda-1/vps.txt`) |
 
 ## Depende do cliente
 
