@@ -50,6 +50,30 @@ const DOC_TITLE_OVERRIDE: Record<string, string> = {
   "cte.processando": "CT-e enviado para autorização",
   "mdfe.processando": "MDF-e enviado para autorização",
   "ciot.processando": "CIOT enviado à ANTT",
+  "nfe.em_conferencia": "NF-e anexada para conferência",
+  "nfe.cancelada": "NF-e removida do frete",
+};
+
+/** Como a mensagem do evento aparece: na NF-e ela e o motivo ou a observacao do conferente. */
+const NFE_MESSAGE_PREFIX: Record<string, string> = {
+  reprovada: "Motivo",
+  cancelada: "Motivo",
+  aprovada: "Observação",
+};
+
+const NFE_FORMAT_LABEL: Record<string, string> = {
+  xml: "XML",
+  pdf: "PDF",
+  imagem: "foto ou imagem",
+};
+
+const FILE_SOURCE_LABEL: Record<string, string> = {
+  gestao_central: "enviado pela Central de Fretes",
+  motorista_app: "enviado pelo app do motorista",
+  app_motorista: "enviado pelo app do motorista",
+  sistema: "registrado pelo sistema",
+  motorista: "enviado pelo app do motorista",
+  link_terceiro: "enviado pelo link do terceiro",
 };
 
 const ERROR_STATUSES = new Set(["reprovada", "rejeitado", "denegado"]);
@@ -98,6 +122,32 @@ function microstatusLabel(value: string | null): string | null {
   return value ? (docStatusInfo(value)?.label ?? value) : null;
 }
 
+const DRAFT_DOC_NAME: Record<string, string> = { cte: "CT-e", ciot: "CIOT", mdfe: "MDF-e" };
+
+function draftDocLabel(value: unknown) {
+  const key = text(value);
+  return key ? (DRAFT_DOC_NAME[key] ?? key) : "Documento";
+}
+
+const eventNumber = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+
+/** Valor gravado no evento do rascunho: texto, numero, lista ou municipio do IBGE. */
+export function draftEventValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "vazio";
+  if (typeof value === "number") return eventNumber.format(value);
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  if (Array.isArray(value))
+    return value.length ? value.map((item) => String(item)).join(", ") : "vazio";
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (typeof record.name === "string" && typeof record.uf === "string")
+      return `${record.name}/${record.uf}`;
+    if (typeof record.code === "string") return record.code;
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
 export interface DocEventView {
   title: string;
   description: string | null;
@@ -124,7 +174,12 @@ function documentEventView(event: DocEvent, docType: DocType, status: string): D
 
   const parts: string[] = [];
   const error = sentence(event.message);
-  if (error) parts.push(error);
+  const prefix = docType === "nfe" ? NFE_MESSAGE_PREFIX[status] : undefined;
+  if (error) parts.push(prefix ? `${prefix}: ${error}` : error);
+  const warnings = Array.isArray(details.avisos)
+    ? details.avisos.map((item) => text(item)).filter((item): item is string => !!item)
+    : [];
+  if (warnings.length) parts.push(`Avisos confirmados: ${warnings.join("; ")}.`);
   const errorCode = text(details.erro);
   if (errorCode) {
     const kind =
@@ -139,9 +194,18 @@ function documentEventView(event: DocEvent, docType: DocType, status: string): D
     parts.push(docType === "nfe" ? "Substitui a NF-e reprovada." : `Substitui o ${name} anterior.`);
   }
   const file = text(details.arquivo);
-  if (file) parts.push(`Arquivo ${file}.`);
+  const format = text(details.formato);
+  const source = text(details.origem);
+  if (file) {
+    const extra = [
+      format ? (NFE_FORMAT_LABEL[format] ?? format) : null,
+      source ? (FILE_SOURCE_LABEL[source] ?? null) : null,
+    ].filter(Boolean);
+    parts.push(`Arquivo ${file}${extra.length ? ` (${extra.join(", ")})` : ""}.`);
+  }
   const number = text(details.numero);
-  if (number) parts.push(`Número ${number}.`);
+  const series = text(details.serie);
+  if (number) parts.push(series ? `Número ${number}, série ${series}.` : `Número ${number}.`);
   const key = formatAccessKey(text(details.chave));
   if (key) parts.push(`Chave ${key}.`);
   const protocol = text(details.protocolo);
@@ -223,6 +287,52 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         title: message?.includes(" cadastrado:") ? "Cadastro incluído" : "Cadastro corrigido",
         description: [message, name ? `Registro: ${name}.` : null].filter(Boolean).join(" "),
         tone: "info",
+        actor,
+      };
+    }
+    case "nfe.chave_informada": {
+      // PDF ou foto: o conferente digitou a chave (demanda 08).
+      const key = formatAccessKey(text(details.chave));
+      const previous = formatAccessKey(text(details.chave_anterior));
+      const number = text(details.numero);
+      return {
+        title: "Chave da NF-e informada",
+        description: [
+          key ? `Chave ${key}.` : null,
+          number
+            ? `Número ${number}${text(details.serie) ? `, série ${text(details.serie)}` : ""}.`
+            : null,
+          previous ? `Antes: ${previous}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "info",
+        actor,
+      };
+    }
+    case "rascunho.campo_alterado":
+    case "rascunho.campo_restaurado": {
+      // Troca de um dado so neste documento (demanda 10, D43): o cadastro mestre fica como estava.
+      const doc = draftDocLabel(details.documento ?? event.docType);
+      const field = text(details.rotulo) ?? text(details.campo) ?? "campo";
+      const restored = event.eventType === "rascunho.campo_restaurado";
+      const origin = text(details.origem);
+      return {
+        title: restored ? `${doc}: valor automático de volta` : `${doc}: ${field} alterado`,
+        description: [
+          restored ? `${field} voltou ao valor automático.` : null,
+          `Antes: ${draftEventValue(details.antes)}.`,
+          `Depois: ${draftEventValue(details.depois)}.`,
+          !restored && origin === "override"
+            ? `Automático: ${draftEventValue(details.valor_automatico)}. Vale só para este frete; o cadastro não mudou.`
+            : null,
+          !restored && origin === "manual"
+            ? "Dado que faltava, digitado só para este frete."
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: restored ? "muted" : "info",
         actor,
       };
     }

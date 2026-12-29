@@ -48,7 +48,8 @@ export function issuedAtLabel(docType: DocType, status: string): string | null {
 /** Chave de 44 digitos em blocos de 4, como no DACTE e no DAMDFE. */
 export function formatAccessKey(key: string | null): string | null {
   if (!key) return null;
-  const digits = key.replace(/\D/g, "");
-  if (digits.length !== 44) return key;
-  return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+  // CNPJ alfanumerico (2026): a chave pode ter letras nas posicoes do emitente.
+  const compact = key.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  if (compact.length !== 44) return key;
+  return compact.replace(/(.{4})(?=.)/g, "$1 ");
 }

@@ -1,6 +1,12 @@
 import type { SmartflowAccess } from "@/modules/smartflow-docs/domain/access";
 import type { CadastroKind } from "@/modules/smartflow-docs/domain/cadastroFields";
+import type {
+  DocumentContext,
+  DraftDocType,
+  DraftValue,
+} from "@/modules/smartflow-docs/domain/documentDraft";
 import type { FleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import type { NfeCheck, NfeList } from "@/modules/smartflow-docs/domain/nfe";
 import type {
   OwnerSnapshot,
   PartySnapshot,
@@ -85,6 +91,64 @@ export interface SmartflowFiscalRepository {
   searchMunicipalities(query: string, uf: string | null, limit: number): Promise<Municipality[]>;
   findMunicipality(code: string): Promise<Municipality | null>;
   listOwners(tenantId: string): Promise<OwnerSnapshot[]>;
+}
+
+export interface NfeLinkInput {
+  freightId: string;
+  file: { path: string; name: string; mime: string; size: number };
+  /** Texto do XML (o banco le a chave e os dados); null para PDF ou foto. */
+  xml: string | null;
+  /** Chave digitada (PDF ou foto) ou conferida contra o XML. */
+  accessKey: string | null;
+  /** Versao reprovada ou em conferencia que esta NF-e substitui (reenvio). */
+  replaces: string | null;
+}
+
+export interface NfeLinkResult {
+  documentId: string;
+  status: string;
+  accessKey: string | null;
+  stage: string | null;
+  checks: NfeCheck[];
+}
+
+export interface NfeReviewInput {
+  documentId: string;
+  decision: "aprovar" | "reprovar";
+  reason: string | null;
+  confirmWarnings: boolean;
+  /** Situacao que a tela mostrava: se outra pessoa mudou, o banco recusa. */
+  expectedStatus: string | null;
+}
+
+export interface DraftFieldInput {
+  freightId: string;
+  docType: DraftDocType;
+  field: string;
+  /** null volta ao valor automatico. */
+  value: DraftValue;
+  autoValue: DraftValue;
+  label: string;
+}
+
+/** NF-e do frete e rascunho dos documentos (Onda 3, demandas 08 a 10), com a sessao do usuario. */
+export interface SmartflowNfeRepository {
+  listNfes(freightId: string): Promise<NfeList>;
+  uploadNfeFile(input: {
+    tenantId: string;
+    freightId: string;
+    file: Blob;
+    name: string;
+    contentType: string;
+  }): Promise<{ path: string }>;
+  removeNfeFile(path: string): Promise<void>;
+  linkNfe(input: NfeLinkInput): Promise<NfeLinkResult>;
+  reviewNfe(input: NfeReviewInput): Promise<{ status: string; stage: string | null }>;
+  setNfeKey(documentId: string, accessKey: string): Promise<void>;
+  unlinkNfe(documentId: string, reason: string): Promise<void>;
+  fileUrl(bucket: string, path: string): Promise<string>;
+  getDocumentContext(freightId: string): Promise<DocumentContext>;
+  setDraftField(input: DraftFieldInput): Promise<{ changed: boolean }>;
 }
 
 /** Qualquer mudanca que muda o checklist do frete: documentos, cadastros e emitente. */

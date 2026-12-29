@@ -4184,6 +4184,55 @@ function DemandStageSection({
   onApproveNote?: (demand: FreightDemand) => Promise<void>;
   onRejectNote?: (demand: FreightDemand) => Promise<void>;
 }) {
+  // SmartFlow (Onda 3): a nota e conferida na secao Notas fiscais, com motivo e historico. Aqui so
+  // o aviso; depois de todas aprovadas, o anexo do CT-e/MDF-e continua como hoje ate a Onda 4.
+  if (smartflowNfeMode(demand) && NOTE_STAGES.has(demand.stage.id)) {
+    const nfe = demand.smartflow?.docSummary.nfe ?? "pendente";
+    if (nfe !== "aprovada") {
+      return (
+        <Block
+          step="1"
+          icon={nfe === "pendente" ? FileClock : SearchCheck}
+          title={SMARTFLOW_NOTE_TITLE[nfe] ?? "Conferir notas fiscais"}
+          subtitle={SMARTFLOW_NOTE_HINT[nfe] ?? SMARTFLOW_NOTE_HINT.em_conferencia}
+        >
+          <div
+            data-smartflow-note-pointer={nfe}
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/45 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+              A conferência, a reprovação com motivo e o reenvio ficam na seção{" "}
+              <strong className="text-foreground">Notas fiscais</strong> da Documentação SmartFlow,
+              logo abaixo.
+            </p>
+            <Button
+              variant="outline"
+              className="shrink-0"
+              onClick={() =>
+                document
+                  .getElementById("smartflow-nfe")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            >
+              <FileText className="size-4" />
+              Ir para as notas fiscais
+            </Button>
+          </div>
+        </Block>
+      );
+    }
+    return (
+      <Block
+        step="1"
+        icon={FileCheck2}
+        title="Enviar CT-e/MDF-e"
+        subtitle="As notas fiscais foram aprovadas. Anexe o CT-e/MDF-e para liberar a confirmação do motorista."
+      >
+        <DocumentPanel demand={demand} kind="cte" onDocument={onDocument} />
+      </Block>
+    );
+  }
+
   if (demand.stage.id === "NOTA_EM_CONFERENCIA") {
     return (
       <Block
@@ -5284,11 +5333,45 @@ function isDriverAvailableForFreightMode(
   return isDriverAvailable(driver, vehicleId, activeDriverIds);
 }
 
-function isNoteApproved(demand: Pick<FreightDemand, "documents">) {
+const NOTE_STAGES = new Set<FreightStageId>([
+  "AGUARDANDO_NOTA",
+  "NOTA_EM_CONFERENCIA",
+  "NOTA_APROVADA_AG_CTE",
+]);
+
+const SMARTFLOW_NOTE_TITLE: Record<string, string> = {
+  pendente: "Aguardando nota fiscal",
+  recebida: "Conferir notas fiscais",
+  em_conferencia: "Conferir notas fiscais",
+  reprovada: "Nota fiscal reprovada",
+};
+
+const SMARTFLOW_NOTE_HINT: Record<string, string> = {
+  pendente: "O motorista envia pelo app, ou anexe o XML, o PDF ou a foto na seção Notas fiscais.",
+  recebida: "Confira cada NF-e e aprove ou reprove com o motivo.",
+  em_conferencia: "Confira cada NF-e e aprove ou reprove com o motivo.",
+  reprovada: "Aguarde a nova versão do motorista ou anexe a nota recebida por outro canal.",
+};
+
+/** SmartFlow ligado e NF-e exigida: a nota e conferida na secao Notas fiscais (Onda 3). */
+function smartflowNfeMode(demand: Pick<FreightDemand, "smartflow">) {
+  return !!demand.smartflow && demand.smartflow.requirements.nfe !== false;
+}
+
+function isNoteApproved(demand: Pick<FreightDemand, "documents" | "smartflow">) {
+  // Com o SmartFlow vale a conferencia de todas as NF-e do frete, nao so o ultimo anexo.
+  if (smartflowNfeMode(demand)) return demand.smartflow?.docSummary.nfe === "aprovada";
   return demand.documents.note?.status === "aprovado";
 }
 
 function noteLabel(demand: FreightDemand) {
+  if (smartflowNfeMode(demand)) {
+    const nfe = demand.smartflow?.docSummary.nfe;
+    if (nfe === "aprovada") return "Aprovada";
+    if (nfe === "reprovada") return "Reprovada";
+    if (nfe === "recebida" || nfe === "em_conferencia") return "Em conferência";
+    return "Pendente";
+  }
   if (demand.documents.note?.status === "aprovado") return "Aprovada";
   if (demand.documents.note?.status === "rejeitado") return "Reprovada";
   if (demand.documents.note) return "Em conferência";

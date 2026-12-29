@@ -3,9 +3,22 @@ import { getCurrentUser, getProfile } from "@/lib/auth";
 import { isModuleEnabled } from "@/lib/entitlements";
 import { getWorkspaceEntitlements } from "@/lib/entitlementsAccess";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import {
+  approveNfe,
+  attachNfe,
+  informNfeKey,
+  loadDocumentDrafts,
+  loadNfes,
+  openNfeFile,
+  rejectNfe,
+  removeNfe,
+  saveDraftField,
+  type AttachNfeInput,
+} from "@/modules/smartflow-docs/application/nfe";
 import type {
   SmartflowChangeFeed,
   SmartflowFiscalRepository,
+  SmartflowNfeRepository,
   SmartflowReadinessFeed,
   SmartflowRepository,
   SmartflowSession,
@@ -28,6 +41,7 @@ import {
   SupabaseSmartflowFiscalRepository,
   SupabaseSmartflowReadinessFeed,
 } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowFiscal";
+import { SupabaseSmartflowNfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowNfe";
 
 export const smartflowRepository: SmartflowRepository = new SupabaseSmartflowRepository(supabase);
 export const smartflowChanges: SmartflowChangeFeed = new SupabaseSmartflowChangeFeed(supabase);
@@ -37,6 +51,45 @@ export const smartflowFiscal: SmartflowFiscalRepository = new SupabaseSmartflowF
 export const smartflowReadinessFeed: SmartflowReadinessFeed = new SupabaseSmartflowReadinessFeed(
   supabase,
 );
+
+export const smartflowNfe: SmartflowNfeRepository = new SupabaseSmartflowNfeRepository(supabase);
+
+// NF-e (demandas 08 e 09) e rascunho dos documentos (demanda 10).
+export function getSmartflowNfes(freightId: string) {
+  return loadNfes(smartflowNfe, freightId);
+}
+
+export function attachSmartflowNfe(input: AttachNfeInput) {
+  return attachNfe(smartflowNfe, input);
+}
+
+export function approveSmartflowNfe(input: Parameters<typeof approveNfe>[1]) {
+  return approveNfe(smartflowNfe, input);
+}
+
+export function rejectSmartflowNfe(input: Parameters<typeof rejectNfe>[1]) {
+  return rejectNfe(smartflowNfe, input);
+}
+
+export function informSmartflowNfeKey(input: Parameters<typeof informNfeKey>[1]) {
+  return informNfeKey(smartflowNfe, input);
+}
+
+export function removeSmartflowNfe(input: Parameters<typeof removeNfe>[1]) {
+  return removeNfe(smartflowNfe, input);
+}
+
+export function openSmartflowNfeFile(file: { bucket: string; path: string }) {
+  return openNfeFile(smartflowNfe, file);
+}
+
+export function getSmartflowDocumentDrafts(freightId: string) {
+  return loadDocumentDrafts(smartflowNfe, freightId);
+}
+
+export function saveSmartflowDraftField(input: Parameters<typeof saveDraftField>[1]) {
+  return saveDraftField(smartflowNfe, input);
+}
 
 export function getSmartflowReadiness(freightId: string) {
   return loadReadiness(smartflowFiscal, freightId);

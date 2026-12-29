@@ -490,7 +490,8 @@ test("timeline: eventos de cada documento", () => {
       details: { substitui: "doc-velho", arquivo: "nf1-correta.pdf" },
     }),
   );
-  assert.equal(resent.title, "NF-e em conferência");
+  // Onda 3: chegou um arquivo (do app ou da Central), entao o titulo diz "anexada".
+  assert.equal(resent.title, "NF-e anexada para conferência");
   assert.equal(resent.description, "Substitui a NF-e reprovada. Arquivo nf1-correta.pdf.");
 
   const rejected = describeDocEvent(
@@ -554,7 +555,7 @@ test("timeline: eventos de cada documento", () => {
       "MDF-e enviado para autorização",
       "CIOT enviado à ANTT",
       "MDF-e encerrado",
-      "NF-e removida",
+      "NF-e removida do frete",
     ],
   );
   assert.equal(describeDocEvent(event({ eventType: "cte.processando" })).tone, "info");

@@ -27,6 +27,8 @@ import type {
 import { DocStatusBadge, WaitingLoadingBadge } from "@/modules/smartflow-docs/ui/DocStatusBadge";
 import { ReadinessChecklist } from "@/modules/smartflow-docs/ui/ReadinessChecklist";
 import { ReclassifyFleetDialog } from "@/modules/smartflow-docs/ui/ReclassifyFleetDialog";
+import { SmartflowDraftSection } from "@/modules/smartflow-docs/ui/SmartflowDraftSection";
+import { SmartflowNfeSection } from "@/modules/smartflow-docs/ui/SmartflowNfeSection";
 import { DOC_TONE_CLASS, DOC_TONE_DOT } from "@/modules/smartflow-docs/ui/tone";
 import { useSmartflowFreight } from "@/modules/smartflow-docs/ui/useSmartflowFreight";
 
@@ -143,8 +145,25 @@ export function SmartflowFreightPanel({
         ))}
       </div>
 
+      {canRead && access?.tenantId && (
+        // A NF-e pode chegar antes da coluna Documentacao: anexar ja inicia a documentacao (D27).
+        <SmartflowNfeSection
+          freightId={freightId}
+          tenantId={access.tenantId}
+          canPrepare={canPrepare}
+        />
+      )}
+
       {canRead && documentationStarted && access?.tenantId && (
         <ReadinessChecklist
+          freightId={freightId}
+          tenantId={access.tenantId}
+          canPrepare={canPrepare}
+        />
+      )}
+
+      {canRead && documentationStarted && access?.tenantId && (
+        <SmartflowDraftSection
           freightId={freightId}
           tenantId={access.tenantId}
           canPrepare={canPrepare}

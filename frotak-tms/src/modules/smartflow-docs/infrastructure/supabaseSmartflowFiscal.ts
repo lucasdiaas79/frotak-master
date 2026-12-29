@@ -200,6 +200,8 @@ const TENANT_TABLES = [
   "smartflow_fiscal_settings",
 ] as const;
 
+let channelSequence = 0;
+
 export class SupabaseSmartflowReadinessFeed implements SmartflowReadinessFeed {
   private readonly supabase: SupabaseClient;
 
@@ -210,8 +212,10 @@ export class SupabaseSmartflowReadinessFeed implements SmartflowReadinessFeed {
   watchReadiness(input: { freightId: string; tenantId: string }, onChange: () => void) {
     const byFreight = `freight_id=eq.${input.freightId}`;
     const byTenant = `tenant_id=eq.${input.tenantId}`;
+    // Checklist, NF-e e rascunho assinam o mesmo frete: cada um com o seu canal.
+    channelSequence += 1;
     let channel = this.supabase
-      .channel(`smartflow-readiness:${input.freightId}`)
+      .channel(`smartflow-readiness:${input.freightId}:${channelSequence}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "freight_smartflow", filter: byFreight },
@@ -220,6 +224,11 @@ export class SupabaseSmartflowReadinessFeed implements SmartflowReadinessFeed {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "freight_fiscal_documents", filter: byFreight },
+        () => onChange(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "freight_document_drafts", filter: byFreight },
         () => onChange(),
       )
       .on(
