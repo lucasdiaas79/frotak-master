@@ -12,8 +12,22 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { agentToken, apiUrl, clientUrl, container, logDir, ports, repo } from "./config.mjs";
+import {
+  agentToken,
+  anttUrl,
+  apiUrl,
+  centralUrl,
+  clientUrl,
+  container,
+  focusUrl,
+  logDir,
+  ports,
+  repo,
+  secretsKey,
+} from "./config.mjs";
+import { generateCertificates } from "./certs.mjs";
 import { stackKeys } from "./lib.mjs";
+import { startSimulators } from "./simulators.mjs";
 
 const isWindows = process.platform === "win32";
 
@@ -173,13 +187,26 @@ async function main() {
   fs.mkdirSync(logDir, { recursive: true });
   const keys = stackKeys();
   if (process.argv.includes("--build")) {
+    build("frotak-central", keys);
     build("frotak-tms", keys);
     build("frotak-motorista", keys);
   }
+  // Onda 2: certificados de teste e simuladores da Focus NF e da ANTT.
+  const files = generateCertificates();
+  await startSimulators();
   const clientsNow = clientSource();
   await startAgent(keys, clientsNow);
   await startProxy();
   const children = [
+    // O Central fala direto com o banco local (modo banco unico): o cliente de teste esta nele.
+    startApp("frotak-central", ports.central, {
+      SUPABASE_URL: apiUrl,
+      SUPABASE_SERVICE_ROLE_KEY: keys.serviceRoleKey,
+      SMARTFLOW_SECRETS_KEY: secretsKey,
+      SMARTFLOW_FOCUS_URL_HOMOLOGACAO: `${focusUrl}/hml`,
+      SMARTFLOW_FOCUS_URL_PRODUCAO: `${focusUrl}/prd`,
+      SMARTFLOW_ANTT_EXTRA_CA_FILE: files.serverCa,
+    }),
     startApp("frotak-tms", ports.tms, {
       FROTAK_AGENT_URL: `http://127.0.0.1:${ports.agent}`,
       FROTAK_AGENT_TOKEN: agentToken,
@@ -196,7 +223,10 @@ async function main() {
 
   await waitFor(`http://127.0.0.1:${ports.tms}/__frotak/health`);
   await waitFor(`http://127.0.0.1:${ports.motorista}/app-motorista/`);
+  await waitFor(`${centralUrl}/login`);
   console.log(`[serve] clientes: ${[...clientsNow().keys()].join(", ") || "nenhum"}`);
+  console.log(`[serve] simuladores: Focus ${focusUrl}, ANTT ${anttUrl}`);
+  console.log(`[serve] Central: ${centralUrl}`);
   console.log(`[serve] pronto: ${clientUrl("sf-teste")}`);
 }
 

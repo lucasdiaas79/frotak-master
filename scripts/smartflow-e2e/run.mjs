@@ -62,6 +62,95 @@ async function paintCaption(page, text) {
     .catch(() => undefined);
 }
 
+// Print de um elemento. Quando ele passa da area visivel de um painel com
+// rolagem propria (a gaveta do frete), o Chromium corta o que fica fora dela.
+// Entao rola o painel em partes, tira um print de cada parte e junta tudo numa
+// imagem so, numa pagina a parte (sem video).
+async function elementShot(page, locator, file) {
+  await locator.scrollIntoViewIfNeeded().catch(() => undefined);
+  const tall = await locator.evaluate((node) => {
+    for (let el = node.parentElement; el; el = el.parentElement) {
+      if (el === document.body || el === document.documentElement) return false;
+      const overflow = getComputedStyle(el).overflowY;
+      if ((overflow !== "auto" && overflow !== "scroll") || el.scrollHeight <= el.clientHeight + 1) continue;
+      const box = node.getBoundingClientRect();
+      const view = el.getBoundingClientRect();
+      const visible = Math.min(view.bottom, innerHeight) - Math.max(view.top, 0);
+      if (box.height <= visible + 1) return false;
+      el.setAttribute("data-qa-scroller", String(el.scrollTop));
+      el.setAttribute("data-qa-scroll-behavior", el.style.scrollBehavior);
+      el.style.scrollBehavior = "auto";
+      return true;
+    }
+    return false;
+  });
+  if (!tall) {
+    await locator.screenshot({ path: file });
+    return;
+  }
+  const parts = [];
+  let done = 0;
+  let total = 0;
+  try {
+    for (let guard = 0; guard < 40; guard += 1) {
+      const part = await locator.evaluate((node, offset) => {
+        const scroller = document.querySelector("[data-qa-scroller]");
+        const viewOf = () => {
+          const rect = scroller.getBoundingClientRect();
+          return { top: Math.max(rect.top, 0), bottom: Math.min(rect.bottom, innerHeight) };
+        };
+        scroller.scrollTop += node.getBoundingClientRect().top + offset - viewOf().top;
+        const view = viewOf();
+        const box = node.getBoundingClientRect();
+        const top = Math.max(box.top, view.top);
+        const bottom = Math.min(box.bottom, view.bottom);
+        return { x: box.left, y: top, width: box.width, height: bottom - top, from: top - box.top, total: box.height };
+      }, done);
+      total = part.total;
+      const start = Math.max(part.from, done);
+      const end = part.from + part.height;
+      if (end <= start + 0.5) break;
+      await page.waitForTimeout(120);
+      const buffer = await page.screenshot({
+        clip: { x: part.x, y: part.y + (start - part.from), width: part.width, height: end - start },
+      });
+      parts.push({ buffer, width: part.width, height: end - start });
+      done = end;
+      if (done >= total - 0.5) break;
+    }
+  } finally {
+    await locator
+      .evaluate(() => {
+        const scroller = document.querySelector("[data-qa-scroller]");
+        if (!scroller) return;
+        scroller.scrollTop = Number(scroller.getAttribute("data-qa-scroller"));
+        scroller.style.scrollBehavior = scroller.getAttribute("data-qa-scroll-behavior") ?? "";
+        scroller.removeAttribute("data-qa-scroller");
+        scroller.removeAttribute("data-qa-scroll-behavior");
+      })
+      .catch(() => undefined);
+  }
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const width = parts[0].width;
+  const composer = await page
+    .context()
+    .browser()
+    .newPage({ viewport: { width: Math.ceil(width), height: 600 }, deviceScaleFactor: dpr });
+  try {
+    const images = parts
+      .map(
+        (part) =>
+          `<img src="data:image/png;base64,${part.buffer.toString("base64")}" ` +
+          `style="display:block;width:${width}px;height:${part.height}px">`,
+      )
+      .join("");
+    await composer.setContent(`<body style="margin:0">${images}</body>`);
+    await composer.screenshot({ path: file, fullPage: true });
+  } finally {
+    await composer.close();
+  }
+}
+
 class Scenario {
   constructor(browser, outDir, definition) {
     this.browser = browser;
@@ -81,9 +170,12 @@ class Scenario {
     return Math.round((Date.now() - this.startedAt) / 100) / 10;
   }
 
-  async open({ mobile = false, dark = false, name = mobile ? "celular" : "tela" } = {}) {
+  // storageState: sessao ja aberta (arquivo do context.storageState), para nao repetir o login com
+  // segundo fator do Master em todo cenario.
+  async open({ mobile = false, dark = false, name = mobile ? "celular" : "tela", storageState } = {}) {
     const viewport = mobile ? MOBILE : DESKTOP;
     const context = await this.browser.newContext({
+      ...(storageState ? { storageState } : {}),
       viewport,
       deviceScaleFactor: 1,
       isMobile: mobile,
@@ -144,7 +236,7 @@ class Scenario {
     const file = `${String(this.shotCount).padStart(2, "0")}-${name}.png`;
     await paintCaption(page, "");
     await page.waitForTimeout(150);
-    if (locator) await locator.first().screenshot({ path: path.join(this.outDir, file) });
+    if (locator) await elementShot(page, locator.first(), path.join(this.outDir, file));
     else await page.screenshot({ path: path.join(this.outDir, file), fullPage });
     await paintCaption(page, this.caption);
     this.shots.push({ file, name, at: this.elapsed() });
