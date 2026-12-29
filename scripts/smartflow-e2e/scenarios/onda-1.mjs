@@ -16,6 +16,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { repo } from "../config.mjs";
 import { samplePdf, sql, sqlValue, uploadObject } from "../lib.mjs";
+import { nfeKey } from "../nfe-fixture.mjs";
+import { approveNfe, attachNfeFile, nfeCurrent, nfeWithReason } from "./shared.mjs";
 
 const PLATFORM = "5f000000-0000-4000-8000-000000000001";
 const TENANT = "(select id from public.tenants where slug = 'sf-teste')";
@@ -255,15 +257,6 @@ const pdf = (name) => ({
   mimeType: "application/pdf",
   buffer: samplePdf(["NOTA FISCAL DE TESTE - SEM VALOR FISCAL", `Arquivo ${name}`]),
 });
-
-/** O botao abre um input de arquivo escondido: responde ao seletor de arquivos do navegador. */
-async function attach(page, buttonName, file) {
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    dialog(page).getByRole("button", { name: buttonName, exact: true }).first().click(),
-  ]);
-  await chooser.setFiles(file);
-}
 
 /** Select vazio, achado pelo texto de "Selecione...". */
 async function pick(page, scope, placeholder, option) {
@@ -816,15 +809,18 @@ export const scenarios = [
       await until(t, () => panelStatus(page), (value) => value === "NFE_PENDENTE", "painel: Aguardando NF-e");
       await shotPanel(t, page, "aguardando-nfe");
 
+      // Onda 3: com o SmartFlow ligado, a nota e anexada, reprovada (com motivo) e aprovada na secao
+      // Notas fiscais do painel; o bloco da etapa so aponta para ela.
+      await t.visible(dialog(page).locator('[data-smartflow-note-pointer="pendente"]'), "etapa aponta para a seção Notas fiscais");
       await t.step("O operador anexa a nota pela tela");
-      await attach(page, "Anexar", pdf("nf-sfb2b22.pdf"));
+      await attachNfeFile(page, pdf("nf-sfb2b22.pdf"));
       await until(t, () => panelStatus(page), (value) => value === "NFE_EM_CONFERENCIA", "painel: NF-e em conferência, sem recarregar");
       t.check(docStatus("SFB2B22") === "NFE_EM_CONFERENCIA", "banco: NFE_EM_CONFERENCIA");
       await t.visible(timeline(page).locator('[data-smartflow-event="nfe.em_conferencia"]'), "timeline: NF-e em conferência");
       await shotPanel(t, page, "nfe-em-conferencia");
 
-      await t.step("O operador reprova a nota");
-      await dialog(page).getByRole("button", { name: "Reprovar nota" }).first().click();
+      await t.step("O operador reprova a nota, com o motivo");
+      await nfeWithReason(page, nfeCurrent(page, "em_conferencia"), "reject", "Foto ilegível, sem a chave de acesso");
       await until(t, () => panelStatus(page), (value) => value === "NFE_REPROVADA", "painel: NF-e reprovada");
       await t.visible(timeline(page).locator('[data-smartflow-event="nfe.reprovada"]'), "timeline: NF-e reprovada");
       await shotPanel(t, page, "nfe-reprovada");
@@ -838,7 +834,10 @@ export const scenarios = [
 
       await t.step("Uma nota nova substitui a reprovada");
       await openFreight(page, "SFB2B22");
-      await attach(page, "Substituir", pdf("nf-sfb2b22-correta.pdf"));
+      await attachNfeFile(page, pdf("nf-sfb2b22-correta.pdf"), {
+        from: nfeCurrent(page, "reprovada"),
+        key: nfeKey({ uf: "35", taxId: "44555666000181", number: 4521 }),
+      });
       await until(t, () => panelStatus(page), (value) => value === "NFE_EM_CONFERENCIA", "painel: a nota nova em conferência");
       await until(
         t,
@@ -859,7 +858,7 @@ export const scenarios = [
       await shotPanel(t, page, "nfe-substituida");
 
       await t.step("O operador aprova: a próxima pendência é o CT-e");
-      await dialog(page).getByRole("button", { name: "Aprovar nota" }).first().click();
+      await approveNfe(page, nfeCurrent(page, "em_conferencia"));
       await until(t, () => panelStatus(page), (value) => value === "CTE_PENDENTE", "painel: CT-e pendente");
       await until(t, () => textOf(streamCard(page, "nfe")), (text) => text.includes("Aprovada"), "frente NF-e: Aprovada");
       const approved = timeline(page).locator('[data-smartflow-event="nfe.aprovada"]');

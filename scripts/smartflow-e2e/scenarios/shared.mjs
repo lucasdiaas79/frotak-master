@@ -191,6 +191,61 @@ export async function openFreight(page, plate, segment) {
   await dialog(page).waitFor({ state: "visible" });
 }
 
+// ------------------------------------------------------------------ NF-e (Onda 3)
+
+// A secao e unica na pagina; os dialogos de motivo e de chave abrem por cima do detalhe.
+export const nfeSection = (page) => page.locator("[data-smartflow-nfe-section]");
+export const nfeCards = (page) => nfeSection(page).locator("[data-nfe-id]");
+export const nfeCurrent = (page, status) =>
+  nfeSection(page).locator(`[data-nfe-id][data-nfe-replaced="false"]${status ? `[data-nfe-status="${status}"]` : ""}`);
+export const nfeAction = (scope, action) => scope.locator(`[data-nfe-action="${action}"]`);
+
+/**
+ * Anexa pela tela: "Anexar NF-e" (ou "Enviar nova versao" no card) abre o seletor de arquivos;
+ * a chave de PDF ou foto vai no campo do painel de envio.
+ */
+export async function attachNfeFile(page, file, { key, from } = {}) {
+  await chooseNfeFile(page, file, { from });
+  if (key) await nfeSection(page).locator("[data-nfe-upload-key]").fill(key);
+  await nfeSection(page).locator("[data-nfe-send]").click();
+}
+
+/** So escolhe o arquivo (o painel de envio fica aberto, para conferir a recusa antes de enviar). */
+export async function chooseNfeFile(page, file, { from } = {}) {
+  await dismissToasts(page);
+  const trigger = from ? nfeAction(from, "resend") : nfeSection(page).locator("[data-nfe-attach]");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), trigger.first().click()]);
+  await chooser.setFiles(file);
+}
+
+/**
+ * Dialogo da NF-e pelo botao de confirmar (approve, reject, remove ou key). O detalhe do frete fica
+ * aberto por baixo: "o ultimo dialogo" voltaria a ser ele quando este fechar.
+ */
+export const nfeDialog = (page, action) =>
+  page.getByRole("dialog").filter({ has: page.locator(`[data-nfe-dialog-confirm="${action}"]`) });
+
+/** Reprovar ou remover pelo dialogo de motivo. */
+export async function nfeWithReason(page, card, action, reason) {
+  await dismissToasts(page);
+  await nfeAction(card, action === "reject" ? "reject" : "remove").first().click();
+  const box = nfeDialog(page, action);
+  await box.locator("[data-nfe-reason]").fill(reason);
+  await box.locator(`[data-nfe-dialog-confirm="${action}"]`).click();
+  await box.waitFor({ state: "hidden", timeout: 15000 });
+}
+
+/** Aprovar; com avisos, marca a confirmacao antes. */
+export async function approveNfe(page, card, { confirmWarnings = false, note } = {}) {
+  await dismissToasts(page);
+  await nfeAction(card, "approve").first().click();
+  const box = nfeDialog(page, "approve");
+  if (confirmWarnings) await box.locator("[data-nfe-confirm-warnings]").click();
+  if (note) await box.locator("#nfe-approve-note").fill(note);
+  await box.locator('[data-nfe-dialog-confirm="approve"]').click();
+  await box.waitFor({ state: "hidden", timeout: 15000 });
+}
+
 export async function scrollIntoView(locator) {
   await locator
     .first()
