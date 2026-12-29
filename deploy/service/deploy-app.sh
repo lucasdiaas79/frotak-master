@@ -45,6 +45,21 @@ if [ ! -f /etc/frotak/motorista.env ]; then
   chmod 644 /etc/frotak/motorista.env
 fi
 
+# Servidor que veio antes da Onda 2 do SmartFlow: cria a chave das credenciais fiscais uma vez e
+# poe a mesma no Master e no TMS (o install.sh tambem cria). Nunca troca uma chave que ja existe:
+# sem ela, os tokens e certificados gravados nao abrem mais (docs/smartflow D29).
+if [ ! -s /etc/frotak/smartflow.env ]; then
+  (umask 077 && echo "SMARTFLOW_SECRETS_KEY=$(openssl rand -base64 32)" > /etc/frotak/smartflow.env)
+fi
+chmod 600 /etc/frotak/smartflow.env
+for app in master tms; do
+  env_file="/etc/frotak/${app}.env"
+  if ! grep -q '^SMARTFLOW_SECRETS_KEY=' "$env_file"; then
+    [ -s "$env_file" ] && [ -n "$(tail -c 1 "$env_file")" ] && echo >> "$env_file"
+    cat /etc/frotak/smartflow.env >> "$env_file"
+  fi
+done
+
 ln -sfn "$release_dir" /opt/frotak/current
 systemctl enable frotak-app@master frotak-app@tms frotak-app@motorista >/dev/null 2>&1
 systemctl restart frotak-app@master frotak-app@tms frotak-app@motorista

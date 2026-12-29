@@ -273,7 +273,8 @@ O destino do backup na VPS de Serviço aceita a chave só pela WireGuard, só pa
 ## Chave das credenciais fiscais (SmartFlow)
 
 `service/install.sh` gera uma vez `/etc/frotak/smartflow.env` com `SMARTFLOW_SECRETS_KEY` (32 bytes
-em base64) e copia a linha para `master.env` e `tms.env`. O Central cifra com ela o token da Focus
+em base64) e copia a linha para `master.env` e `tms.env`. Num servidor instalado antes disso,
+`service/deploy-app.sh` faz o mesmo na primeira publicação e depois só confere. O Central cifra com ela o token da Focus
 NF e o certificado A1 de cada cliente (AES-256-GCM); o banco do cliente guarda só o envelope, e o
 TMS vai abrir com a mesma chave para emitir. O script nunca troca esta chave: sem ela, os tokens e
 certificados já gravados não abrem mais, e cada cliente precisa enviá-los de novo pelo Central.
