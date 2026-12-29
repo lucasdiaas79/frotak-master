@@ -168,3 +168,70 @@ Nos testes de unidade, `test-smartflow-fiscal-module.ts` (Central) e
   e pela conferência na VPS; o E2E roda com o Central e o TMS no mesmo banco.
 - O módulo continua desligado em todos os clientes reais. A configuração da Focus NF e da ANTT pode
   ficar gravada com o módulo desligado; ela só passa a valer quando o módulo é ligado.
+
+## Onda 3 · NF-e e dados dos documentos (demandas 08, 09 e 10)
+
+Rodada final de 2026-12-29, no código dos commits `e3a4d88` e `520a14f`:
+
+- TMS, `npm run test:modules`: 155 de 155, com os 17 de `test-smartflow-nfe-module.ts`
+  (`onda-3/unit.txt`).
+- `stack.sh test-sql`: 13 de 14 arquivos, com `smartflow_nfe_review.sql` inteiro (§1 a §14). A
+  falha continua a de `financial_foundation_phase1.sql`, alheia ao SmartFlow (`onda-3/sql.txt`).
+- E2E: 7 de 7 cenários, 199 verificações e nenhuma falha (`onda-3/summary.json`, `run.txt`).
+- Regressão, do zero: Onda 1 7 de 7 e Onda 2 8 de 8 (`regressao-onda-1.txt`,
+  `regressao-onda-2.txt`).
+- `node scripts/verify-all.mjs --build`: 20 de 20 passos (`verify-all.txt`).
+
+As NF-e de teste são XML no leiaute 4.00 com a chave e o dígito verificador certos
+(`scripts/smartflow-e2e/nfe-fixture.mjs`), PDF e foto, todos fictícios. O reenvio do motorista
+entra pelo App Motorista de verdade, com um login criado só no banco descartável. Nas evidências,
+os caminhos partem de `onda-3/`; nos testes de unidade, `test-smartflow-nfe-module.ts`; no SQL,
+`smartflow_nfe_review.sql`.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 08 | Suporta XML e os outros formatos (PDF do DANFE e foto); formato de fora é recusado antes do envio | unit "arquivo: XML, PDF e foto, limites de 5 MB e 20 MB, nome seguro"; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave`, `tms-nfe-motorista` | unit, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/02-nfe-formato-recusado.png`, `04-nfe-4521-em-conferencia.png`; `tms-nfe-pdf-chave/01-nfe-pdf-sem-chave.png`; `tms-nfe-motorista/04-central-nota-do-app.png` |
+| 08 | Arquivo é armazenado e vinculado; o original é preservado (o XML aberto pela tela é igual, byte a byte, ao enviado; hash SHA-256 gravado) | sql §3; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/04-nfe-4521-em-conferencia.png`, `result.json` |
+| 08 (D37) | O banco lê o XML: emitente, destinatário, valor, peso, chave e protocolo; XML com DOCTYPE, malformado, de NF-e não autorizada ou com chave trocada é recusado | unit "XML: encoding da declaracao, BOM e conferencia rapida antes do envio"; sql §1; e2e `tms-nfe-xml` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/03-nfe-xml-recusado.png`, `04-nfe-4521-em-conferencia.png` |
+| 08 | Relaciona a NF-e ao frete correto: a mesma NF-e não entra duas vezes no frete nem num outro frete em andamento (a tela diz a placa) | sql §4; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/05-nfe-repetida.png`; `tms-nfe-pdf-chave/04-nfe-outro-frete.png` |
+| 08 | Permite múltiplos documentos: duas NF-e em uso no mesmo frete | sql §7; e2e `tms-nfe-xml` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/06-nfe-4522-avisos.png`, `13-nfe-final.png` |
+| 08 | NF-e passa a aparecer no detalhe (número, formato, partes, chave, avisos e quem enviou) | e2e `tms-nfe-xml`, `tms-nfe-motorista` | e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/04-nfe-4521-em-conferencia.png`; `tms-nfe-motorista/04-central-nota-do-app.png` |
+| 08 | Microstatus muda para conferência, sem recarregar a tela | sql §3; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave`, `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/04-nfe-4521-em-conferencia.png` |
+| 08 | Falha no upload não altera o status: formato recusado, XML inválido, NF-e repetida e NF-e de outro frete deixam etapa, microstatus e banco como estavam, e o arquivo recusado é apagado do armazenamento | unit "anexar: confere antes de enviar e apaga o arquivo se o banco recusar"; sql §3, §4; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/02` a `05`; `tms-nfe-pdf-chave/04-nfe-outro-frete.png` |
+| 08 (D38) | PDF ou foto sem chave não pode ser aprovado; a chave digitada passa pelo dígito verificador, aceita CNPJ alfanumérico e vai para o histórico | unit "chave: digito, modelo, CNPJ alfanumerico e partes"; sql §1, §5; e2e `tms-nfe-pdf-chave`, `tms-nfe-motorista` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-pdf-chave/01-nfe-pdf-sem-chave.png`, `02-nfe-chave-errada.png`, `03-nfe-chave-informada.png` |
+| 08 (D41) | Remover do frete pede motivo, guarda a NF-e nas versões anteriores e libera a chave | unit "reprovar e remover pedem motivo; rascunho so grava campo editavel"; sql §10; e2e `tms-nfe-pdf-chave` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-pdf-chave/05-nfe-removida.png`, `06-nfe-chave-liberada.png` |
+| 09 | NF-e aprovada libera a próxima microetapa: com todas as NF-e em uso aprovadas, "CT-e pendente" e o envio do CT-e/MDF-e na etapa | sql §7; e2e `tms-nfe-xml`, `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/08-nfe-todas-aprovadas.png`; `tms-nfe-motorista/05-central-nota-do-app-aprovada.png` |
+| 09 | Com uma NF-e ainda em conferência, o frete não avança | sql §7; e2e `tms-nfe-xml` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/result.json` ("o frete continua em conferência") |
+| 09 (D39) | Avisos (destinatário diferente, homologação, sem protocolo, transportadora diferente) precisam ser confirmados para aprovar; a confirmação fica gravada | unit "botoes da NF-e por situacao, perfil e trava do CT-e"; sql §6; e2e `tms-nfe-xml` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/06-nfe-4522-avisos.png`, `07-nfe-aprovar-com-avisos.png` |
+| 09 | Reprovação exige motivo (de 8 a 500 caracteres) | unit "reprovar e remover pedem motivo; rascunho so grava campo editavel"; sql §8; e2e `tms-nfe-xml` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/09-nfe-motivo-curto.png` |
+| 09 | Reprovação não libera o CT-e: o frete volta para "Aguardando nota", o envio do CT-e/MDF-e some e o card continua em Documentação | sql §8; e2e `tms-nfe-xml`, `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/10-nfe-4522-reprovada.png`, `11-card-nfe-reprovada.png` |
+| 09 | NF-e reprovada exige correção ou reenvio: o App Motorista mostra "Nota reprovada" e pede a foto de novo | sql §8; e2e `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-motorista/02-app-nota-reprovada.png`, `video-app-motorista.mp4` |
+| 09 | Reenvio mantém o histórico da versão anterior (pela tela e pelo app) | sql §8; e2e `tms-nfe-xml`, `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/12-nfe-historico-versoes.png`; `tms-nfe-motorista/04-central-nota-do-app.png` |
+| 09 | Registra usuário e horário; o histórico identifica quem aprovou, reprovou, informou a chave ou removeu | unit "timeline: reprovacao com motivo, avisos confirmados, remocao, chave e rascunho"; sql §6, §8; e2e `tms-nfe-xml`, `tms-nfe-pdf-chave` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-xml/10-nfe-4522-reprovada.png`, `12-nfe-historico-versoes.png` |
+| 09 (D42) | O envio pelo App Motorista não pula a conferência: o frete fica em "Nota em conferência" até a aprovação; o arraste do quadro também não pula; sem o módulo, nada muda | sql §13; e2e `tms-nfe-motorista` | sql, e2e-sim | ✅ 2026-12-29 | `tms-nfe-motorista/03-app-nota-enviada.png`, `04-central-nota-do-app.png`, `07-app-aguardando-cte.png`, os dois vídeos |
+| 09 (D41) | Com o CT-e ou o MDF-e enviado, as NF-e travam (sem anexar, reprovar ou remover) | unit "botoes da NF-e por situacao, perfil e trava do CT-e"; sql §9; e2e `tms-trava-documentos-enviados` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-trava-documentos-enviados/01-trava-nfe.png` |
+| 10 | Dados existentes aparecem preenchidos: CT-e, CIOT e MDF-e montados da operação, dos cadastros, da empresa emitente e das NF-e aprovadas, com a origem de cada campo | unit "CT-e: automaticos do frete, dos cadastros e das NF-e aprovadas, com a origem", "CIOT e MDF-e: datas, eixos, reboques, proprietario de terceiro e documentos ja emitidos"; sql §12; e2e `tms-rascunho` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/01-rascunho-cte-inicial.png`, `06-rascunho-mdfe.png`, `07-rascunho-ciot.png` |
+| 10 | Estado MANUAL: o dado que falta é digitado e o que depende dele é recalculado (o CFOP sai do município de fim) | unit "override e manual: valem so no rascunho, recalculam o que depende e acusam o automatico novo"; sql §11; e2e `tms-rascunho` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/02-rascunho-manual-cfop.png` |
+| 10 | Campo editado é identificado como override ("Alterado", com o valor automático ao lado) | unit "pedido de gravacao: igual ao automatico volta ao automatico; diferente vira troca"; sql §11; e2e `tms-rascunho` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/04-rascunho-override.png` |
+| 10 | Cadastro mestre permanece intacto: o valor do frete e o nome do cliente não mudam | sql §11; e2e `tms-rascunho` | sql, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/result.json` ("o valor do frete continua", "o cadastro continua") |
+| 10 | Origem do dado permanece auditável: cada troca e cada volta ao automático no histórico, com antes, depois, automático e autor | unit "timeline: reprovacao com motivo, avisos confirmados, remocao, chave e rascunho"; sql §11; e2e `tms-rascunho` (5 eventos no banco) | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/04-rascunho-override.png`, `result.json` |
+| 10 | Valor inválido é recusado (CNPJ com dígito errado); "Voltar ao automático" desfaz a troca | unit "entrada digitada: numero pt-BR, alíquota, documentos, placa, data, lista de UF"; e2e `tms-rascunho` | unit, e2e-sim | ✅ 2026-12-29 | `tms-rascunho/05-rascunho-cnpj-invalido.png` |
+| 10 | Outra pessoa com o frete aberto vê a troca sem recarregar | e2e `tms-rascunho` (gestor e operador em janelas separadas) | e2e-sim | ✅ 2026-12-29 | `tms-rascunho/03-rascunho-gestor-tempo-real.png`, `video-gestor.mp4`, `video-operador.mp4` |
+| 10 | CIOT do frete com terceiro fica fora do rascunho (registro manual pela IPEF, D35) | unit "disponibilidade: dispensado, CIOT a mao (terceiro sem ANTT) e travado depois do envio"; e2e `tms-nfe-motorista` | unit, e2e-sim | ✅ 2026-12-29 | `tms-nfe-motorista/06-terceiro-ciot-manual.png` |
+| 10 | Documento enviado trava os dados (CT-e e MDF-e autorizados) | unit "disponibilidade: dispensado, CIOT a mao (terceiro sem ANTT) e travado depois do envio"; e2e `tms-trava-documentos-enviados` | unit, e2e-sim | ✅ 2026-12-29 | `tms-trava-documentos-enviados/02-trava-cte.png` |
+| 08 a 10 | Perfil de leitura vê as NF-e e os dados, sem anexar, aprovar, reprovar ou alterar; o banco recusa também | sql §2, §11; e2e `permissoes-e-modulo` | sql, e2e-sim | ✅ 2026-12-29 | `permissoes-e-modulo/01-leitura-nfe.png`, `02-leitura-rascunho.png` |
+| D2 | Com o módulo desligado, as seções somem e a conferência de hoje volta, com a NF-e anexada pelo SmartFlow no frete | sql §2, §13; e2e `permissoes-e-modulo` | sql, e2e-sim | ✅ 2026-12-29 | `permissoes-e-modulo/03-modulo-desligado.png` |
+| Visual | Notas fiscais e dados dos documentos no celular de 390px, tema escuro, sem rolagem lateral, com a edição de um campo | e2e `telas-celular-tema` | e2e-sim | ✅ 2026-12-29 | `telas-celular-tema/01` a `03` |
+| Base | O resto do banco e do TMS continua igual; as Ondas 1 e 2 passam de novo | `stack.sh test-sql` (13 de 14, ver acima); regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-29 | `sql.txt`, `regressao-onda-1.txt`, `regressao-onda-2.txt`, `verify-all.txt` |
+| U1 | Onda 3 publicada com o módulo desligado: migration no Central e nos 6 clientes, nenhum cliente ligado, nenhuma NF-e do SmartFlow nem rascunho gravados, trava da etapa instalada | `deploy-vps.ps1` (versão `20261229-184507-520a14f`) e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-29 | `vps.txt` |
+
+### Observações do QA da Onda 3
+
+- No fluxo de hoje (sem o SmartFlow), o envio da nota pelo App Motorista leva o caminhão direto a
+  "Aguardando CT-e", sem conferência. Com o SmartFlow ligado, a trava do banco segura em "Nota em
+  conferência" (D42). Sem o módulo, nada mudou.
+- O botão "Informar que a nota foi enviada por e-mail" do App Motorista registra uma nota sem
+  arquivo. Com o SmartFlow, ela aparece como NF-e em conferência sem arquivo para abrir; o
+  conferente anexa o XML recebido por e-mail como nova versão. A Onda 7 (liberação da viagem, com o
+  app) revê esse caminho.
+- A assinatura digital do XML não é conferida (D37); a autorização vale pelo protocolo e pela chave.

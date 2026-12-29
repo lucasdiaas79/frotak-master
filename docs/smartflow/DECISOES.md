@@ -213,3 +213,49 @@ fica riscada com a data da mudança.
   servidor do FrotaK, em vez de "tente de novo". A liberação do endereço de saída da VPS de serviço
   entra no pedido de acesso à ANTT, junto do cadastro do certificado. Na Focus, o 401 real vem em
   JSON com o código `permissao_negada`, o mesmo do 422; vale o status.
+
+## Decisões da Onda 3 (2026-12-29)
+
+- **D37. NF-e por XML, PDF ou foto; quem lê o XML é o banco.** A tela aceita o XML da NF-e
+  autorizada (recomendado), o PDF do DANFE e a foto, e guarda o arquivo original no armazenamento do
+  frete. O XML é lido no banco (`smartflow_parse_nfe_xml`), sem DTD nem entidades: XML com DOCTYPE,
+  malformado, sem a NF-e, com a chave diferente da identificação, com o protocolo de outra nota ou
+  com NF-e não autorizada (cStat diferente de 100 e 150) é recusado. O hash SHA-256 do XML fica
+  gravado. A FrotaK não confere a assinatura digital: a autorização vale pelo protocolo e pela
+  chave, e o CT-e será conferido pela SEFAZ na emissão (Onda 4).
+- **D38. A chave é obrigatória para aprovar.** A chave de acesso passa pelo dígito verificador
+  (módulo 11) e aceita o CNPJ alfanumérico (letra vale o código ASCII menos 48). No PDF e na foto, a
+  chave é digitada no envio ou depois ("Informar chave"); número e série saem da própria chave, e a
+  chave digitada vai para o histórico.
+- **D39. Erros bloqueiam, avisos pedem confirmação.** A conferência do banco
+  (`smartflow_nfe_checks`) separa erro (falta a chave) de aviso: XML sem protocolo, NF-e de
+  homologação, remetente, destinatário ou transportadora diferentes do frete e "sem ocorrência de
+  transporte". Com aviso, aprovar exige marcar a confirmação; os avisos confirmados ficam gravados
+  na NF-e e no evento da aprovação.
+- **D40. Reprovar exige motivo; o reenvio guarda a versão anterior.** O motivo tem de 8 a 500
+  caracteres. A NF-e reprovada deixa o anexo do frete como `rejeitado`, e o App Motorista pede outra
+  nota. O reenvio (pela tela ou pelo app) substitui a reprovada (`replaces_document_id`); ela fica
+  em "Versões anteriores", só para consulta. Quem decidiu e quando ficam em `reviewed_by` e
+  `reviewed_at`; a decisão confere a situação que a tela viu, para uma tela velha não decidir por
+  cima de outra.
+- **D41. Várias NF-e por frete, sem repetir.** O frete aceita mais de uma NF-e. A mesma chave não
+  entra duas vezes no frete nem num outro frete em andamento (a tela diz a placa). Remover do frete
+  pede motivo, guarda a NF-e como cancelada e libera a chave. Com o CT-e ou o MDF-e enviado, as NF-e
+  travam: não se anexa, reprova nem remove; para mudar, cancela-se o documento antes.
+- **D42. A etapa do caminhão acompanha a NF-e.** Todas as NF-e em uso aprovadas levam o caminhão a
+  "Nota aprovada, aguardando CT-e"; alguma em conferência, a "Nota em conferência"; reprovada ou
+  nenhuma, a "Aguardando nota", em que o App Motorista mostra "Enviar nota". O app e o arraste do
+  quadro ainda pulam a conferência no fluxo de hoje; com o SmartFlow ligado, o gatilho
+  `vehicles_smartflow_hold_note` segura o pulo em "Nota em conferência" (ou "Aguardando nota", sem
+  NF-e válida). Sem o módulo, nada muda. No detalhe do frete, os botões antigos de aprovar e
+  reprovar a nota dão lugar à seção Notas fiscais; o envio do CT-e/MDF-e só aparece com todas
+  aprovadas. A origem gravada pelo app é `motorista_app` ("App do motorista" na tela).
+- **D43. Dados do documento por frete; o cadastro não muda.** Cada campo do CT-e, do CIOT e do
+  MDF-e tem um valor automático, calculado na tela a partir da operação, dos cadastros, da empresa
+  emitente e das NF-e aprovadas (`draftCatalog`, com a origem de cada um). O operador digita o que
+  falta (MANUAL) ou troca o automático (OVERRIDE). O banco grava só a troca, em
+  `freight_document_drafts`, com o valor automático da hora, quem e quando, e registra
+  `rascunho.campo_alterado` ou `rascunho.campo_restaurado` no histórico do frete. Salvar o mesmo
+  valor do automático, ou "Voltar ao automático", apaga a troca. O cadastro mestre e o frete nunca
+  mudam por aqui. Se o automático muda depois da troca, a tela avisa. Campo da empresa emitente só
+  muda no Central; documento enviado trava os dados. A emissão (Ondas 4 a 6) usa esses valores.

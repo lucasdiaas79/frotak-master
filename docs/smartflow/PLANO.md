@@ -46,9 +46,9 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 05 | Configuração fiscal e Focus NF por cliente | 2 | 0 | ✅ | `41c7e79`, `d673386`, `96184cf` · `onda-2/central-emitente`, `central-focus`, `central-consulta` (D28 a D31) |
 | 06 | Configuração ANTT para CIOT direto | 2 | 0 | ✅ | `41c7e79`, `d673386`, `96184cf` · `onda-2/central-antt` (D29, D30, D32) |
 | 07 | Prontidão documental | 2 | 04, 05, 06 | ✅ | `41c7e79`, `d673386` · `onda-2/tms-checklist`, `tms-terceiro-tempo-real` (D33 a D35) |
-| 08 | Receber e vincular NF-e | 3 | 03, 04 | ⬜ | |
-| 09 | Aprovar ou reprovar NF-e | 3 | 08 | ⬜ | hoje a reprovação deixa o frete em `NOTA_APROVADA_AG_CTE` (observação da Onda 1 na matriz) |
-| 10 | Reaproveitamento e override | 3 | 07, 09 | ⬜ | |
+| 08 | Receber e vincular NF-e | 3 | 03, 04 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-nfe-xml`, `tms-nfe-pdf-chave`, `tms-nfe-motorista` (D37, D38, D41, D42) |
+| 09 | Aprovar ou reprovar NF-e | 3 | 08 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-nfe-xml`, `tms-nfe-motorista`, `tms-trava-documentos-enviados` (D39, D40, D42); a reprovação agora volta o frete para `AGUARDANDO_NOTA` e segura o CT-e |
+| 10 | Reaproveitamento e override | 3 | 07, 09 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-rascunho`, `permissoes-e-modulo` (D43) |
 | 11 | Tela de conferência do CT-e | 4 | 10, 12 | ⬜ | |
 | 12 | Mapear Frotak → CT-e Focus NF | 4 | 05, 07, 10 | ⬜ | |
 | 13 | Emitir CT-e | 4 | 12 | ⬜ | |
@@ -81,7 +81,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 40 | Conciliação manual | 7 | 03, 43 | ⬜ | |
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
-| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; cancelamento, correção e encerramento chegam nas Ondas 4 a 6 |
+| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; cancelamento, correção e encerramento chegam nas Ondas 4 a 6 |
 | 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; registro de cada chamada de emissão, métricas e alertas nas Ondas 4 a 6 |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
@@ -127,6 +127,19 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-29, versão `96184cf` (`onda-2/vps.txt`) |
 | Focus NF e ANTT reais, vistas da VPS | ✅ Focus de homologação recusa token falso com 401; homologação da ANTT não abre conexão sem liberação; produção da ANTT derruba o TLS com certificado não cadastrado (`onda-2/vps.txt`) |
 | Cliente `homologacao` no Central (U3) | ⬜ falta criar: precisa de uma conta da plataforma com o segundo fator |
+
+## Onda 3 · NF-e e dados dos documentos
+
+| Item | Situação |
+|---|---|
+| Banco: leitura do XML sem DTD, chave com dígito verificador e CNPJ alfanumérico, conferência com erros e avisos, aprovar, reprovar e remover com motivo, reenvio com histórico, várias NF-e sem repetir, trava depois do CT-e/MDF-e, etapa do caminhão acompanhando as NF-e e trava contra o pulo da conferência (D37 a D42), rascunho dos documentos com o histórico de cada troca (D43) | ✅ `202612290003`, `supabase/tests/smartflow_nfe_review.sql` (§1 a §14) |
+| TMS: seções Notas fiscais e Dados dos documentos no detalhe do frete, diálogos de aprovar, reprovar, remover e informar a chave, aviso da etapa no lugar dos botões antigos da nota, tempo real | ✅ `frotak-tms/src/modules/smartflow-docs` e `fleet-core` |
+| Testes de unidade | ✅ 155 de 155, com os 17 de `test-smartflow-nfe-module.ts` |
+| E2E com vídeo e prints (XML, PDF, App Motorista de verdade, trava, rascunho com duas pessoas, leitura, módulo desligado, celular e tema escuro) | ✅ 7 cenários, 199 verificações, `smartflow-qa/onda-3` |
+| Regressão das Ondas 1 e 2 | ✅ Onda 1 7 de 7, Onda 2 8 de 8, do zero (`onda-3/regressao-onda-1.txt`, `regressao-onda-2.txt`) |
+| `verify-all --build` | ✅ 20 de 20 (o ESLint do Central só roda com arquivo do Central alterado) |
+| Commits | ✅ `e3a4d88` (código), `520a14f` (E2E) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-29, versão `20261229-184507-520a14f`: migration em todos os bancos, nenhum cliente ligado, nenhuma NF-e ou rascunho gravados (`onda-3/vps.txt`) |
 
 ## Depende do cliente
 
