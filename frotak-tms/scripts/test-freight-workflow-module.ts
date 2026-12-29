@@ -10,9 +10,20 @@ import {
   manualMoveErrorMessage,
   manualMoveRequirements,
   manualTargetByCode,
+  manualTargetMacroStage,
+  manualTargetsForMacroStage,
   nextDriverStepTarget,
 } from "@/modules/fleet-core/domain/freightKanban";
-import { freightStageById } from "@/modules/fleet-core/domain/freightWorkflow";
+import {
+  FREIGHT_MACRO_STAGES,
+  FREIGHT_STAGE_ORDER,
+  freightMacroStageById,
+  freightMacroStagesFor,
+  freightStageById,
+  macroStageFromFreightStage,
+  macroStageOfVehicle,
+  macroStageReachedDocumentation,
+} from "@/modules/fleet-core/domain/freightWorkflow";
 import {
   advanceFreightStage,
   freightCreationErrorMessage,
@@ -207,4 +218,92 @@ test("banco sem a função nova avança pelo caminho antigo com o motivo no even
         "Etapa ajustada pela expedição: Descarga concluída, aguardando comando. Motivo: Destinatário confirmou (fonte: destinatario). Toneladas informadas: 30.",
     },
   );
+});
+
+test("quadro clássico continua igual sem o SmartFlow", () => {
+  assert.equal(freightMacroStagesFor(), FREIGHT_MACRO_STAGES);
+  assert.equal(freightMacroStagesFor("classic"), FREIGHT_MACRO_STAGES);
+  assert.equal(freightMacroStageById("AGUARDANDO_CTE").label, "Aguardando CT-e/MDF-e");
+  assert.equal(macroStageFromFreightStage("AGUARDANDO_NOTA"), "INDO_CARREGAR");
+  assert.equal(manualTargetMacroStage(manualTargetByCode("WAITING_INVOICE")!), "INDO_CARREGAR");
+  assert.ok(
+    manualTargetsForMacroStage("INDO_CARREGAR").some((target) => target.code === "WAITING_INVOICE"),
+  );
+});
+
+test("perfil Documentação: carregado aguardando nota já entra na coluna Documentação", () => {
+  const stages = freightMacroStagesFor("documentation");
+  assert.deepEqual(
+    stages.map((stage) => stage.id),
+    FREIGHT_MACRO_STAGES.map((stage) => stage.id),
+    "mesmas colunas, na mesma ordem",
+  );
+  const documentation = freightMacroStageById("AGUARDANDO_CTE", "documentation");
+  assert.equal(documentation.label, "Documentação");
+  assert.equal(documentation.shortLabel, "Documentação");
+  assert.match(documentation.description, /NF-e, CT-e, CIOT, MDF-e/);
+
+  assert.equal(macroStageFromFreightStage("AGUARDANDO_NOTA", "documentation"), "AGUARDANDO_CTE");
+  assert.equal(macroStageFromFreightStage("EM_ROTA_CARREGAR", "documentation"), "INDO_CARREGAR");
+  // Só a etapa da nota muda de coluna; as outras ficam onde estavam.
+  for (const stage of FREIGHT_STAGE_ORDER) {
+    if (stage === "AGUARDANDO_NOTA") continue;
+    assert.equal(
+      macroStageFromFreightStage(stage, "documentation"),
+      macroStageFromFreightStage(stage),
+      stage,
+    );
+  }
+  assert.equal(
+    macroStageOfVehicle(vehicle("AGUARDANDO_NOTA", "parado-aguardando-carga"), "documentation"),
+    "AGUARDANDO_CTE",
+  );
+  assert.equal(
+    macroStageOfVehicle(vehicle("AGUARDANDO_NOTA", "parado-aguardando-carga")),
+    "INDO_CARREGAR",
+  );
+});
+
+test("perfil Documentação: cada destino manual cai em uma coluna só", () => {
+  const codesOf = (stage: Parameters<typeof manualTargetsForMacroStage>[0]) =>
+    manualTargetsForMacroStage(stage, "documentation").map((target) => target.code);
+  assert.ok(codesOf("AGUARDANDO_CTE").includes("WAITING_INVOICE"));
+  assert.ok(!codesOf("INDO_CARREGAR").includes("WAITING_INVOICE"));
+  assert.deepEqual(manualTargetsForMacroStage("DISPONIVEIS", "documentation"), []);
+  for (const profile of ["classic", "documentation"] as const) {
+    const placed = FREIGHT_MACRO_STAGES.flatMap((stage) =>
+      manualTargetsForMacroStage(stage.id, profile).map((target) => target.code),
+    );
+    assert.deepEqual(
+      [...placed].sort(),
+      MANUAL_TARGET_OPTIONS.map((target) => target.code).sort(),
+      profile,
+    );
+  }
+});
+
+test("o microstatus documental só vale da coluna Documentação em diante", () => {
+  const reached = FREIGHT_MACRO_STAGES.filter((stage) =>
+    macroStageReachedDocumentation(stage.id),
+  ).map((stage) => stage.id);
+  assert.deepEqual(reached, ["AGUARDANDO_CTE", "EM_ROTA_ENTREGA", "ROTA_FINALIZADA"]);
+  assert.equal(macroStageReachedDocumentation("INDO_CARREGAR"), false);
+  assert.equal(macroStageReachedDocumentation("DISPONIVEIS"), false);
+});
+
+test("o banco do SmartFlow começa a Documentação nas mesmas etapas da tela (D27)", () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const sql = readFileSync(
+    resolve(root, "supabase/migrations/202612280002_smartflow_documents_base.sql"),
+    "utf8",
+  );
+  const start = sql.indexOf("function private.smartflow_doc_stage_started");
+  assert.ok(start >= 0, "funcao smartflow_doc_stage_started nao encontrada na migration");
+  const body = sql.slice(start, sql.indexOf("$$;", start));
+  const database = [...body.matchAll(/'([A-Z_]+)'/g)].map((match) => match[1]);
+  const screen = FREIGHT_STAGE_ORDER.filter((stage) =>
+    macroStageReachedDocumentation(macroStageFromFreightStage(stage, "documentation")),
+  );
+  assert.deepEqual(database, screen);
+  assert.ok(!database.includes("EM_ROTA_CARREGAR") && !database.includes("DISPONIVEL"));
 });

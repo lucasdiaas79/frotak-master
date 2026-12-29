@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import {
@@ -83,18 +83,20 @@ import {
   createFreightOperation,
 } from "@/modules/fleet-core/application/freightOperations";
 import {
-  FREIGHT_MACRO_STAGES,
   FREIGHT_STAGES,
   formatFreightCode,
   freightMacroStageById,
+  freightMacroStagesFor,
   freightStageById,
   freightStageIndex,
   isFinalFreightStage,
   macroStageOfVehicle,
+  macroStageReachedDocumentation,
   stageOfVehicle,
   stageFromLegacyStatus,
 } from "@/modules/fleet-core/domain/freightWorkflow";
 import type {
+  FreightBoardProfile,
   FreightMacroStage,
   FreightMacroStageId,
   FreightStage,
@@ -102,8 +104,30 @@ import type {
   FreightTone,
 } from "@/modules/fleet-core/domain/freightWorkflow";
 import { useFleet } from "@/modules/fleet-core/container";
-import { nextDriverStepTarget } from "@/modules/fleet-core/domain/freightKanban";
+import {
+  manualTargetMacroStage,
+  nextDriverStepTarget,
+} from "@/modules/fleet-core/domain/freightKanban";
 import type { ManualTargetCode } from "@/modules/fleet-core/domain/freightKanban";
+import {
+  belongsToSegment,
+  countBySegment,
+  resolveFleetType,
+  smartflowSearchText,
+} from "@/modules/smartflow-docs/domain/board";
+import {
+  DEFAULT_FLEET_SEGMENT,
+  FLEET_SEGMENTS,
+  parseFleetSegment,
+} from "@/modules/smartflow-docs/domain/fleetType";
+import type { FleetSegment, FleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import { docStatusInfo } from "@/modules/smartflow-docs/domain/microstatus";
+import type { DocStatusInfo } from "@/modules/smartflow-docs/domain/microstatus";
+import type { FreightSmartflowState } from "@/modules/smartflow-docs/domain/types";
+import { DocStatusBadge, DocStreamDots } from "@/modules/smartflow-docs/ui/DocStatusBadge";
+import { FleetSegmentTabs } from "@/modules/smartflow-docs/ui/FleetSegmentTabs";
+import { SmartflowFreightPanel } from "@/modules/smartflow-docs/ui/SmartflowFreightPanel";
+import { useSmartflowBoard } from "@/modules/smartflow-docs/ui/useSmartflowBoard";
 import { perfRender } from "@/lib/performance";
 import {
   getFinancialAccess,
@@ -181,6 +205,9 @@ interface FreightDemand extends Vehicle {
   product?: Product;
   documents: FreightDocuments;
   situacao: Exclude<Situacao, "all">;
+  /** SmartFlow ligado: classificação do frete (segmento do Kanban) e estado documental. */
+  fleetType?: FleetType;
+  smartflow?: FreightSmartflowState;
 }
 
 interface MicroStatus {
@@ -199,6 +226,28 @@ interface AvailableDriverResource {
   implementModelLabel: string;
   implementModel: string;
   cityLabel: string;
+  fleetType: FleetType;
+}
+
+const FLEET_SEGMENT_STORAGE_KEY = "frotak-smartflow-segment";
+
+function readStoredSegment(): FleetSegment {
+  if (typeof window === "undefined") return DEFAULT_FLEET_SEGMENT;
+  return (
+    parseFleetSegment(window.localStorage.getItem(FLEET_SEGMENT_STORAGE_KEY)) ??
+    DEFAULT_FLEET_SEGMENT
+  );
+}
+
+// Microstatus documental no card da coluna Documentação (demanda 03): rejeição pisca como a nota
+// rejeitada de hoje.
+function microStatusFromDoc(info: DocStatusInfo): MicroStatus {
+  const label = info.shortLabel ?? info.label;
+  if (info.tone === "danger") return { label, tone: "warning", urgent: true };
+  if (info.tone === "info") return { label, tone: "info" };
+  if (info.tone === "success") return { label, tone: "success" };
+  if (info.tone === "muted") return { label, tone: "muted" };
+  return { label, tone: "warning" };
 }
 
 interface FreightFormState {
@@ -598,6 +647,25 @@ export function GestaoFrotaPage() {
     useState<AssetAssignmentMode>("fixed_vehicle");
   const manualAssetAssignment = assetAssignmentMode === "manual_per_freight";
 
+  // SmartFlow documental (docs/smartflow): sem o módulo, o quadro é o de sempre (decisão D2).
+  const smartflow = useSmartflowBoard();
+  const smartflowOn = smartflow.enabled;
+  const smartflowStateOf = smartflow.stateOf;
+  const boardProfile: FreightBoardProfile = smartflowOn ? "documentation" : "classic";
+  const macroStages = freightMacroStagesFor(boardProfile);
+  const documentationLabel = freightMacroStageById("AGUARDANDO_CTE", boardProfile).label;
+  const routeSearch = useSearch({ from: "/gestao-frota" });
+  const [storedSegment, setStoredSegment] = useState<FleetSegment>(readStoredSegment);
+  const segment = parseFleetSegment(routeSearch.frota) ?? storedSegment;
+  const changeSegment = useCallback(
+    (next: FleetSegment) => {
+      setStoredSegment(next);
+      window.localStorage.setItem(FLEET_SEGMENT_STORAGE_KEY, next);
+      void navigate({ to: "/gestao-frota", search: { frota: next }, replace: true });
+    },
+    [navigate],
+  );
+
   const driversById = useMemo(
     () => new Map(drivers.map((driver) => [driver.id, driver])),
     [drivers],
@@ -811,24 +879,34 @@ export function GestaoFrotaPage() {
       .map((vehicle) => {
         const stage = freightStageById(stageOfVehicle(vehicle));
         const documents = documentsByVehicle[vehicle.id] ?? {};
-        const macroStage = freightMacroStageById(macroStageOfVehicle(vehicle));
+        const macroStage = freightMacroStageById(
+          macroStageOfVehicle(vehicle, boardProfile),
+          boardProfile,
+        );
         const driver = vehicle.driverId ? driversById.get(vehicle.driverId) : undefined;
         const linkedTrailer = vehicle.trailerId ? trailersById.get(vehicle.trailerId) : undefined;
         const implementModels = trailerImplementModels(vehicle, trailersById);
         const trailerLabel = vehicleTrailerLabel(vehicle, trailers, "");
         const linkedProduct = vehicle.productId ? productsById.get(vehicle.productId) : undefined;
+        const smartflowState = smartflowOn ? smartflowStateOf(vehicle.currentFreightId) : undefined;
+        const docInfo =
+          smartflowState && macroStage.id === "AGUARDANDO_CTE"
+            ? docStatusInfo(smartflowState.docStatus)
+            : null;
         return {
           ...vehicle,
           code: formatFreightCode(vehicle),
           stage,
           macroStage,
-          microStatus: microStatusOf(
-            stage.id,
-            documents,
-            vehicle.status,
-            vehicle.situation,
-            finalCommandByVehicle[vehicle.id],
-          ),
+          microStatus: docInfo
+            ? microStatusFromDoc(docInfo)
+            : microStatusOf(
+                stage.id,
+                documents,
+                vehicle.status,
+                vehicle.situation,
+                finalCommandByVehicle[vehicle.id],
+              ),
           driver,
           trailer: linkedTrailer,
           trailerLabel,
@@ -839,6 +917,14 @@ export function GestaoFrotaPage() {
           product: linkedProduct,
           documents,
           situacao: situacaoOf(vehicle.situation, vehicle.status, !!driver),
+          fleetType: smartflowOn
+            ? resolveFleetType(smartflowState, {
+                vehicle: vehicle.ownership,
+                driver: driver?.ownership,
+                trailers: vehicleTrailerIds(vehicle).map((id) => trailersById.get(id)?.ownership),
+              })
+            : undefined,
+          smartflow: smartflowState,
         };
       })
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -852,6 +938,9 @@ export function GestaoFrotaPage() {
     productsById,
     documentsByVehicle,
     finalCommandByVehicle,
+    boardProfile,
+    smartflowOn,
+    smartflowStateOf,
   ]);
 
   const availableDriverResources = useMemo<AvailableDriverResource[]>(() => {
@@ -873,6 +962,12 @@ export function GestaoFrotaPage() {
           implementModelLabel: implementModels.join(" + "),
           implementModel,
           cityLabel: `${vehicle.city}/${vehicle.state}`,
+          // Sem frete ainda: a composição do veículo diz em qual Kanban ele aparece.
+          fleetType: resolveFleetType(null, {
+            vehicle: vehicle.ownership,
+            driver: driver?.ownership,
+            trailers: vehicleTrailerIds(vehicle).map((id) => trailersById.get(id)?.ownership),
+          }),
         };
       })
       .filter((resource) => {
@@ -915,7 +1010,8 @@ export function GestaoFrotaPage() {
     assetAssignmentMode,
   ]);
 
-  const filteredDemands = useMemo(() => {
+  // Busca e filtros, antes do segmento: a contagem das abas e o aviso de "outro segmento" usam isto.
+  const matchingDemands = useMemo(() => {
     return demands.filter((demand) => {
       const q = search.trim().toLowerCase();
       if (q) {
@@ -933,6 +1029,9 @@ export function GestaoFrotaPage() {
           demand.trailerLabel,
           demand.implementModelLabel,
           demand.trailer?.implementModel,
+          macroStageReachedDocumentation(demand.macroStage.id)
+            ? smartflowSearchText(demand.smartflow)
+            : "",
         ]
           .filter(Boolean)
           .join(" ")
@@ -950,28 +1049,69 @@ export function GestaoFrotaPage() {
     });
   }, [demands, search, stageF, legacyStatusF, implementModelF, ufF, sitF]);
 
+  // Frota própria e Terceiros nunca se misturam no quadro (demanda 01).
+  const filteredDemands = useMemo(
+    () =>
+      smartflowOn
+        ? matchingDemands.filter(
+            (demand) => demand.fleetType && belongsToSegment(demand.fleetType, segment),
+          )
+        : matchingDemands,
+    [matchingDemands, smartflowOn, segment],
+  );
+  const boardAvailableResources = useMemo(
+    () =>
+      smartflowOn
+        ? availableDriverResources.filter((resource) =>
+            belongsToSegment(resource.fleetType, segment),
+          )
+        : availableDriverResources,
+    [availableDriverResources, smartflowOn, segment],
+  );
+  const segmentCounts = useMemo(() => {
+    const demandsOnBoard =
+      viewMode === "pipeline"
+        ? matchingDemands.filter((demand) => demand.macroStage.id !== "DISPONIVEIS")
+        : matchingDemands;
+    const freights = countBySegment(demandsOnBoard, (demand) => demand.fleetType ?? "propria");
+    if (viewMode !== "pipeline") return freights;
+    const available = countBySegment(availableDriverResources, (resource) => resource.fleetType);
+    return {
+      propria: freights.propria + available.propria,
+      terceiros: freights.terceiros + available.terceiros,
+    };
+  }, [matchingDemands, availableDriverResources, viewMode]);
+  const otherSegment = FLEET_SEGMENTS.find((option) => option.id !== segment) ?? FLEET_SEGMENTS[0];
+  const hasActiveFilters =
+    !!search.trim() ||
+    stageF !== "all" ||
+    legacyStatusF !== "all" ||
+    implementModelF !== "all" ||
+    ufF !== "all" ||
+    sitF !== "all";
+
   const countsByStage = useMemo(() => {
-    return FREIGHT_MACRO_STAGES.reduce(
+    return macroStages.reduce(
       (acc, stage) => {
         acc[stage.id] =
           stage.id === "DISPONIVEIS"
-            ? availableDriverResources.length
+            ? boardAvailableResources.length
             : filteredDemands.filter((demand) => demand.macroStage.id === stage.id).length;
         return acc;
       },
       {} as Record<FreightMacroStageId, number>,
     );
-  }, [filteredDemands, availableDriverResources.length]);
+  }, [filteredDemands, boardAvailableResources.length, macroStages]);
 
   const selectedDemand = demandPanel?.id
     ? (demands.find((demand) => demand.id === demandPanel.id) ?? null)
     : null;
-  const stageDrawer = stageDrawerId ? freightMacroStageById(stageDrawerId) : null;
+  const stageDrawer = stageDrawerId ? freightMacroStageById(stageDrawerId, boardProfile) : null;
   const stageDrawerDemands = stageDrawerId
     ? filteredDemands.filter((demand) => demand.macroStage.id === stageDrawerId)
     : [];
   const stageDrawerCount =
-    stageDrawerId === "DISPONIVEIS" ? availableDriverResources.length : stageDrawerDemands.length;
+    stageDrawerId === "DISPONIVEIS" ? boardAvailableResources.length : stageDrawerDemands.length;
   const editing = vehicles.find((vehicle) => vehicle.id === editStatusId) || null;
   const situacaoOptions = viewMode === "pipeline" ? PIPELINE_SITUACOES : TABLE_SITUACOES;
 
@@ -1130,7 +1270,7 @@ export function GestaoFrotaPage() {
     if (!target) return;
     setManualMove({
       vehicle: demand,
-      targetMacroStage: target.macroStage,
+      targetMacroStage: manualTargetMacroStage(target, boardProfile),
       initialTargetCode: target.code,
     });
   };
@@ -1150,7 +1290,9 @@ export function GestaoFrotaPage() {
     });
     if (!result.ok && result.reason === "missing-note") {
       toast.error("Nota obrigatoria", {
-        description: "Anexe ou receba a nota para mover o frete para Aguardando Ct-e/Mdf-e.",
+        description: `Anexe ou receba a nota para mover o frete para ${
+          smartflowOn ? documentationLabel : "Aguardando Ct-e/Mdf-e"
+        }.`,
       });
       return;
     }
@@ -1643,6 +1785,9 @@ export function GestaoFrotaPage() {
         subtitle="Demandas por etapa operacional, com documentos e avanço de rota"
         actions={
           <>
+            {smartflowOn && (
+              <FleetSegmentTabs value={segment} counts={segmentCounts} onChange={changeSegment} />
+            )}
             <ViewToggle value={viewMode} onChange={setViewMode} />
             <Button onClick={() => openCreate()} className="h-10 gap-2">
               <Truck className="size-4" />
@@ -1653,7 +1798,7 @@ export function GestaoFrotaPage() {
         className="mx-0 mt-3 md:mt-0"
       />
 
-      <Metrics totals={totals} />
+      <Metrics totals={totals} documentationLabel={smartflowOn ? documentationLabel : undefined} />
 
       <section className="premium-card p-4">
         <div className="mb-3 flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
@@ -1690,7 +1835,7 @@ export function GestaoFrotaPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas as etapas</SelectItem>
-              {FREIGHT_MACRO_STAGES.map((stage) => (
+              {macroStages.map((stage) => (
                 <SelectItem key={stage.id} value={stage.id}>
                   {stage.label}
                 </SelectItem>
@@ -1762,11 +1907,32 @@ export function GestaoFrotaPage() {
             </SelectContent>
           </Select>
         </div>
+        {smartflowOn && hasActiveFilters && segmentCounts[otherSegment.id] > 0 && (
+          <div
+            data-smartflow-other-segment={otherSegment.id}
+            className="mt-3 flex flex-col gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-3 py-2 text-[12px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span>
+              {segmentCounts[otherSegment.id] === 1
+                ? `1 resultado com estes filtros está em ${otherSegment.label}.`
+                : `${segmentCounts[otherSegment.id]} resultados com estes filtros estão em ${otherSegment.label}.`}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start sm:self-auto"
+              onClick={() => changeSegment(otherSegment.id)}
+            >
+              Ver {otherSegment.label}
+            </Button>
+          </div>
+        )}
       </section>
 
       {viewMode === "pipeline" ? (
         <FreightPipeline
-          availableDrivers={availableDriverResources}
+          stages={macroStages}
+          availableDrivers={boardAvailableResources}
           demands={filteredDemands}
           countsByStage={countsByStage}
           onOpenDemand={openDemand}
@@ -1788,6 +1954,7 @@ export function GestaoFrotaPage() {
       ) : (
         <FreightTable
           rows={filteredDemands}
+          smartflowOn={smartflowOn}
           onOpenDemand={openDemand}
           onOpenMap={() => navigate({ to: "/mapa" })}
           onOpenStatus={(demand) => {
@@ -1813,7 +1980,7 @@ export function GestaoFrotaPage() {
             <StageHeader stage={stageDrawer} total={stageDrawerCount} compact />
             {stageDrawer.id === "DISPONIVEIS" ? (
               <div className="grid gap-3 md:grid-cols-2">
-                {availableDriverResources.map((resource) => (
+                {boardAvailableResources.map((resource) => (
                   <AvailableDriverCard
                     key={resource.id}
                     resource={resource}
@@ -1825,7 +1992,7 @@ export function GestaoFrotaPage() {
                     }
                   />
                 ))}
-                {availableDriverResources.length === 0 && (
+                {boardAvailableResources.length === 0 && (
                   <EmptyState title="Nenhum veículo livre" />
                 )}
               </div>
@@ -1908,6 +2075,20 @@ export function GestaoFrotaPage() {
             onDocument={handleDocument}
             onApproveNote={approveNote}
             onRejectNote={rejectNote}
+            smartflowPanel={
+              smartflowOn && selectedDemand.currentFreightId ? (
+                <SmartflowFreightPanel
+                  freightId={selectedDemand.currentFreightId}
+                  freightCode={selectedDemand.code}
+                  state={selectedDemand.smartflow}
+                  access={smartflow.access}
+                  documentationStarted={macroStageReachedDocumentation(
+                    selectedDemand.macroStage.id,
+                  )}
+                  onChanged={smartflow.reload}
+                />
+              ) : undefined
+            }
             onAddLongTripFreight={
               manualAssetAssignment
                 ? (demand) =>
@@ -1975,6 +2156,7 @@ export function GestaoFrotaPage() {
         targetMacroStage={manualMove?.targetMacroStage ?? null}
         initialTargetCode={manualMove?.initialTargetCode ?? null}
         documents={freightDocuments}
+        boardProfile={boardProfile}
         onOpenChange={(open) => {
           if (!open) setManualMove(null);
         }}
@@ -2037,12 +2219,19 @@ export function GestaoFrotaPage() {
   );
 }
 
-function Metrics({ totals }: { totals: Record<string, number> }) {
+function Metrics({
+  totals,
+  documentationLabel,
+}: {
+  totals: Record<string, number>;
+  /** SmartFlow ligado: a coluna "Aguardando Ct-e/Mdf-e" vira "Documentação". */
+  documentationLabel?: string;
+}) {
   const items = [
     ["Ativos", totals.active, ListChecks, "primary"],
     ["Disponíveis", totals.available, ClipboardCheck, "primary"],
     ["Carregamento", totals.loading, RouteIcon, "success"],
-    ["Aguardando Ct-e/Mdf-e", totals.cte, FileCheck2, "maintenance"],
+    [documentationLabel ?? "Aguardando Ct-e/Mdf-e", totals.cte, FileCheck2, "maintenance"],
     ["Descarga", totals.delivery, Truck, "success"],
     ["Rota finalizada", totals.done, CheckCircle2, "muted"],
   ] as const;
@@ -2097,6 +2286,7 @@ function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (value: Vi
 }
 
 function FreightPipeline({
+  stages,
   availableDrivers,
   demands,
   countsByStage,
@@ -2108,6 +2298,7 @@ function FreightPipeline({
   onCreateFreight,
   onOpenStage,
 }: {
+  stages: FreightMacroStage[];
   availableDrivers: AvailableDriverResource[];
   demands: FreightDemand[];
   countsByStage: Record<FreightMacroStageId, number>;
@@ -2165,7 +2356,7 @@ function FreightPipeline({
       onDragEnd={(event) => void handleDragEnd(event)}
     >
       <section className="grid gap-2.5 xl:grid-cols-5">
-        {FREIGHT_MACRO_STAGES.map((stage) => {
+        {stages.map((stage) => {
           const stageDemands = demands.filter((demand) => demand.macroStage.id === stage.id);
           const visibleDemands = stageDemands.slice(0, 5);
           const visibleDrivers = availableDrivers.slice(0, 5);
@@ -2283,6 +2474,8 @@ function DroppablePipelineColumn({
   return (
     <div
       ref={droppable.setNodeRef}
+      data-pipeline-column={stage.id}
+      data-pipeline-label={stage.label}
       className={cn(
         "premium-card flex min-h-[300px] min-w-0 flex-col overflow-hidden transition-[border-color,box-shadow,background-color] duration-200",
         droppable.isOver &&
@@ -2374,10 +2567,15 @@ function FreightCard({
     data: { kind: "demand", demand },
     disabled: !draggable || isOverlay,
   });
+  const docState = demand.macroStage.id === "AGUARDANDO_CTE" ? demand.smartflow : undefined;
 
   return (
     <article
       ref={drag.setNodeRef}
+      data-freight-card={demand.plate}
+      data-macro-stage={demand.macroStage.id}
+      data-fleet-type={demand.fleetType}
+      data-smartflow-doc={docState?.docStatus ?? undefined}
       className={cn(
         "group w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-xl border bg-surface-2/55 px-2.5 py-2 text-left shadow-sm transition-[transform,opacity,box-shadow,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:bg-surface-2",
         draggable && "cursor-grab active:cursor-grabbing",
@@ -2428,6 +2626,9 @@ function FreightCard({
       <div className="mt-2 flex min-w-0 items-center">
         <MicroStatusBadge status={demand.microStatus} />
       </div>
+      {docState && (
+        <DocStreamDots summary={docState.docSummary} code={docState.docStatus} className="mt-1.5" />
+      )}
     </article>
   );
 }
@@ -2466,6 +2667,8 @@ function AvailableDriverCard({
       ref={drag.setNodeRef}
       type="button"
       onClick={onAssign}
+      data-available-card={resource.vehicle.plate}
+      data-fleet-type={resource.fleetType}
       className={cn(
         "group w-full min-w-0 touch-pan-y select-none overflow-hidden rounded-xl border bg-surface-2/55 px-2.5 py-2 text-left shadow-sm transition-[transform,opacity,box-shadow,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:bg-surface-2",
         draggable && "cursor-grab active:cursor-grabbing",
@@ -2511,11 +2714,14 @@ function AvailableDriverCard({
 
 function FreightTable({
   rows,
+  smartflowOn,
   onOpenDemand,
   onOpenMap,
   onOpenStatus,
 }: {
   rows: FreightDemand[];
+  /** Coluna Documentação com o microstatus do SmartFlow. */
+  smartflowOn?: boolean;
   onOpenDemand: (id: string) => void;
   onOpenMap: () => void;
   onOpenStatus: (demand: FreightDemand) => void;
@@ -2542,6 +2748,7 @@ function FreightTable({
               <th>Placa</th>
               <th>Motorista</th>
               <th>Etapa</th>
+              {smartflowOn && <th>Documentação</th>}
               <th>Status</th>
               <th>Origem</th>
               <th>Destino</th>
@@ -2553,13 +2760,28 @@ function FreightTable({
           </thead>
           <tbody>
             {rows.map((demand) => (
-              <tr key={demand.id}>
+              <tr
+                key={demand.id}
+                data-freight-row={demand.plate}
+                data-fleet-type={demand.fleetType}
+              >
                 <td className="font-sans text-[12px] font-black">{demand.code}</td>
                 <td className="font-sans text-[13px] font-black text-foreground">{demand.plate}</td>
                 <td className="font-medium">{demand.driver?.name ?? "-"}</td>
-                <td>
+                {/* Com a coluna Documentação a tabela aperta: a etapa fica numa linha só. */}
+                <td className="whitespace-nowrap">
                   <FreightStatusBadge stage={demand.stage} />
                 </td>
+                {smartflowOn && (
+                  <td>
+                    {demand.smartflow?.docStatus &&
+                    macroStageReachedDocumentation(demand.macroStage.id) ? (
+                      <DocStatusBadge code={demand.smartflow.docStatus} />
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </td>
+                )}
                 <td>
                   <button
                     type="button"
@@ -2610,7 +2832,10 @@ function FreightTable({
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={11} className="py-10 text-center text-[12.5px] text-muted-foreground">
+                <td
+                  colSpan={smartflowOn ? 12 : 11}
+                  className="py-10 text-center text-[12.5px] text-muted-foreground"
+                >
                   Nenhuma demanda encontrada com os filtros atuais.
                 </td>
               </tr>
@@ -3487,6 +3712,7 @@ function DemandWorkspace({
   onApproveNote,
   onRejectNote,
   onAddLongTripFreight,
+  smartflowPanel,
 }: {
   mode: DemandMode;
   demand?: FreightDemand;
@@ -3510,6 +3736,8 @@ function DemandWorkspace({
   onApproveNote?: (demand: FreightDemand) => Promise<void>;
   onRejectNote?: (demand: FreightDemand) => Promise<void>;
   onAddLongTripFreight?: (demand: FreightDemand) => void;
+  /** SmartFlow ligado: documentação, tipo de frota e histórico do frete. */
+  smartflowPanel?: ReactNode;
 }) {
   const currentForm = form ?? EMPTY_FORM;
   const selectedVehicle = vehicles.find((vehicle) => vehicle.id === currentForm.vehicleId);
@@ -3575,6 +3803,7 @@ function DemandWorkspace({
         onApproveNote={onApproveNote}
         onRejectNote={onRejectNote}
         onAddLongTripFreight={onAddLongTripFreight}
+        smartflowPanel={smartflowPanel}
       />
     );
   }
@@ -3880,6 +4109,7 @@ function DemandDetailWorkspace({
   onApproveNote,
   onRejectNote,
   onAddLongTripFreight,
+  smartflowPanel,
 }: {
   demand: FreightDemand;
   onAdvance?: (demand: FreightDemand, explicitNext?: FreightStageId) => Promise<void>;
@@ -3888,6 +4118,7 @@ function DemandDetailWorkspace({
   onApproveNote?: (demand: FreightDemand) => Promise<void>;
   onRejectNote?: (demand: FreightDemand) => Promise<void>;
   onAddLongTripFreight?: (demand: FreightDemand) => void;
+  smartflowPanel?: ReactNode;
 }) {
   return (
     <div className="space-y-4">
@@ -3932,6 +4163,7 @@ function DemandDetailWorkspace({
         onApproveNote={onApproveNote}
         onRejectNote={onRejectNote}
       />
+      {smartflowPanel}
       <DemandFooterSummary demand={demand} />
     </div>
   );

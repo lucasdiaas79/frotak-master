@@ -1,5 +1,8 @@
 import type { FreightDocument, Vehicle, VehicleFreightStage, VehicleStatus } from "@/lib/types";
-import type { FreightMacroStageId } from "@/modules/fleet-core/domain/freightWorkflow";
+import type {
+  FreightBoardProfile,
+  FreightMacroStageId,
+} from "@/modules/fleet-core/domain/freightWorkflow";
 
 export type PendingFreightDocument = "nota_fiscal" | "cte_mdfe" | "comprovante_descarga";
 
@@ -145,9 +148,24 @@ const TARGET_BY_CODE = new Map(
   MANUAL_TARGET_OPTIONS.map((target) => [target.code, target] as const),
 );
 
-export function manualTargetsForMacroStage(stage: FreightMacroStageId) {
+/** Coluna da microetapa no quadro: com o SmartFlow, "carregado, aguardando nota" é Documentação. */
+export function manualTargetMacroStage(
+  target: ManualTargetOption,
+  profile: FreightBoardProfile = "classic",
+): ManualTargetOption["macroStage"] {
+  return profile === "documentation" && target.code === "WAITING_INVOICE"
+    ? "AGUARDANDO_CTE"
+    : target.macroStage;
+}
+
+export function manualTargetsForMacroStage(
+  stage: FreightMacroStageId,
+  profile: FreightBoardProfile = "classic",
+) {
   if (stage === "DISPONIVEIS") return [];
-  return MANUAL_TARGET_OPTIONS.filter((target) => target.macroStage === stage);
+  return MANUAL_TARGET_OPTIONS.filter(
+    (target) => manualTargetMacroStage(target, profile) === stage,
+  );
 }
 
 export function manualTargetByCode(code: ManualTargetCode) {

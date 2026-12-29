@@ -15,6 +15,7 @@ export const cleanModules = [
   "fleet-core",
   "frotak-ai",
   "notifications",
+  "smartflow-docs",
 ];
 
 const external = {

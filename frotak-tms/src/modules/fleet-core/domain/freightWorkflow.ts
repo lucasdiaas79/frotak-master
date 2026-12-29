@@ -150,6 +150,35 @@ export const FREIGHT_MACRO_STAGES: FreightMacroStage[] = [
   },
 ];
 
+/**
+ * Quadro de hoje ("classic") ou com o SmartFlow documental ligado ("documentation"): a coluna
+ * "Aguardando CT-e/MDF-e" vira "Documentação" e passa a receber o frete carregado que aguarda a
+ * nota (docs/smartflow, decisão D4). As etapas internas (freight_stage) não mudam.
+ */
+export type FreightBoardProfile = "classic" | "documentation";
+
+export const DOCUMENTATION_MACRO_STAGES: FreightMacroStage[] = FREIGHT_MACRO_STAGES.map((stage) => {
+  if (stage.id === "INDO_CARREGAR") {
+    return {
+      ...stage,
+      description: "Aguardando motorista, em rota para carga ou no remetente.",
+    };
+  }
+  if (stage.id === "AGUARDANDO_CTE") {
+    return {
+      ...stage,
+      label: "Documentação",
+      shortLabel: "Documentação",
+      description: "NF-e, CT-e, CIOT, MDF-e e confirmação do motorista.",
+    };
+  }
+  return stage;
+});
+
+export function freightMacroStagesFor(profile: FreightBoardProfile = "classic") {
+  return profile === "documentation" ? DOCUMENTATION_MACRO_STAGES : FREIGHT_MACRO_STAGES;
+}
+
 export const FREIGHT_STAGE_ORDER = FREIGHT_STAGES.map((stage) => stage.id);
 
 const STAGE_BY_ID = Object.fromEntries(FREIGHT_STAGES.map((stage) => [stage.id, stage])) as Record<
@@ -161,17 +190,30 @@ const MACRO_STAGE_BY_ID = Object.fromEntries(
   FREIGHT_MACRO_STAGES.map((stage) => [stage.id, stage]),
 ) as Record<FreightMacroStageId, FreightMacroStage>;
 
+const DOCUMENTATION_MACRO_STAGE_BY_ID = Object.fromEntries(
+  DOCUMENTATION_MACRO_STAGES.map((stage) => [stage.id, stage]),
+) as Record<FreightMacroStageId, FreightMacroStage>;
+
 export function freightStageById(id: FreightStageId) {
   return STAGE_BY_ID[id];
 }
 
-export function freightMacroStageById(id: FreightMacroStageId) {
-  return MACRO_STAGE_BY_ID[id];
+export function freightMacroStageById(
+  id: FreightMacroStageId,
+  profile: FreightBoardProfile = "classic",
+) {
+  return profile === "documentation" ? DOCUMENTATION_MACRO_STAGE_BY_ID[id] : MACRO_STAGE_BY_ID[id];
 }
 
-export function macroStageFromFreightStage(id: FreightStageId): FreightMacroStageId {
+export function macroStageFromFreightStage(
+  id: FreightStageId,
+  profile: FreightBoardProfile = "classic",
+): FreightMacroStageId {
   if (id === "DISPONIVEL") return "DISPONIVEIS";
-  if (id === "EM_ROTA_CARREGAR" || id === "AGUARDANDO_NOTA") return "INDO_CARREGAR";
+  // Carregado, aguardando a nota: no SmartFlow, já é a primeira microetapa da Documentação.
+  if (id === "AGUARDANDO_NOTA")
+    return profile === "documentation" ? "AGUARDANDO_CTE" : "INDO_CARREGAR";
+  if (id === "EM_ROTA_CARREGAR") return "INDO_CARREGAR";
   if (
     id === "NOTA_EM_CONFERENCIA" ||
     id === "NOTA_APROVADA_AG_CTE" ||
@@ -183,12 +225,22 @@ export function macroStageFromFreightStage(id: FreightStageId): FreightMacroStag
   return "ROTA_FINALIZADA";
 }
 
+/**
+ * O frete já chegou à coluna dos documentos (ou passou dela). Antes disso, o microstatus
+ * documental ainda não diz nada ao operador: o caminhão nem carregou.
+ */
+export function macroStageReachedDocumentation(id: FreightMacroStageId) {
+  const order = FREIGHT_MACRO_STAGES.map((stage) => stage.id);
+  return order.indexOf(id) >= order.indexOf("AGUARDANDO_CTE");
+}
+
 export function macroStageOfVehicle(
   vehicle: Pick<Vehicle, "currentFreightId" | "freightStage" | "status">,
+  profile: FreightBoardProfile = "classic",
 ): FreightMacroStageId {
   const stage = stageOfVehicle(vehicle);
   if (stage === "DISPONIVEL" && vehicle.currentFreightId) return "INDO_CARREGAR";
-  return macroStageFromFreightStage(stage);
+  return macroStageFromFreightStage(stage, profile);
 }
 
 export function stageFromLegacyStatus(status: VehicleStatus): FreightStageId {

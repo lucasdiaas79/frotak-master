@@ -34,7 +34,10 @@ import type {
   PendingFreightDocument,
 } from "@/modules/fleet-core/domain/freightKanban";
 import { freightMacroStageById } from "@/modules/fleet-core/domain/freightWorkflow";
-import type { FreightMacroStageId } from "@/modules/fleet-core/domain/freightWorkflow";
+import type {
+  FreightBoardProfile,
+  FreightMacroStageId,
+} from "@/modules/fleet-core/domain/freightWorkflow";
 import { manualMoveFreightCard, uploadFreightDocument } from "@/modules/fleet-core/container";
 import { WorkflowConflictError } from "@/modules/fleet-core/domain/fleetOperations";
 import type { FreightDocument, Vehicle } from "@/lib/types";
@@ -74,6 +77,8 @@ interface ManualMoveDialogProps {
   /** Microetapa já escolhida (ex.: botão "Registrar" do passo seguinte do motorista). */
   initialTargetCode?: ManualTargetCode | null;
   documents: FreightDocument[];
+  /** Quadro com o SmartFlow ligado: coluna Documentação (decisões D4 e D22). */
+  boardProfile?: FreightBoardProfile;
   onOpenChange: (open: boolean) => void;
   onApplied: (vehicle: Vehicle) => void | Promise<void>;
   onConflict: () => void | Promise<void>;
@@ -86,14 +91,15 @@ export function ManualMoveDialog({
   targetMacroStage,
   initialTargetCode,
   documents,
+  boardProfile = "classic",
   onOpenChange,
   onApplied,
   onConflict,
   onDocumentsChanged,
 }: ManualMoveDialogProps) {
   const targets = useMemo(
-    () => (targetMacroStage ? manualTargetsForMacroStage(targetMacroStage) : []),
-    [targetMacroStage],
+    () => (targetMacroStage ? manualTargetsForMacroStage(targetMacroStage, boardProfile) : []),
+    [targetMacroStage, boardProfile],
   );
   const [targetCode, setTargetCode] = useState<ManualTargetCode | "">("");
   const [reason, setReason] = useState("");
@@ -136,7 +142,7 @@ export function ManualMoveDialog({
     vehicle && selectedTarget ? skippedTargetLabels(vehicle, selectedTarget) : [];
   const blocked = missingDocuments.length > 0 || !!requirements?.invoiceApprovalRequired;
   const targetMacroLabel = targetMacroStage
-    ? freightMacroStageById(targetMacroStage).label
+    ? freightMacroStageById(targetMacroStage, boardProfile).label
     : "Destino";
 
   function chooseFile(kind: PendingFreightDocument) {

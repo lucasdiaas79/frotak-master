@@ -1,0 +1,250 @@
+import {
+  DOC_STREAM_LABEL,
+  docStatusInfo,
+  type DocTone,
+  type DocType,
+} from "@/modules/smartflow-docs/domain/microstatus";
+import { formatAccessKey } from "@/modules/smartflow-docs/domain/documents";
+import { FLEET_TYPE_LABEL, isFleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import type { DocEvent } from "@/modules/smartflow-docs/domain/types";
+
+// Texto de cada evento da timeline documental (demanda 43). O banco grava o tipo do evento,
+// de/para, a mensagem e os detalhes; a tela so traduz.
+
+const DOC_STATUS_WORD: Record<DocType, Record<string, string>> = {
+  nfe: {
+    recebida: "recebida",
+    em_conferencia: "em conferência",
+    aprovada: "aprovada",
+    reprovada: "reprovada",
+    cancelada: "removida",
+  },
+  cte: {
+    pendente: "pendente",
+    processando: "em processamento",
+    autorizado: "autorizado",
+    rejeitado: "rejeitado",
+    denegado: "denegado",
+    cancelado: "cancelado",
+  },
+  ciot: {
+    pendente: "pendente",
+    processando: "em processamento",
+    contingencia: "em contingência",
+    gerado: "gerado",
+    rejeitado: "rejeitado",
+    cancelado: "cancelado",
+    encerrado: "encerrado",
+  },
+  mdfe: {
+    pendente: "pendente",
+    processando: "em processamento",
+    autorizado: "autorizado",
+    rejeitado: "rejeitado",
+    cancelado: "cancelado",
+    encerrado: "encerrado",
+  },
+};
+
+const DOC_TITLE_OVERRIDE: Record<string, string> = {
+  "cte.processando": "CT-e enviado para autorização",
+  "mdfe.processando": "MDF-e enviado para autorização",
+  "ciot.processando": "CIOT enviado à ANTT",
+};
+
+const ERROR_STATUSES = new Set(["reprovada", "rejeitado", "denegado"]);
+const DONE_STATUSES = new Set(["aprovada", "autorizado", "gerado", "encerrado"]);
+const PROCESSING_STATUSES = new Set(["processando", "contingencia"]);
+
+function isDocType(value: string): value is DocType {
+  return value === "nfe" || value === "cte" || value === "ciot" || value === "mdfe";
+}
+
+export function docStatusWord(docType: DocType, status: string): string {
+  return DOC_STATUS_WORD[docType][status] ?? status.replace(/_/g, " ");
+}
+
+function docStatusTone(status: string): DocTone {
+  if (ERROR_STATUSES.has(status)) return "danger";
+  if (DONE_STATUSES.has(status)) return "success";
+  if (PROCESSING_STATUSES.has(status)) return "info";
+  return "muted";
+}
+
+function text(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number") return String(value);
+  return null;
+}
+
+/** Mensagens da SEFAZ e da ANTT chegam sem ponto final; a descricao junta varias frases. */
+function sentence(value: unknown): string | null {
+  const body = text(value);
+  if (!body) return null;
+  return /[.!?]$/.test(body) ? body : `${body}.`;
+}
+
+const INTEGRATION_LABEL: Record<string, string> = {
+  focus_nfe: "Focus NF",
+  antt: "ANTT",
+  ipef: "IPEF",
+};
+
+function fleetLabel(value: unknown): string {
+  return isFleetType(value) ? FLEET_TYPE_LABEL[value] : (text(value) ?? "-");
+}
+
+function microstatusLabel(value: string | null): string | null {
+  return value ? (docStatusInfo(value)?.label ?? value) : null;
+}
+
+export interface DocEventView {
+  title: string;
+  description: string | null;
+  tone: DocTone;
+  actor: string;
+}
+
+export function docEventActor(event: Pick<DocEvent, "actorKind" | "actorLabel" | "integration">) {
+  const label = event.actorLabel?.trim() || "FrotaK";
+  if (event.actorKind === "motorista") return `Motorista ${label}`;
+  if (event.actorKind === "integracao") {
+    const integration = event.integration?.trim();
+    return `Integração ${integration ? (INTEGRATION_LABEL[integration] ?? integration) : label}`;
+  }
+  if (event.actorKind === "sistema") return label === "FrotaK" ? "Sistema FrotaK" : label;
+  return label;
+}
+
+function documentEventView(event: DocEvent, docType: DocType, status: string): DocEventView {
+  const details = event.details ?? {};
+  const name = DOC_STREAM_LABEL[docType];
+  const title =
+    DOC_TITLE_OVERRIDE[`${docType}.${status}`] ?? `${name} ${docStatusWord(docType, status)}`;
+
+  const parts: string[] = [];
+  const error = sentence(event.message);
+  if (error) parts.push(error);
+  const errorCode = text(details.erro);
+  if (errorCode) {
+    const kind =
+      details.tipo_erro === "tecnico"
+        ? "erro técnico"
+        : details.tipo_erro === "negocio"
+          ? "erro de negócio"
+          : "erro";
+    parts.push(`Código ${errorCode} (${kind}).`);
+  }
+  if (details.substitui) {
+    parts.push(docType === "nfe" ? "Substitui a NF-e reprovada." : `Substitui o ${name} anterior.`);
+  }
+  const file = text(details.arquivo);
+  if (file) parts.push(`Arquivo ${file}.`);
+  const number = text(details.numero);
+  if (number) parts.push(`Número ${number}.`);
+  const key = formatAccessKey(text(details.chave));
+  if (key) parts.push(`Chave ${key}.`);
+  const protocol = text(details.protocolo);
+  if (protocol) parts.push(`Protocolo ${protocol}.`);
+  const ciot = text(details.ciot);
+  if (ciot) parts.push(`CIOT ${ciot}.`);
+  if (event.fromStatus && event.fromStatus !== status) {
+    parts.push(`Antes: ${docStatusWord(docType, event.fromStatus)}.`);
+  }
+
+  return {
+    title,
+    description: parts.length ? parts.join(" ") : null,
+    tone: docStatusTone(status),
+    actor: docEventActor(event),
+  };
+}
+
+export function describeDocEvent(event: DocEvent): DocEventView {
+  const actor = docEventActor(event);
+  const details = event.details ?? {};
+
+  switch (event.eventType) {
+    case "frota.classificada":
+      return {
+        title: "Frete classificado",
+        description: `Frete classificado como ${fleetLabel(details.tipo_frota ?? event.toStatus)}.`,
+        tone: "muted",
+        actor,
+      };
+    case "documentacao.iniciada":
+      // D27: o microstatus começa aqui, quando o frete entra na coluna Documentação.
+      return {
+        title: "Documentação iniciada",
+        description: "O frete entrou em Documentação.",
+        tone: "muted",
+        actor,
+      };
+    case "microstatus.alterado": {
+      const to = microstatusLabel(event.toStatus) ?? "-";
+      const from = microstatusLabel(event.fromStatus);
+      return {
+        title: `Microstatus: ${to}`,
+        description: from ? `Antes: ${from}.` : "Primeiro microstatus do frete.",
+        tone: docStatusInfo(event.toStatus)?.tone ?? "muted",
+        actor,
+      };
+    }
+    case "frota.recalculada":
+      return {
+        title: "Tipo de frota recalculado",
+        description: [
+          `${fleetLabel(event.fromStatus)} → ${fleetLabel(event.toStatus)}.`,
+          sentence(event.message),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "info",
+        actor,
+      };
+    case "frota.reclassificada":
+      return {
+        title: "Frete reclassificado",
+        description: [
+          `${fleetLabel(event.fromStatus)} → ${fleetLabel(event.toStatus)}.`,
+          sentence(event.message) ? `Motivo: ${sentence(event.message)}` : null,
+          details.travado_antes ? "Os documentos já emitidos continuam como estavam." : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "warning",
+        actor,
+      };
+    default: {
+      const [prefix, status] = event.eventType.split(".");
+      if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);
+      return {
+        title: event.eventType,
+        description: text(event.message),
+        tone: "muted",
+        actor,
+      };
+    }
+  }
+}
+
+/**
+ * Instante em microssegundos. O banco grava com clock_timestamp (microssegundos) e o Date do
+ * JavaScript corta em milissegundos: sem isso, a nota aprovada e o microstatus que ela causou,
+ * gravados no mesmo milissegundo, empatariam.
+ */
+export function eventInstant(value: string): number {
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) return 0;
+  const fraction = /[T ]\d{2}:\d{2}:\d{2}\.(\d+)/.exec(value)?.[1] ?? "";
+  return ms * 1000 + Number(fraction.slice(3, 6).padEnd(3, "0"));
+}
+
+/** Mais recente primeiro; empate pela ordem de gravacao. */
+export function sortDocEvents(events: readonly DocEvent[]): DocEvent[] {
+  return [...events].sort(
+    (a, b) =>
+      eventInstant(b.occurredAt) - eventInstant(a.occurredAt) ||
+      eventInstant(b.createdAt) - eventInstant(a.createdAt),
+  );
+}
