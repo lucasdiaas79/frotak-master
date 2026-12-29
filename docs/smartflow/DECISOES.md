@@ -149,3 +149,67 @@ fica riscada com a data da mudança.
   `private.smartflow_doc_stage_started`, gatilho `vehicles_smartflow_stage`,
   `macroStageReachedDocumentation` e `docPanelView`; o teste do fluxo confere que banco e tela
   usam as mesmas etapas.
+
+## Decisões da Onda 2 (2026-12-29)
+
+- **D28. A configuração fiscal mora na ficha do cliente, no Central.** A aba Fiscal de
+  `/clientes/<slug>` reúne a empresa emitente, a Focus NF e a ANTT. Só a equipe FrotaK com papel
+  `super_admin` ou `operations` grava, testa e ativa; `support` e `read_only` só consultam, sem
+  campo de token ou certificado. Tudo fica no banco do cliente (`smartflow_fiscal_settings` e
+  `workspace_integrations`, por espaço de trabalho), gravado pelas funções
+  `smartflow_admin_*`, que só a service role chama: no banco único direto, nas VPS pelo agente
+  (`/clients/<slug>/smartflow`). O TMS lê a empresa emitente e a situação das integrações, nunca a
+  credencial. A configuração vale com o módulo desligado e passa a ser usada quando ele liga.
+- **D29. Segredo cifrado no servidor do Central, preso ao cliente.** Token da Focus e certificado
+  A1 (certificado, cadeia e chave em PEM) são cifrados com AES-256-GCM pela chave
+  `SMARTFLOW_SECRETS_KEY` do servidor do Central (32 bytes, fora do Git e do banco). O envelope
+  `{v, alg, kid, iv, tag, data}` usa como dado adicional `<cliente>:<fornecedor>:<chave>`: um
+  envelope copiado para outro cliente ou outro campo não abre. O banco confere o formato do
+  envelope e recusa texto aberto. A senha do PFX só abre o arquivo na hora e não é guardada. Nada
+  disso volta para a tela, entra na auditoria ou aparece em log; a auditoria guarda só o que mudou,
+  a impressão digital, a validade e o CNPJ do certificado.
+- **D30. Homologação e produção separadas.** Cada ambiente tem seu token (`token_homologacao`,
+  `token_producao`) e seu teste. A integração emite só no ambiente escolhido e só fica ativa com
+  teste aprovado nele. Trocar para produção pede confirmação; ao trocar, sem teste aprovado no
+  ambiente novo, a integração volta para inativa. Trocar o token, o certificado ou o endereço apaga
+  o teste daquele ambiente (o certificado apaga os dois).
+- **D31. Teste da Focus sem efeito.** O teste consulta uma referência que não existe, no CT-e e no
+  MDF-e. 404 `nao_encontrado` prova o token e o documento liberado; 401 é token recusado; 422
+  `permissao_negada` diz qual documento falta habilitar na Focus. Nada é emitido nem cobrado.
+- **D32. Certificado conferido no servidor; o teste da ANTT decide o CIOT direto.** O Central só
+  grava o A1 que abre com a senha, está na validade, é da ICP-Brasil, permite autenticação de
+  cliente e traz o e-CNPJ (`otherName` 2.16.76.1.3.3, ou o CN terminado em `:<CNPJ>`) com a mesma
+  raiz da empresa emitente (o da matriz serve à filial). O teste abre TLS mútuo e consulta a situação
+  do transportador e a frota própria, sem declarar nada. `ok` quer dizer que a ANTT respondeu e
+  reconheceu a empresa; `eligible`, que ela pode gerar CIOT direto (RNTRC ativo, ETC, não
+  equiparada a TAC). Sem elegibilidade a integração não ativa e o CIOT vai por IPEF, registrado à
+  mão (U2). Certificado recusado na negociação TLS vira a mensagem da regra C1. Trocar o CNPJ ou o
+  RNTRC da empresa emitente apaga o teste da ANTT (e o CNPJ, também o da Focus): o banco desativa
+  a integração e o Central avisa que é preciso testar de novo.
+- **D33. Campos fiscais nos cadastros de hoje.** Clientes, motoristas, veículos e carretas ganham
+  colunas opcionais (endereço completo, CEP, código do IBGE, inscrição estadual, CPF, tara,
+  capacidade, rodado, carroceria, UF de licenciamento, eixos, proprietário), e o proprietário do
+  veículo de terceiro ganha a tabela `fleet_owners`. O banco confere o formato ao gravar (CEP com 8
+  dígitos, município existente, códigos da tabela); o dígito verificador e a coerência são
+  conferidos pelo checklist, porque o cadastro antigo pode ter dado errado e não pode travar o
+  cadastro de hoje. Os municípios vêm da tabela do IBGE (`ibge_municipalities`, 5.571); cidade sem
+  código é procurada pelo nome sem acento e pela UF.
+- **D34. Uma regra de prontidão, uma correção explícita.** `get_smartflow_readiness` monta o
+  retrato do frete (frete, partes, frota, emitente, integrações, sem segredo) e
+  `evaluateReadiness` no `domain` do TMS decide o que falta, o que é inválido e o que só avisa, por
+  documento. A tela e o servidor que vai emitir (Ondas 4 a 6) usam a mesma regra. O botão Corrigir
+  abre o cadastro mestre certo; `smartflow_correct_cadastro` grava só o que mudou, confere de novo e
+  registra "Cadastro corrigido" na timeline do frete, com antes e depois. O checklist se atualiza
+  em tempo real com a mudança do cadastro e do emitente; a situação das integrações é relida na
+  volta do foco e no botão "Conferir de novo".
+- **D35. Rota do CIOT no checklist.** Frete com terceiro vai pela IPEF; frota própria vai direto só
+  com a ANTT ativa e a empresa elegível; nos outros casos, registro manual, com o motivo. Só a rota
+  direta pede os dados do CIOT (CEP de origem e destino, eixos); no registro manual o CIOT não
+  depende do cadastro.
+- **D36. Servidor real que não abre conexão.** Na conferência da VPS (2026-12-29), a homologação da
+  ANTT resolveu o DNS mas não abriu a porta 443: ela só atende servidores liberados. O teste separa
+  "não abriu conexão" (`unreachable`) de "conectou e não respondeu a tempo" (`timeout`). No
+  primeiro caso, a mensagem pede para confirmar com a ANTT o endereço do ambiente e a liberação do
+  servidor do FrotaK, em vez de "tente de novo". A liberação do endereço de saída da VPS de serviço
+  entra no pedido de acesso à ANTT, junto do cadastro do certificado. Na Focus, o 401 real vem em
+  JSON com o código `permissao_negada`, o mesmo do 422; vale o status.

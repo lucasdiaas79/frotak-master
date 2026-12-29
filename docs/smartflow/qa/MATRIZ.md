@@ -88,3 +88,83 @@ evidências, os caminhos partem de `onda-1/`.
   mantidos pela D4.
 - O diálogo "Encerrar frete" mostra termos técnicos (`freight_id`, `current_freight_id`). É texto do
   fluxo de hoje.
+
+## Onda 2 · configuração fiscal e prontidão (demandas 05, 06 e 07, parte de 44)
+
+Rodada final de 2026-12-29, no código dos commits `41c7e79` e `d673386`:
+
+- Central, `npm run test:smartflow-fiscal`: 22 de 22. TMS, `npm run test:modules`: 138 de 138, com
+  os 21 de `test-smartflow-readiness-module.ts` (`onda-2/unit.txt`).
+- `stack.sh test-sql`: 12 de 13 arquivos, com `smartflow_fiscal_readiness.sql` inteiro (§1 a §10,
+  mais §7b). A falha continua a de `financial_foundation_phase1.sql`, alheia ao SmartFlow
+  (`onda-2/sql.txt`).
+- Agente dos bancos, `test_agent.py`: 17 de 17, com as rotas do SmartFlow (`onda-2/agent.txt`).
+- E2E: 8 de 8 cenários, 224 verificações e nenhuma falha, numa rodada só com o banco recriado
+  (`onda-2/summary.json`; cada pasta tem vídeo, prints e `result.json` com cada verificação).
+- `node scripts/verify-all.mjs --build`: 21 de 21 passos (`onda-2/verify-all.txt`).
+
+A Focus NF e a ANTT são simuladas (`scripts/smartflow-e2e/simulators.mjs`): a Focus responde como a
+API v2 (404 `nao_encontrado` com token certo, 401 em HTML com token errado, 422 sem permissão de
+MDF-e) e a ANTT exige TLS mútuo e responde como o DCS PEF v1.1. Os certificados de teste são
+gerados a cada rodada (AC raiz ICP-Brasil de teste, e-CNPJ do cliente, de outro CNPJ, vencido e de
+AC fora da ICP-Brasil). O teste com a Focus e a ANTT reais fica para quando a empresa piloto mandar
+token, certificado e o acesso à homologação (ver "Depende do cliente" no PLANO).
+
+O Central entra com e-mail, senha e o segundo fator: o roteiro lê o segredo do autenticador na
+primeira entrada e gera o código (RFC 6238), como um aplicativo autenticador.
+
+Nos testes de unidade, `test-smartflow-fiscal-module.ts` (Central) e
+`test-smartflow-readiness-module.ts` (TMS); nas evidências, os caminhos partem de `onda-2/`.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 05 | As credenciais nunca aparecem no frontend: o token não volta para a tela, o campo esvazia depois de gravar e nenhuma resposta do Central traz token, certificado, chave, senha ou envelope | unit "token da Focus: gravado cifrado, sem aparecer na auditoria; teste sem emitir", "retrato do banco (smartflow_admin_fiscal) para a tela"; sql §4, §6; e2e `central-focus` (17 respostas das funções do servidor lidas, tela lida em texto, HTML e campos) | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-focus/result.json`, `05-focus-final.png` |
+| 05 | Homologação e produção separadas: um token por ambiente, cada ambiente com seu teste; o token de homologação é recusado em produção | unit "ambiente: producao exige confirmacao; ativar exige o que falta"; sql §6; e2e `central-focus` (o simulador só aceitou cada token no seu ambiente) | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-focus/03-focus-confirma-producao.png`, `04-focus-producao-testada.png` |
+| 05 | Homologação nunca usa a credencial de produção; trocar de ambiente desativa até testar, e produção pede confirmação | sql §6; e2e `central-focus` | sql, e2e-sim | ✅ 2026-12-29 | `central-focus/03-focus-confirma-producao.png`, `result.json` |
+| 05 | Configuração por cliente: gravada no banco do próprio cliente, cifrada com a chave do servidor e presa ao cliente (o envelope copiado para outro cliente não abre) | unit "segredo cifrado no formato que o banco aceita e preso ao cliente e a chave"; sql §5, §6; agente: rotas `smartflow` por cliente (`test_agent.py`) | unit, sql | ✅ 2026-12-29 | `unit.txt`, `sql.txt`, `agent.txt` |
+| 05 | Teste de conectividade sem emitir: só consultas de uma referência que não existe; token recusado e CNPJ sem MDF-e com mensagem clara | unit "Focus: so 404 nao_encontrado (ou 200) prova o token", "teste da Focus: token recusado para na primeira rota; CNPJ sem MDF-e diz qual", "HttpFocusProbe: Basic com o token; 401 em HTML vira status sem corpo"; e2e `central-focus` | unit, e2e-sim | ✅ 2026-12-29 | `central-focus/01-focus-token-recusado.png`, `02-focus-ativa-homologacao.png` |
+| 05 | Só ativa com teste aprovado no ambiente escolhido; um token novo apaga o teste anterior | unit "o que falta para ativar, igual a smartflow_integration_ready"; sql §6; e2e `central-focus` | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-focus/02-focus-ativa-homologacao.png` |
+| 05 | Credenciais fora dos logs e da auditoria | unit "token da Focus: gravado cifrado, sem aparecer na auditoria; teste sem emitir"; e2e `central-focus` (logs do Central, do TMS e dos simuladores; auditoria do banco) | unit, e2e-sim | ✅ 2026-12-29 | `central-focus/result.json` |
+| 05 | Sem configuração, a emissão fica bloqueada com mensagem clara | unit (TMS) "integracao Focus: falta, teste falho, sem teste, inativa e ativa", "sem emitente nada sai, e a mensagem de bloqueio diz o que falta"; sql §8; e2e `central-emitente` (o que falta para ativar) | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-emitente/02-aba-fiscal-sem-emitente.png` |
+| 05, 06 | Empresa emitente: o próprio cliente ou uma filial (mesma raiz de CNPJ), com município do IBGE; dado errado recusado campo a campo e nada gravado | unit "empresa emitente: as mesmas regras de smartflow_admin_save_emitter", "CNPJ numerico e alfanumerico, RNTRC e chave de nome iguais ao banco"; sql §1, §2, §5; e2e `central-emitente` | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-emitente/03-emitente-dados-errados.png`, `04-emitente-busca-ibge.png`, `05-emitente-salvo.png` |
+| 05, 06 (D32) | Trocar o CNPJ do emitente pede teste novo da Focus e da ANTT; trocar o RNTRC, só da ANTT; a tela avisa | unit "emitente salvo: avisa quais testes o banco apagou com o CNPJ ou o RNTRC novo"; sql §7b; e2e `central-antt` | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-antt/04-antt-tac-ipef.png` |
+| 05, 06 | Equipe do Master só de consulta vê a situação, sem gravar, testar nem ativar | unit "empresa emitente: papel de consulta nao grava; invalida nao audita; valida audita antes"; e2e `central-consulta` | unit, e2e-sim | ✅ 2026-12-29 | `central-consulta/02-central-consulta.png` |
+| 06 | HTTPS com TLS mútuo e certificado A1 ICP-Brasil (e-CNPJ do cliente) | unit "A1: le validade, ICP-Brasil, autenticacao de cliente e o CNPJ do otherName", "HttpsAnttProbe: TLS mutuo aceito, certificado de AC desconhecida recusado"; e2e `central-antt` (toda chamada chegou ao simulador com o e-CNPJ no TLS) | unit, e2e-sim | ✅ 2026-12-29 | `central-antt/03-antt-ativa.png`, `result.json` |
+| 06 | Certificado protegido no backend: conferido no servidor, cifrado (AES-256-GCM) no banco do cliente, senha não guardada | unit "certificado A1: emitente antes, conferencias e nenhum segredo na auditoria"; sql §7; e2e `central-antt` | unit, sql, e2e-sim | ✅ 2026-12-29 | `central-antt/result.json` |
+| 06 | Uma configuração por cliente e por ambiente, com endereço https da ANTT | unit "endereco da ANTT: https completo; vazio volta ao do DCS", "endereco da ANTT pela tela: invalido recusa; o do DCS grava vazio"; sql §7 | unit, sql | ✅ 2026-12-29 | `unit.txt`, `sql.txt` |
+| 06 | Certificado inválido ou vencido dá erro operacional claro e nada é gravado (senha errada, vencido, outro CNPJ, fora da ICP-Brasil) | unit "teste da ANTT: TAC vai para IPEF; certificado recusado, vencido e rejeicao com codigo"; e2e `central-antt` | unit, e2e-sim | ✅ 2026-12-29 | `central-antt/01-antt-certificados-recusados.png` |
+| 06 | Certificado que a ANTT não cadastrou: a conexão segura cai e a mensagem diz o que fazer | e2e `central-antt` (regra C1, `tls_reset`) | e2e-sim | ✅ 2026-12-29 | `central-antt/02-antt-certificado-nao-cadastrado.png` |
+| 06 | Certificado válido comunica: situação do transportador e frota própria consultadas, nada declarado | unit "teste da ANTT: situacao e frota, elegibilidade gravada, nada declarado"; e2e `central-antt` (RNTRC de 8 dígitos com zero na frente) | unit, e2e-sim | ✅ 2026-12-29 | `central-antt/03-antt-ativa.png` |
+| 06 | Geração direta bloqueada quando a empresa não é elegível: TAC (ou ETC equiparada) vai para a IPEF, registro manual (U2) | unit "CIOT direto so para ETC com RNTRC ativo que a ANTT nao equipara ao TAC", "rota do CIOT: terceiro pela IPEF, sem ANTT ou sem elegibilidade a mao"; e2e `central-antt`, `tms-terceiro-tempo-real` | unit, e2e-sim | ✅ 2026-12-29 | `central-antt/04-antt-tac-ipef.png`, `tms-terceiro-tempo-real/01-terceiro-inicial.png` |
+| 06 | Nenhum segredo chega ao frontend, à auditoria ou aos logs | e2e `central-antt` (18 respostas das funções do servidor, tela, auditoria e logs) | e2e-sim | ✅ 2026-12-29 | `central-antt/result.json`, `05-antt-final.png` |
+| 06 | Empresa sem configuração válida não emite | unit (TMS) "rota do CIOT: terceiro pela IPEF, sem ANTT ou sem elegibilidade a mao", "sem emitente nada sai, e a mensagem de bloqueio diz o que falta"; sql §8 | unit, sql | ✅ 2026-12-29 | `unit.txt`, `sql.txt` |
+| 07 | Após a NF-e aprovada, o frete mostra o que falta para CT-e, CIOT e MDF-e, em ordem (CT-e e CIOT antes do MDF-e) | unit "frete completo: tudo valido e o CT-e liberado depois da NF-e aprovada", "NF-e pendente ou reprovada segura CT-e e MDF-e"; sql §8; e2e `tms-checklist` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-checklist/01-checklist-inicial.png` |
+| 07 | Dado ausente e dado inválido aparecem separados, com o motivo, o campo e o cadastro; avisos não bloqueiam | unit "dado ausente e diferente de dado invalido, e aponta o campo e o cadastro", "municipio: sem cidade falta, nome fora do IBGE e UF trocada sao invalidos", "avisos nao bloqueiam: IE ausente, RENAVAM errado e pagador diferente do tomador"; e2e `tms-checklist` | unit, e2e-sim | ✅ 2026-12-29 | `tms-checklist/01-checklist-inicial.png` |
+| 07 | Acesso para corrigir: o botão Corrigir abre o cadastro certo; dado errado é recusado com mensagem clara (CEP curto, CPF com dígito errado, município fora do IBGE) | unit "validacao de campo: vazio so falha se obrigatorio, digito e faixa conferidos", "catalogo de campos: as mesmas chaves que smartflow_correct_cadastro aceita", "correcao: confere antes, manda so o patch, e traduz a recusa do banco"; sql §10; e2e `tms-checklist` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-checklist/02-corrigir-remetente-cep.png`, `03-corrigir-destinatario.png` |
+| 07 | Corrigido o cadastro, a emissão é liberada na hora (CT-e e CIOT liberados; o MDF-e espera os dois) | e2e `tms-checklist` | e2e-sim | ✅ 2026-12-29 | `tms-checklist/04-cte-liberado.png`, `05-checklist-corrigido.png` |
+| 07 | A correção fica no histórico documental do frete, com autor, antes e depois | unit "timeline: correcao e inclusao de cadastro"; sql §10; e2e `tms-checklist` (5 correções no banco e na timeline) | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-checklist/06-timeline-correcoes.png` |
+| 07 | Quem só consulta vê o checklist, sem o botão Corrigir | e2e `tms-checklist` (perfil Leitura) | e2e-sim | ✅ 2026-12-29 | `tms-checklist/07-checklist-leitura.png`, `video-leitura.mp4` |
+| 07 | Veículo de terceiro pede o proprietário (CPF ou CNPJ, RNTRC, UF e tipo) para o MDF-e; o mesmo proprietário serve ao cavalo e à carreta | unit "veiculo de terceiro exige proprietario completo no MDF-e"; e2e `tms-terceiro-tempo-real` | unit, e2e-sim | ✅ 2026-12-29 | `tms-terceiro-tempo-real/04-novo-proprietario.png`, `05-terceiro-proprietarios.png` |
+| 07 | Correção feita em outra tela (Clientes) aparece no checklist aberto, sem recarregar | sql §9; e2e `tms-terceiro-tempo-real` (gestor e operador em janelas separadas) | sql, e2e-sim | ✅ 2026-12-29 | `tms-terceiro-tempo-real/02-clientes-corrige-destinatario.png`, `03-terceiro-tempo-real.png`, `video-gestor.mp4`, `video-operador.mp4` |
+| 07 | CIOT direto exige eixos na faixa da ANTT e CEP de origem e destino | unit "CIOT direto exige eixos na faixa da ANTT e CEP de origem e destino"; e2e `tms-checklist` | unit, e2e-sim | ✅ 2026-12-29 | `tms-checklist/01-checklist-inicial.png` |
+| 44 (parte) | Tokens e certificados fora dos logs; cada teste de conexão registrado na auditoria, sem segredo | e2e `central-focus`, `central-antt` | e2e-sim | ✅ 2026-12-29 | `central-focus/result.json`, `central-antt/result.json` |
+| 44 | Registro técnico de cada chamada de emissão, métricas e alertas | chega com a emissão (Ondas 4 a 6) | — | ⬜ Ondas 4 a 6 | — |
+| D2 | Desligado, o TMS não mostra o checklist nem os botões de dados fiscais; o Central avisa e guarda a configuração | e2e `modulo-desligado` | e2e-sim | ✅ 2026-12-29 | `modulo-desligado/01-tms-modulo-desligado.png`, `02-central-modulo-desligado.png` |
+| Visual | Aba Fiscal do Central no celular (tema escuro, padrão do Master) e no claro; checklist e correção do TMS no celular, tema escuro, sem rolagem lateral | e2e `telas-celular-tema` | e2e-sim | ✅ 2026-12-29 | `telas-celular-tema/01` a `04` e os três vídeos |
+| Base | O resto do banco, do Central e do TMS continua igual | `stack.sh test-sql` (12 de 13, ver acima); `verify-all --build` | sql, unit | ✅ 2026-12-29 | `sql.txt`, `verify-all.txt` |
+| U1 | Onda 2 publicada com o módulo desligado: as 2 migrations no Central e nos 6 clientes, 5571 municípios em cada banco, nenhum cliente ligado, nenhum emitente, proprietário, integração fiscal ou correção gravados; chave de cifra de 32 bytes, a mesma no Master e no TMS, só para o root | `deploy-vps.ps1` (versões `20261229-151648-6370b24` e `20261229-153147-96184cf`) e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-29 | `vps.txt` |
+| 05 | A Focus real recusa o token falso: 401 em JSON (`permissao_negada`), que o Central lê como token recusado | curl da VPS de serviço; unit "Focus: so 404 nao_encontrado (ou 200) prova o token" | vps, unit | ✅ 2026-12-29 | `vps.txt` |
+| 06 | ANTT real: a homologação não abre conexão sem liberação do servidor e o Central diz o que pedir à ANTT; a produção derruba o TLS com certificado não cadastrado, como o simulador | adaptador do Central contra os dois endereços; unit "HttpsAnttProbe: TLS mutuo aceito, certificado de AC desconhecida recusado" | vps, unit | ✅ 2026-12-29 | `vps.txt` |
+| U3 | Cliente `homologacao` no Central para testes no servidor | precisa de uma conta da plataforma com o segundo fator | vps | ⬜ a criar | — |
+
+### Observações do QA da Onda 2
+
+- Na tela de Clientes do TMS, o CEP e o bairro do formulário de hoje só ajudam a achar o endereço
+  no mapa e não são gravados. Os dados fiscais (logradouro, número, bairro, CEP e município do IBGE)
+  são gravados pelo botão "Dados fiscais", que só aparece com o SmartFlow ligado. Quem preenche o
+  CEP no formulário de hoje e depois vê "CEP falta" no checklist pode estranhar. Proposta para o
+  P.O.: com o módulo ligado, o formulário passa a gravar o CEP e o bairro nas colunas fiscais.
+- O modo do Central com um banco por cliente (o agente dos bancos) é coberto pelos testes do agente
+  e pela conferência na VPS; o E2E roda com o Central e o TMS no mesmo banco.
+- O módulo continua desligado em todos os clientes reais. A configuração da Focus NF e da ANTT pode
+  ficar gravada com o módulo desligado; ela só passa a valer quando o módulo é ligado.

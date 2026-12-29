@@ -74,3 +74,32 @@ prazo.**
 2. Pedido à ANTT (`pef@antt.gov.br`): host e contexto do ambiente de homologação e cadastro do
    certificado.
 3. Homologação aprovada antes de usar em produção.
+
+## Comportamento confirmado na Onda 2 (D32)
+
+- **TLS mútuo no Node.js:** quando o servidor recusa o certificado do cliente (AC não aceita, ou
+  certificado não cadastrado), o Node não recebe alerta TLS: a conexão cai com `ECONNRESET`
+  ("Client network socket disconnected before secure TLS connection was established" no TLS 1.2,
+  "socket hang up" no TLS 1.3). O Central separa esse caso (`tls_reset`: a conexão TCP abriu e caiu
+  na negociação) de rede fora do ar e de servidor sem certificado confiável, e diz ao operador que
+  em geral é a regra C1, certificado ainda não cadastrado na ANTT para aquele ambiente.
+- **Servidores reais, 2026-12-29** (da VPS de serviço e desta máquina, com o adaptador do Central e
+  um certificado de teste):
+  - homologação (`appservices-hml.antt.gov.br`): o DNS responde, mas a porta 443 não abre conexão.
+    A ANTT só atende quem ela liberou, o que bate com o pedido de acesso por `pef@antt.gov.br`. O
+    Central chama esse caso de `unreachable` e diz ao operador para confirmar com a ANTT o endereço
+    do ambiente e a liberação do servidor do FrotaK. Junto do certificado da empresa piloto, é
+    preciso pedir à ANTT a liberação do endereço de saída da VPS de serviço;
+  - produção (`appservices.antt.gov.br`): a porta abre e, com um certificado que a ANTT não
+    cadastrou, a conexão cai na negociação TLS (`tls_reset`), como no simulador. Nada chega a ser
+    enviado.
+- **Teste de conexão sem declarar nada:** `ConsultarSituacaoTransportador` (CNPJ e RNTRC do
+  emitente) e `ConsultarFrotaTransportador` com as placas da frota própria, em lotes de 50. A
+  resposta traz `RNTRCAtivo`, `TipoTransportador` (TAC, ETC ou CTC) e `EquiparadoTAC`.
+- **RNTRC com 9 dígitos:** o RNTRC de 8 dígitos vai com um zero na frente (`012345678`).
+- **Campos sem diferenciar maiúsculas:** a leitura aceita `Codigo` e `codigo`, e `Codigo` e
+  `Mensagem` em texto ou em lista. Sucesso é todo código em 110 ou 111.
+- **Elegibilidade ao CIOT direto:** RNTRC ativo, categoria ETC e não equiparada a TAC pela ANTT. A
+  regra "mais de três veículos" vem da própria ANTT (`EquiparadoTAC`), que conhece a frota
+  registrada. Placa da frota própria fora do RNTRC é aviso: o CIOT com ela seria recusado (B15),
+  mas a empresa continua elegível.

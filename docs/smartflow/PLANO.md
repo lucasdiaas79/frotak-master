@@ -43,9 +43,9 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 02 | “Aguardando CT-e/MDF-e” vira “Documentação” | 1 | 03, 04 | ✅ | `0b0d3e5`, `1786557` · `onda-1/coluna-documentacao` (D22); o passo 4, liberar o avanço, é a demanda 39 (D14) |
 | 03 | Microstatus documentais | 1 | 04 | ✅ | `0b0d3e5`, `1786557` · `onda-1/microstatus-nfe-pela-tela`, `documentos-fiscais-e-erros` (D20, D27) |
 | 04 | Estrutura central de documentos | 1 | — | ✅ | `0b0d3e5`, `1786557` · `onda-1/documentos-fiscais-e-erros` (D6, D25) |
-| 05 | Configuração fiscal e Focus NF por cliente | 2 | 0 | ⬜ | |
-| 06 | Configuração ANTT para CIOT direto | 2 | 0 | ⬜ | |
-| 07 | Prontidão documental | 2 | 04, 05, 06 | ⬜ | |
+| 05 | Configuração fiscal e Focus NF por cliente | 2 | 0 | ✅ | `41c7e79`, `d673386`, `96184cf` · `onda-2/central-emitente`, `central-focus`, `central-consulta` (D28 a D31) |
+| 06 | Configuração ANTT para CIOT direto | 2 | 0 | ✅ | `41c7e79`, `d673386`, `96184cf` · `onda-2/central-antt` (D29, D30, D32) |
+| 07 | Prontidão documental | 2 | 04, 05, 06 | ✅ | `41c7e79`, `d673386` · `onda-2/tms-checklist`, `tms-terceiro-tempo-real` (D33 a D35) |
 | 08 | Receber e vincular NF-e | 3 | 03, 04 | ⬜ | |
 | 09 | Aprovar ou reprovar NF-e | 3 | 08 | ⬜ | hoje a reprovação deixa o frete em `NOTA_APROVADA_AG_CTE` (observação da Onda 1 na matriz) |
 | 10 | Reaproveitamento e override | 3 | 07, 09 | ⬜ | |
@@ -82,7 +82,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
 | 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; cancelamento, correção e encerramento chegam nas Ondas 4 a 6 |
-| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; registro de cada chamada, métricas e alertas da Onda 2 em diante |
+| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; registro de cada chamada de emissão, métricas e alertas nas Ondas 4 a 6 |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
 
@@ -93,8 +93,8 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Módulo `smartflow_docs` no banco, no Central e no TMS, desligado em todos | ✅ `202612280001`, `supabase/tests/smartflow_module.sql` |
 | Permissões do SmartFlow no catálogo de permissões | ✅ 10 permissões, padrão por cargo ao ligar o módulo |
 | Banco local descartável com todas as migrations e dados de teste | ✅ `scripts/smartflow-e2e/stack.sh` e `seed-base.sql` |
-| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | ⬜ passa para a Onda 2, junto do código que o usa (teste de conexão), e cresce nas Ondas 4 e 6 |
-| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ⬜ passa para a Onda 2, junto do código que o usa, e cresce na Onda 5 |
+| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | 🟨 teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); emissão e webhooks nas Ondas 4 e 6 |
+| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | 🟨 TLS mútuo, situação do transportador e frota na Onda 2; declaração do CIOT na Onda 5 |
 | Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
 | Publicação na VPS | ✅ junto da Onda 1, versão `20261228-221004-1786557` |
@@ -111,6 +111,23 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Commits | ✅ `0b0d3e5` (código), `1786557` (E2E) |
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-28, versão `20261228-221004-1786557`: migrations em todos os bancos, nenhum cliente ligado, tabelas novas vazias (`onda-1/vps.txt`) |
 
+## Onda 2 · configuração fiscal e prontidão
+
+| Item | Situação |
+|---|---|
+| Banco: municípios do IBGE (5571), dados fiscais nos cadastros, proprietários de veículo, empresa emitente, integrações Focus NF e ANTT gravadas só pelo Central, retrato de prontidão e correção do cadastro com histórico (D33, D34) | ✅ `202612290001`, `202612290002`, `supabase/tests/smartflow_fiscal_readiness.sql` (§1 a §10, §7b) |
+| Central: aba Fiscal na ficha do cliente (D28), segredos cifrados com AES-256-GCM presos ao cliente (D29), ambientes separados (D30), teste da Focus sem emitir (D31), certificado A1 e TLS mútuo com a ANTT e elegibilidade ao CIOT direto (D32) | ✅ `frotak-central/src/modules/smartflow-fiscal` |
+| TMS: checklist de prontidão no detalhe do frete, correção do cadastro pelo checklist e pelas telas de cadastro, rota do CIOT (D35), tempo real | ✅ `frotak-tms/src/modules/smartflow-docs` |
+| Agente dos bancos: rotas do SmartFlow por cliente | ✅ `deploy/db/agent/frotak_agent.py`, 17 testes |
+| Chave de cifra no servidor: criada uma vez na instalação ou na primeira publicação, a mesma no Central e no TMS | ✅ `deploy/service/install.sh`, `deploy-app.sh` (`6370b24`) |
+| Testes de unidade | ✅ Central 22 de 22; TMS 138 de 138, com os 21 de `test-smartflow-readiness-module.ts` |
+| E2E com vídeo e prints (Central com segundo fator, TMS, celular, temas claro e escuro, simuladores) | ✅ 8 cenários, 224 verificações, `smartflow-qa/onda-2` |
+| `verify-all --build` | ✅ 21 de 21 |
+| Commits | ✅ `41c7e79` (código), `d673386` (E2E), `6370b24` (chave na publicação), `96184cf` (ANTT sem conexão) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-29, versão `96184cf` (`onda-2/vps.txt`) |
+| Focus NF e ANTT reais, vistas da VPS | ✅ Focus de homologação recusa token falso com 401; homologação da ANTT não abre conexão sem liberação; produção da ANTT derruba o TLS com certificado não cadastrado (`onda-2/vps.txt`) |
+| Cliente `homologacao` no Central (U3) | ⬜ falta criar: precisa de uma conta da plataforma com o segundo fator |
+
 ## Depende do cliente
 
 | Item | Para quê | Situação |
@@ -118,5 +135,5 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Empresa piloto (transportadora com mais de três veículos) | homologação real e ativação (45, 46) | aguardando |
 | Token de homologação da Focus NF da empresa piloto, com certificado A1 cadastrado na Focus | CT-e e MDF-e reais em homologação | aguardando |
 | Certificado A1 (e-CNPJ) da empresa piloto e senha | TLS mútuo com a ANTT | aguardando |
-| Acesso à homologação da ANTT (`pef@antt.gov.br`): host, contexto e cadastro do certificado | CIOT real em homologação | aguardando |
-| Cliente `homologacao` criado pelo Central | testes no servidor | a criar |
+| Acesso à homologação da ANTT (`pef@antt.gov.br`): host, contexto, cadastro do certificado e liberação do endereço de saída da VPS de serviço (a homologação não abre conexão sem isso, conferido em 2026-12-29) | CIOT real em homologação | aguardando |
+| Cliente `homologacao` criado pelo Central | testes no servidor | a criar (precisa de uma conta da plataforma com o segundo fator) |

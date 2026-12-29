@@ -118,3 +118,26 @@ Obrigatórios pela página de campos (versão 3.0/4.0 da tag CTe):
   `arquivo_certificado_base64` e `senha_certificado`, flags `habilita_cte` e `habilita_mdfe` e
   `mdfe_sincrono`. Exige o token principal da conta (revenda). A resposta traz os tokens por
   ambiente.
+
+## Teste de conexão sem emitir (Onda 2, D31)
+
+- O Central consulta `GET /v2/cte/frotakteste0conexao` e `GET /v2/mdfe/frotakteste0conexao`, uma
+  referência que nunca existe. Nada é emitido nem cobrado.
+- Respostas e o que elas provam:
+
+  | Resposta | Significado | Mensagem ao operador |
+  |---|---|---|
+  | 404 com `{"codigo": "nao_encontrado"}` (ou 200) | token aceito e documento liberado | "Token aceito pela Focus em homologação: CT-e e MDF-e respondem." |
+  | 401 ou 403 | token recusado ou de outro ambiente | "A Focus recusou o token. Confira se é o token deste ambiente." |
+  | 422 com `{"codigo": "permissao_negada"}` | o CNPJ do token não tem CT-e ou MDF-e habilitado | "MDF-e: A Focus não liberou este CNPJ para o documento…" |
+  | 429 | passou de 100 consultas por minuto | pede para tentar em um minuto |
+  | sem resposta ou 5xx | Focus fora do ar | pede para tentar em alguns minutos |
+
+- O corpo do 401 muda: a documentação e o simulador mandam HTML, mas a homologação real, vista da
+  VPS de serviço em 2026-12-29 com um token falso, respondeu 401 em JSON:
+  `{"codigo": "permissao_negada", "mensagem": "Access token inválido (host: homologacao.focusnfe.com.br)"}`.
+  É o mesmo código do 422 de CNPJ sem o documento, por isso o Central decide pelo status e só lê o
+  código no 404 e no 422.
+- Token recusado na primeira rota encerra o teste: a segunda consulta não acrescentaria nada.
+- O endereço de cada ambiente é fixo no código. No ambiente de teste local, as variáveis
+  `SMARTFLOW_FOCUS_URL_HOMOLOGACAO` e `SMARTFLOW_FOCUS_URL_PRODUCAO` apontam para o simulador.
