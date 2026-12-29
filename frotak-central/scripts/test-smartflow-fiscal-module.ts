@@ -307,6 +307,15 @@ test("Focus: so 404 nao_encontrado (ou 200) prova o token", () => {
   assert.equal(focusProbeOutcome(200, {}), "ok");
   assert.equal(focusProbeOutcome(404, null), "unexpected");
   assert.equal(focusProbeOutcome(401, null), "token_refused");
+  // Resposta real da homologacao da Focus a um token falso, vista da VPS em 2026-12-29: 401 em
+  // JSON com o mesmo codigo do 422. Vale o status.
+  assert.equal(
+    focusProbeOutcome(401, {
+      codigo: "permissao_negada",
+      mensagem: "Access token inválido (host: homologacao.focusnfe.com.br)",
+    }),
+    "token_refused",
+  );
   assert.equal(focusProbeOutcome(422, { codigo: "permissao_negada" }), "cnpj_not_enabled");
   assert.equal(focusProbeOutcome(422, { codigo: "outra" }), "unexpected");
   assert.equal(focusProbeOutcome(429, null), "rate_limited");
@@ -1111,9 +1120,20 @@ test("HttpsAnttProbe: TLS mutuo aceito, certificado de AC desconhecida recusado"
   process.env.SMARTFLOW_ANTT_EXTRA_CA_FILE = saved;
   assert.equal(untrusted.error, "server_untrusted");
 
+  // Endereco que nao abre TCP (a homologacao da ANTT sem liberacao do servidor, 2026-12-29).
+  const closed = await probe.call("https://127.0.0.1:1/pefServices", "X", {}, client);
+  assert.equal(closed.error, "unreachable");
+  assert.match(
+    anttTransportMessage(0, "unreachable", "https://127.0.0.1:1/pefServices") ?? "",
+    /não abriu a conexão.*pef@antt\.gov\.br.*liberação do servidor do FrotaK/,
+  );
+
   assert.equal(classifyTlsError({ code: "ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE" }), "tls_rejected");
-  assert.equal(classifyTlsError(new Error("timeout")), "timeout");
-  assert.equal(classifyTlsError({ code: "ECONNREFUSED" }), "network");
+  assert.equal(classifyTlsError(new Error("timeout")), "unreachable");
+  assert.equal(classifyTlsError(new Error("timeout"), true), "timeout");
+  assert.equal(classifyTlsError({ code: "ETIMEDOUT" }), "unreachable");
+  assert.equal(classifyTlsError({ code: "ECONNREFUSED" }), "unreachable");
+  assert.equal(classifyTlsError({ code: "ENOTFOUND" }), "network");
   assert.equal(classifyTlsError({ code: "ECONNRESET" }, true), "tls_reset");
   assert.equal(classifyTlsError({ code: "ECONNRESET" }, false), "network");
 });

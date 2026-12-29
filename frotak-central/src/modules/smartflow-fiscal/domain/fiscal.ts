@@ -572,7 +572,7 @@ export function anttFleetOf(response: AnttResponse, asked: string[]): AnttFleetC
 
 /**
  * Falha de transporte na chamada a ANTT (sem resposta do DCS). error vem do adaptador:
- * tls_rejected, tls_reset, server_untrusted, timeout, network, invalid_json.
+ * tls_rejected, tls_reset, server_untrusted, unreachable, timeout, network, invalid_json.
  */
 export function anttTransportMessage(status: number, error: string | undefined, baseUrl: string) {
   if (error === "tls_rejected" || status === 401 || status === 403) {
@@ -583,6 +583,9 @@ export function anttTransportMessage(status: number, error: string | undefined, 
   }
   if (error === "server_untrusted") {
     return `O servidor em ${baseUrl} não apresentou um certificado confiável. Confira o endereço com a ANTT.`;
+  }
+  if (error === "unreachable") {
+    return `A ANTT não abriu a conexão em ${baseUrl}. Ela só atende servidores liberados: confirme com a ANTT (pef@antt.gov.br) o endereço deste ambiente e a liberação do servidor do FrotaK, e teste de novo.`;
   }
   if (error === "timeout") return `A ANTT não respondeu a tempo em ${baseUrl}. Tente de novo.`;
   if (error === "network") {

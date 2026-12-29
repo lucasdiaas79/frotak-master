@@ -61,14 +61,19 @@ const SERVER_UNTRUSTED = new Set([
   "ERR_TLS_CERT_ALTNAME_INVALID",
 ]);
 
+const UNREACHABLE = new Set(["ETIMEDOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH"]);
+
 /**
  * Erro de rede/TLS para a categoria que o dominio traduz. connected: o TCP chegou ao servidor.
  * Servidor que recusa o certificado do cliente muitas vezes so derruba a conexao, sem alerta TLS
- * (o Node ve ECONNRESET antes de qualquer resposta): isso vira tls_reset.
+ * (o Node ve ECONNRESET antes de qualquer resposta): isso vira tls_reset. Sem TCP nenhum, o
+ * servidor nao atende este endereco de saida (a homologacao da ANTT so abre para quem ela liberou,
+ * conferido em 2026-12-29): isso vira unreachable.
  */
 export function classifyTlsError(error: unknown, connected = false): string {
   const code = (error as { code?: string } | null)?.code ?? "";
   const message = error instanceof Error ? error.message : String(error);
+  if (!connected && (UNREACHABLE.has(code) || message === "timeout")) return "unreachable";
   if (code === "ETIMEDOUT" || message === "timeout") return "timeout";
   if (SERVER_UNTRUSTED.has(code)) return "server_untrusted";
   if (connected && (code === "ECONNRESET" || code === "EPIPE")) return "tls_reset";
@@ -148,7 +153,7 @@ export class HttpsAnttProbe implements AnttProbe {
             });
           });
           response.on("error", (error) =>
-            done({ status: 0, body: null, error: classifyTlsError(error) }),
+            done({ status: 0, body: null, error: classifyTlsError(error, true) }),
           );
         },
       );
