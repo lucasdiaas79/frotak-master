@@ -81,6 +81,21 @@ A saída fica em `../smartflow-qa/<onda>/<cenário>/` (`video.mp4`, `NN-nome.png
 pelo `ffmpeg` do sistema. `SMARTFLOW_HEADED=1` abre o navegador na tela, e `SMARTFLOW_SLOWMO`
 muda a pausa entre ações (padrão 120 ms).
 
+Uma onda pode ter `setup()`: ele roda uma vez antes dos cenários. A Onda 1 recria o banco
+(`stack.sh reset`, por isso o `SUPABASE_CLI` vale aqui também), aplica
+[fixtures/onda-1.sql](fixtures/onda-1.sql) e espera 31 s, porque o TMS guarda o endereço do banco do
+cliente por 30 s e o reset troca o id do cliente. Os cenários da Onda 1 rodam em ordem e cada um
+parte do que o anterior deixou; o `prepare()` religa o módulo antes de cada cenário, caso o
+anterior tenha parado com ele desligado. `SMARTFLOW_SKIP_SETUP=1` pula o setup para ajustar um
+cenário; a evidência final roda sempre com o setup.
+
+As notas fiscais do fixture vão para o armazenamento local no setup (`uploadObject` e `samplePdf`
+do [lib.mjs](lib.mjs)), no mesmo caminho que a tela usaria, para o detalhe abrir a nota.
+
+O fixture da Onda 1 cria fretes em cada situação documental, alguns com o módulo desligado (para
+provar a carga inicial) e outros já com ele ligado. CT-e, CIOT e MDF-e são simulados e aparecem na
+timeline como "Integração Simulador Focus NF" e "Integração Simulador ANTT".
+
 ## Testes SQL
 
 `stack.sh test-sql` roda cada arquivo de `supabase/tests` que termina em `rollback`, então nada

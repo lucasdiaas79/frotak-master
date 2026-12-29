@@ -81,13 +81,15 @@ class Scenario {
     return Math.round((Date.now() - this.startedAt) / 100) / 10;
   }
 
-  async open({ mobile = false, name = mobile ? "celular" : "tela" } = {}) {
+  async open({ mobile = false, dark = false, name = mobile ? "celular" : "tela" } = {}) {
     const viewport = mobile ? MOBILE : DESKTOP;
     const context = await this.browser.newContext({
       viewport,
       deviceScaleFactor: 1,
       isMobile: mobile,
       hasTouch: mobile,
+      // O TMS segue o tema do sistema quando o usuario nao escolheu um.
+      colorScheme: dark ? "dark" : "light",
       locale: "pt-BR",
       timezoneId: "America/Sao_Paulo",
       recordVideo: { dir: path.join(this.outDir, "raw"), size: viewport },
@@ -187,6 +189,12 @@ async function main() {
   const selected = module.scenarios.filter((item) => only.length === 0 || only.includes(item.id));
   const waveDir = path.join(qaRoot, wave);
   fs.mkdirSync(waveDir, { recursive: true });
+  // Banco e dados de teste da onda, uma vez por execucao. SMARTFLOW_SKIP_SETUP=1 reaproveita o
+  // banco como esta (so para ajustar um cenario; a evidencia final roda sempre com o setup).
+  if (module.setup && process.env.SMARTFLOW_SKIP_SETUP !== "1") {
+    console.log(`\n[setup] ${wave}`);
+    await module.setup();
+  }
 
   const browser = await chromium.launch({
     channel: "chrome",

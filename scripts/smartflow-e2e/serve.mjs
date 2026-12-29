@@ -12,26 +12,14 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { agentToken, apiUrl, clientUrl, container, logDir, ports, repo, stackDir } from "./config.mjs";
+import { agentToken, apiUrl, clientUrl, container, logDir, ports, repo } from "./config.mjs";
+import { stackKeys } from "./lib.mjs";
 
 const isWindows = process.platform === "win32";
 
 // No Windows, .cmd so roda pelo shell; o comando vai inteiro numa string (sem argumentos soltos).
 function runCommand(command, options) {
   return execFileSync(command, [], { ...options, shell: true });
-}
-
-function stackKeys() {
-  const cli = process.env.SUPABASE_CLI ?? "supabase";
-  const output = runCommand(`"${cli}" status -o env`, {
-    cwd: stackDir,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  const read = (name) => output.match(new RegExp(`^${name}="?([^"\\r\\n]+)"?`, "m"))?.[1];
-  const keys = { anonKey: read("ANON_KEY"), serviceRoleKey: read("SERVICE_ROLE_KEY") };
-  if (!keys.anonKey || !keys.serviceRoleKey) throw new Error("supabase status sem as chaves");
-  return keys;
 }
 
 function clientsFromDatabase() {
@@ -53,12 +41,30 @@ function clientsFromDatabase() {
   return clients;
 }
 
+// O run.mjs recria o banco antes de cada onda (stack.sh reset) e o id do cliente muda: o agente
+// rele os clientes a cada poucos segundos, como o agente da VPS le o registro a cada chamada.
+function clientSource() {
+  let clients = clientsFromDatabase();
+  let readAt = Date.now();
+  return () => {
+    if (Date.now() - readAt > 3000) {
+      try {
+        clients = clientsFromDatabase();
+        readAt = Date.now();
+      } catch {
+        // Banco reiniciando: fica com a ultima leitura.
+      }
+    }
+    return clients;
+  };
+}
+
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
 }
 
-function startAgent(keys, clients) {
+function startAgent(keys, clientsNow) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://agent");
     if (url.pathname === "/health") return send(res, 200, { ok: true });
@@ -68,7 +74,7 @@ function startAgent(keys, clients) {
     if (url.pathname === "/resolve" && req.method === "GET") {
       const host = (url.searchParams.get("host") ?? "").toLowerCase().replace(/\.$/, "");
       const slug = host.endsWith(".localhost") ? host.slice(0, -".localhost".length) : "";
-      const client = clients.get(slug);
+      const client = clientsNow().get(slug);
       if (!client) return send(res, 404, { error: "UNKNOWN_HOST" });
       return send(res, 200, {
         ...client,
@@ -170,8 +176,8 @@ async function main() {
     build("frotak-tms", keys);
     build("frotak-motorista", keys);
   }
-  const clients = clientsFromDatabase();
-  await startAgent(keys, clients);
+  const clientsNow = clientSource();
+  await startAgent(keys, clientsNow);
   await startProxy();
   const children = [
     startApp("frotak-tms", ports.tms, {
@@ -190,7 +196,7 @@ async function main() {
 
   await waitFor(`http://127.0.0.1:${ports.tms}/__frotak/health`);
   await waitFor(`http://127.0.0.1:${ports.motorista}/app-motorista/`);
-  console.log(`[serve] clientes: ${[...clients.keys()].join(", ") || "nenhum"}`);
+  console.log(`[serve] clientes: ${[...clientsNow().keys()].join(", ") || "nenhum"}`);
   console.log(`[serve] pronto: ${clientUrl("sf-teste")}`);
 }
 
