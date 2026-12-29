@@ -34,3 +34,7 @@ export const anttUrl = `https://localhost:${ports.antt}/pefServices`;
 export const password = "SmartFlow#2026";
 // Chave de cifra so deste ambiente (32 bytes fixos): os envelopes do banco local abrem entre execucoes.
 export const secretsKey = Buffer.alloc(32, 0x5f).toString("base64");
+// Token da consulta agendada do CT-e (o agente da VPS usa o FROTAK_PUSH_CRON_TOKEN).
+export const cronToken = "smartflow-e2e-cron";
+// Intervalo do "agente" local que chama /api/smartflow/sync (na VPS, a cada minuto).
+export const syncIntervalMs = Number(process.env.SMARTFLOW_SYNC_INTERVAL_MS ?? 4000);

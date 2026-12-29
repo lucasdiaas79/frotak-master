@@ -17,6 +17,7 @@ import https from "node:https";
 import path from "node:path";
 import { logDir, ports } from "./config.mjs";
 import { certFiles } from "./certs.mjs";
+import { handleFocusCte } from "./focus-cte.mjs";
 
 export const FOCUS_TOKENS = {
   homologacao: ["token-hml-valido", "token-hml-sem-mdfe"],
@@ -37,15 +38,42 @@ function json(res, status, body) {
 
 function startFocus() {
   const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => answerFocus(req, res, raw));
+  });
+  return new Promise((resolve) => server.listen(ports.focus, "127.0.0.1", () => resolve(server)));
+}
+
+function answerFocus(req, res, raw) {
+  {
     const url = new URL(req.url ?? "/", "http://focus");
-    const match = /^\/(hml|prd)\/v2\/(cte|mdfe)\/([A-Za-z0-9]+)$/.exec(url.pathname);
     const token = Buffer.from((req.headers.authorization ?? "").replace(/^Basic /, ""), "base64")
       .toString("utf8")
       .replace(/:$/, "");
+    // Onda 4: emissao, consulta, aviso, arquivos e controle do CT-e (focus-cte.mjs).
+    const area = /^\/(hml|prd)\//.exec(url.pathname)?.[1];
+    const cteEnvironment = area === "prd" ? "producao" : "homologacao";
+    let body = null;
+    try {
+      body = raw ? JSON.parse(raw) : null;
+    } catch {
+      body = null;
+    }
+    const handled = handleFocusCte(req, res, {
+      url,
+      token,
+      environment: cteEnvironment,
+      accepted: !!area && FOCUS_TOKENS[cteEnvironment].includes(token),
+      body,
+    });
+    if (handled) return;
+    const match = /^\/(hml|prd)\/v2\/(cte|mdfe)\/([A-Za-z0-9]+)$/.exec(url.pathname);
     const environment = match?.[1] === "prd" ? "producao" : "homologacao";
     const accepted = match && FOCUS_TOKENS[environment].includes(token);
+    const tokenOk = !!area && FOCUS_TOKENS[cteEnvironment].includes(token);
     let status = 404;
-    if (!match) status = 404;
+    if (!match) status = area && url.pathname.includes("/v2/") && !tokenOk ? 401 : 404;
     else if (!accepted) status = 401;
     else if (token === "token-hml-sem-mdfe" && match[2] === "mdfe") status = 422;
     record(focusLog, {
@@ -62,8 +90,7 @@ function startFocus() {
     }
     if (status === 422) return json(res, 422, { codigo: "permissao_negada", mensagem: "CNPJ do emitente não autorizado." });
     return json(res, 404, { codigo: "nao_encontrado", mensagem: "Nota fiscal não encontrada" });
-  });
-  return new Promise((resolve) => server.listen(ports.focus, "127.0.0.1", () => resolve(server)));
+  }
 }
 
 function situation(body) {

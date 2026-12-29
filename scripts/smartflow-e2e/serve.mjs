@@ -17,13 +17,16 @@ import {
   anttUrl,
   apiUrl,
   centralUrl,
+  clientHost,
   clientUrl,
   container,
+  cronToken,
   focusUrl,
   logDir,
   ports,
   repo,
   secretsKey,
+  syncIntervalMs,
 } from "./config.mjs";
 import { generateCertificates } from "./certs.mjs";
 import { stackKeys } from "./lib.mjs";
@@ -183,6 +186,57 @@ async function waitFor(url, headers = {}) {
   throw new Error(`sem resposta de ${url}`);
 }
 
+/**
+ * Como o dispatch_tick do agente da VPS (D10): chama a consulta agendada do CT-e no TMS de cada
+ * cliente, pelo proxy e com o Host do cliente. Grava so as chamadas que fizeram algo.
+ */
+function startSyncLoop(clientsNow) {
+  const file = path.join(logDir, "agendador-smartflow.jsonl");
+  const running = new Set();
+  const tick = () => {
+    for (const slug of clientsNow().keys()) {
+      if (running.has(slug)) continue;
+      running.add(slug);
+      const request = http.request(
+        {
+          host: "127.0.0.1",
+          port: ports.proxy,
+          path: "/api/smartflow/sync",
+          method: "POST",
+          headers: {
+            Host: clientHost(slug),
+            "Content-Type": "application/json",
+            "x-smartflow-sync-token": cronToken,
+          },
+        },
+        (response) => {
+          let raw = "";
+          response.on("data", (chunk) => (raw += chunk));
+          response.on("end", () => {
+            running.delete(slug);
+            let body = null;
+            try {
+              body = JSON.parse(raw);
+            } catch {
+              body = raw.slice(0, 200);
+            }
+            if (response.statusCode !== 200 || (body && body.due > 0)) {
+              fs.appendFileSync(
+                file,
+                `${JSON.stringify({ at: new Date().toISOString(), slug, http: response.statusCode, body })}\n`,
+              );
+            }
+          });
+        },
+      );
+      request.on("error", () => running.delete(slug));
+      request.end("{}");
+    }
+  };
+  const timer = setInterval(tick, syncIntervalMs);
+  return () => clearInterval(timer);
+}
+
 async function main() {
   fs.mkdirSync(logDir, { recursive: true });
   const keys = stackKeys();
@@ -211,6 +265,12 @@ async function main() {
       FROTAK_AGENT_URL: `http://127.0.0.1:${ports.agent}`,
       FROTAK_AGENT_TOKEN: agentToken,
       FROTAK_CLIENT_BASE_DOMAIN: "localhost",
+      // Onda 4: o TMS abre o token da Focus (mesma chave do Central), fala com o simulador e
+      // aceita a consulta agendada do "agente" abaixo.
+      SMARTFLOW_SECRETS_KEY: secretsKey,
+      SMARTFLOW_FOCUS_URL_HOMOLOGACAO: `${focusUrl}/hml`,
+      SMARTFLOW_FOCUS_URL_PRODUCAO: `${focusUrl}/prd`,
+      FROTAK_PUSH_CRON_TOKEN: cronToken,
     }),
     startApp("frotak-motorista", ports.motorista, {}),
   ];
@@ -224,6 +284,7 @@ async function main() {
   await waitFor(`http://127.0.0.1:${ports.tms}/__frotak/health`);
   await waitFor(`http://127.0.0.1:${ports.motorista}/app-motorista/`);
   await waitFor(`${centralUrl}/login`);
+  startSyncLoop(clientsNow);
   console.log(`[serve] clientes: ${[...clientsNow().keys()].join(", ") || "nenhum"}`);
   console.log(`[serve] simuladores: Focus ${focusUrl}, ANTT ${anttUrl}`);
   console.log(`[serve] Central: ${centralUrl}`);
