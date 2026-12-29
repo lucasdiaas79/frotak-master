@@ -451,8 +451,14 @@ const CTE_GROUPS: readonly DraftGroupSpec[] = [
   { id: "destinatario", label: "Destinatário" },
   { id: "tomador", label: "Tomador (outros)" },
   { id: "valores", label: "Valores e ICMS" },
+  {
+    id: "reforma",
+    label: "IBS e CBS",
+    description: "Reforma tributária: opcional em 2026, preencha se o contador indicar.",
+  },
   { id: "carga", label: "Carga" },
   { id: "documentos", label: "Documentos" },
+  { id: "observacoes", label: "Observações" },
 ];
 
 const TOMADOR_OPTIONS = [
@@ -588,6 +594,7 @@ function cteFields(): DraftFieldSpec[] {
       auto: (c) =>
         c.billingPartner?.name ? { value: c.billingPartner.name, source: SOURCE.billing } : null,
     },
+    ...tomadorAddressFields(),
     {
       key: "valor_total",
       label: "Valor total da prestação",
@@ -639,11 +646,22 @@ function cteFields(): DraftFieldSpec[] {
       kind: "percent",
       editable: true,
       required: true,
-      when: (values) => values["icms.situacao"] === "00" || values["icms.situacao"] === "20",
+      when: icmsWithTax,
       auto: (c) =>
         (c.operation.taxRate ?? 0) > 0
           ? { value: c.operation.taxRate as number, source: "Alíquota da rota do frete" }
           : null,
+    },
+    {
+      key: "icms.reducao",
+      label: "Redução da base de cálculo (%)",
+      group: "valores",
+      kind: "percent",
+      editable: true,
+      required: true,
+      hint: "Percentual da redução prevista na legislação da UF.",
+      when: (values) => values["icms.situacao"] === "20",
+      auto: () => null,
     },
     {
       key: "icms.base_calculo",
@@ -652,11 +670,18 @@ function cteFields(): DraftFieldSpec[] {
       kind: "money",
       editable: true,
       required: true,
-      when: (values) => values["icms.situacao"] === "00" || values["icms.situacao"] === "20",
-      auto: (_c, values) =>
-        typeof values.valor_total === "number"
-          ? { value: values.valor_total, source: "Valor total da prestação" }
-          : null,
+      when: icmsWithTax,
+      auto: (_c, values) => {
+        if (typeof values.valor_total !== "number") return null;
+        const reduction = values["icms.reducao"];
+        if (values["icms.situacao"] === "20" && typeof reduction === "number") {
+          return {
+            value: Math.round(values.valor_total * (100 - reduction)) / 100,
+            source: "Valor total menos a redução",
+          };
+        }
+        return { value: values.valor_total, source: "Valor total da prestação" };
+      },
     },
     {
       key: "icms.valor",
@@ -665,7 +690,7 @@ function cteFields(): DraftFieldSpec[] {
       kind: "money",
       editable: true,
       required: true,
-      when: (values) => values["icms.situacao"] === "00" || values["icms.situacao"] === "20",
+      when: icmsWithTax,
       auto: (_c, values) => {
         const base = values["icms.base_calculo"];
         const rate = values["icms.aliquota"];
@@ -673,6 +698,7 @@ function cteFields(): DraftFieldSpec[] {
         return { value: Math.round(base * rate) / 100, source: "Base × alíquota" };
       },
     },
+    ...ibsCbsFields(),
     {
       key: "carga.valor",
       label: "Valor da carga",
@@ -720,6 +746,134 @@ function cteFields(): DraftFieldSpec[] {
       required: true,
       hint: "Só as NF-e aprovadas na conferência entram no CT-e.",
       auto: nfeKeys,
+    },
+    {
+      key: "observacao",
+      label: "Observações",
+      group: "observacoes",
+      kind: "text",
+      maxLength: 500,
+      editable: true,
+      required: false,
+      hint: "Sai no DACTE. Pode ser corrigida depois por carta de correção.",
+      auto: () => null,
+    },
+  ];
+}
+
+/** ICMS com base, aliquota e valor: tributacao normal, reducao, ST, outros e outra UF. */
+const ICMS_WITH_TAX = new Set(["00", "20", "60", "90", "90_outra_uf"]);
+
+function icmsWithTax(values: Record<string, DraftValue>) {
+  return ICMS_WITH_TAX.has(String(values["icms.situacao"] ?? ""));
+}
+
+function tomadorAddressFields(): DraftFieldSpec[] {
+  const outros = (values: Record<string, DraftValue>) => values.tomador === "outros";
+  const field = (
+    key: string,
+    label: string,
+    kind: DraftFieldSpec["kind"],
+    required: boolean,
+    maxLength?: number,
+  ): DraftFieldSpec => ({
+    key: `tomador.${key}`,
+    label,
+    group: "tomador",
+    kind,
+    maxLength,
+    editable: true,
+    required,
+    when: outros,
+    auto: () => null,
+  });
+  return [
+    field("ie", "Inscrição estadual do tomador", "stateRegistration", false),
+    field("logradouro", "Logradouro do tomador", "text", true, 60),
+    field("numero", "Número", "text", true, 60),
+    field("bairro", "Bairro", "text", true, 60),
+    field("cep", "CEP", "postalCode", true),
+    field("municipio", "Município", "municipality", true),
+    field("telefone", "Telefone", "text", false, 14),
+  ];
+}
+
+// IBS e CBS (reforma tributaria, LC 214/2025). Em 2026 a SEFAZ aceita o CT-e sem o grupo; quando o
+// contador indicar a situacao tributaria, o CT-e leva base, aliquotas e valores. As aliquotas
+// sugeridas sao as de teste de 2026 (CBS 0,9% e IBS estadual 0,1%).
+function ibsCbsFields(): DraftFieldSpec[] {
+  const filled = (values: Record<string, DraftValue>) => !!values["ibs_cbs.situacao"];
+  const testRate = (value: number) => () => ({
+    value,
+    source: "Alíquota de teste de 2026 · confirme com o contador",
+  });
+  return [
+    {
+      key: "ibs_cbs.situacao",
+      label: "Situação tributária do IBS e CBS",
+      group: "reforma",
+      kind: "text",
+      maxLength: 3,
+      pattern: { regex: /^\d{3}$/, message: "O código tem 3 números (ex.: 000)." },
+      editable: true,
+      required: false,
+      hint: "Deixe em branco se o contador não indicou. Com o código, o CT-e leva o grupo IBS e CBS.",
+      auto: () => null,
+    },
+    {
+      key: "ibs_cbs.classificacao",
+      label: "Classificação tributária",
+      group: "reforma",
+      kind: "text",
+      maxLength: 6,
+      pattern: { regex: /^\d{6}$/, message: "O código tem 6 números (ex.: 000001)." },
+      editable: true,
+      required: true,
+      when: filled,
+      auto: () => null,
+    },
+    {
+      key: "ibs_cbs.base_calculo",
+      label: "Base de cálculo do IBS e CBS",
+      group: "reforma",
+      kind: "money",
+      editable: true,
+      required: true,
+      when: filled,
+      auto: (_c, values) =>
+        typeof values.valor_total === "number"
+          ? { value: values.valor_total, source: "Valor total da prestação" }
+          : null,
+    },
+    {
+      key: "ibs_cbs.ibs_uf_aliquota",
+      label: "Alíquota do IBS estadual (%)",
+      group: "reforma",
+      kind: "percent",
+      editable: true,
+      required: true,
+      when: filled,
+      auto: testRate(0.1),
+    },
+    {
+      key: "ibs_cbs.ibs_mun_aliquota",
+      label: "Alíquota do IBS municipal (%)",
+      group: "reforma",
+      kind: "percent",
+      editable: true,
+      required: true,
+      when: filled,
+      auto: testRate(0),
+    },
+    {
+      key: "ibs_cbs.cbs_aliquota",
+      label: "Alíquota da CBS (%)",
+      group: "reforma",
+      kind: "percent",
+      editable: true,
+      required: true,
+      when: filled,
+      auto: testRate(0.9),
     },
   ];
 }
@@ -1428,6 +1582,12 @@ export function draftCatalog(docType: DraftDocType, context: DocumentContext): D
   if (docType === "cte") return { docType, groups: CTE_GROUPS, fields: cteFields() };
   if (docType === "ciot") return { docType, groups: CIOT_GROUPS, fields: ciotFields(context) };
   return { docType, groups: MDFE_GROUPS, fields: mdfeFields(context) };
+}
+
+/** Nome da secao do rascunho ("Operação"), para a conferencia nao mostrar o identificador. */
+export function draftGroupLabel(docType: DraftDocType, group: string): string {
+  const groups = docType === "cte" ? CTE_GROUPS : docType === "ciot" ? CIOT_GROUPS : MDFE_GROUPS;
+  return groups.find((item) => item.id === group)?.label ?? group;
 }
 
 export type DraftAvailability = { available: true } | { available: false; reason: string };

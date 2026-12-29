@@ -1,5 +1,6 @@
 import type { SmartflowAccess } from "@/modules/smartflow-docs/domain/access";
 import type { CadastroKind } from "@/modules/smartflow-docs/domain/cadastroFields";
+import type { CteSnapshot } from "@/modules/smartflow-docs/domain/cte";
 import type {
   DocumentContext,
   DraftDocType,
@@ -149,6 +150,47 @@ export interface SmartflowNfeRepository {
   fileUrl(bucket: string, path: string): Promise<string>;
   getDocumentContext(freightId: string): Promise<DocumentContext>;
   setDraftField(input: DraftFieldInput): Promise<{ changed: boolean }>;
+}
+
+export interface CteEmitReply {
+  documentId: string;
+  status: string;
+  reference: string;
+  /** Sem resposta da Focus: o CT-e fica em processamento e a consulta resolve. */
+  warning: string | null;
+}
+
+export interface CteConsultReply {
+  documentId: string;
+  status: string;
+  changed: boolean;
+}
+
+export interface CteCancelReply {
+  documentId: string;
+  status: string;
+  refused: boolean;
+  message: string | null;
+}
+
+export interface CteCorrectionReply {
+  correctionId: string;
+  status: "autorizada" | "rejeitada";
+  sequence: number | null;
+  message: string | null;
+}
+
+/**
+ * CT-e do frete (Onda 4, demandas 13 a 19): leitura com a sessao do usuario (RLS) e acoes pelo
+ * servidor do TMS (/api/smartflow/cte/*), que guarda o token da Focus.
+ */
+export interface SmartflowCteRepository {
+  getCte(freightId: string): Promise<CteSnapshot>;
+  emit(input: { freightId: string; fingerprint: string }): Promise<CteEmitReply>;
+  consult(documentId: string): Promise<CteConsultReply>;
+  cancel(input: { documentId: string; reason: string }): Promise<CteCancelReply>;
+  correct(input: { documentId: string; field: string; value: string }): Promise<CteCorrectionReply>;
+  fileUrl(path: string): Promise<string>;
 }
 
 /** Qualquer mudanca que muda o checklist do frete: documentos, cadastros e emitente. */

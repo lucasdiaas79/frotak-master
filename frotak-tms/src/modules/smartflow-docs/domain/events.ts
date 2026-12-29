@@ -336,6 +336,97 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         actor,
       };
     }
+    case "cte.consultado": {
+      // "Consultar agora" na tela (demanda 15).
+      const status = text(details.situacao) ?? event.toStatus;
+      return {
+        title: "CT-e consultado na Focus NF",
+        description: [
+          status ? `Situação: ${docStatusWord("cte", status)}.` : null,
+          details.mudou === true ? "A situação mudou com a consulta." : "Nada mudou.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    }
+    case "cte.aviso_recebido": {
+      // Aviso da Focus (demanda 14): o FrotaK confirma pela consulta antes de mudar o CT-e.
+      const status = text(details.situacao);
+      return {
+        title: "Aviso da Focus NF recebido",
+        description: [
+          status ? `A Focus NF avisou: ${status.replace(/_/g, " ")}.` : null,
+          text(details.statusSefaz) ? `Código SEFAZ ${text(details.statusSefaz)}.` : null,
+          "O FrotaK confirma pela consulta antes de mudar o CT-e.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    }
+    case "cte.arquivos_guardados":
+      return {
+        title: "Arquivos do CT-e guardados",
+        description: sentence(event.message),
+        tone: "success",
+        actor,
+      };
+    case "cte.cancelamento_solicitado":
+      return {
+        title: "Cancelamento do CT-e pedido",
+        description: sentence(event.message) ? `Justificativa: ${sentence(event.message)}` : null,
+        tone: "warning",
+        actor,
+      };
+    case "cte.cancelamento_recusado":
+    case "cte.cancelamento_falhou": {
+      const refused = event.eventType === "cte.cancelamento_recusado";
+      return {
+        title: refused ? "Cancelamento recusado pela SEFAZ" : "Cancelamento sem resposta",
+        description: [
+          sentence(event.message),
+          text(details.statusSefaz) && refused ? `Código ${text(details.statusSefaz)}.` : null,
+          "O CT-e continua autorizado.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: refused ? "danger" : "warning",
+        actor,
+      };
+    }
+    case "cte.carta_correcao_solicitada":
+    case "cte.carta_correcao":
+    case "cte.carta_correcao_recusada": {
+      // Carta de correcao (demanda 19): campo, novo valor e o numero da SEFAZ.
+      const field = text(details.rotulo) ?? text(details.campo) ?? "campo";
+      const value = text(details.valor);
+      const number = text(details.numero);
+      const title =
+        event.eventType === "cte.carta_correcao"
+          ? `Carta de correção ${number ? `nº ${number} ` : ""}autorizada`
+          : event.eventType === "cte.carta_correcao_recusada"
+            ? "Carta de correção recusada"
+            : "Carta de correção pedida";
+      return {
+        title,
+        description: [
+          `${field}: ${value ?? "-"}.`,
+          event.eventType === "cte.carta_correcao_recusada" ? sentence(event.message) : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone:
+          event.eventType === "cte.carta_correcao"
+            ? "success"
+            : event.eventType === "cte.carta_correcao_recusada"
+              ? "danger"
+              : "info",
+        actor,
+      };
+    }
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

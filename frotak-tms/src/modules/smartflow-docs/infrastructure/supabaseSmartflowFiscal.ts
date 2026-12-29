@@ -233,6 +233,11 @@ export class SupabaseSmartflowReadinessFeed implements SmartflowReadinessFeed {
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "freight_fiscal_corrections", filter: byFreight },
+        () => onChange(),
+      )
+      .on(
+        "postgres_changes",
         {
           event: "UPDATE",
           schema: "public",

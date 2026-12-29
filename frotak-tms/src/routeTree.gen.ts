@@ -63,9 +63,15 @@ import { Route as ApiAcompanharTokenRouteImport } from './routes/api/acompanhar/
 import { Route as ApiFrotakIaPushDispatchRouteImport } from './routes/api/frotak-ia/push-dispatch'
 import { Route as ApiNotificationsDispatchRouteImport } from './routes/api/notifications/dispatch'
 import { Route as ApiSascarSyncRouteImport } from './routes/api/sascar/sync'
+import { Route as ApiSmartflowSyncRouteImport } from './routes/api/smartflow/sync'
 import { Route as EmbarcadorConviteTokenRouteImport } from './routes/embarcador.convite.$token'
 import { Route as EmbarcadorTerceirosIndexRouteImport } from './routes/embarcador.terceiros.index'
 import { Route as EmbarcadorTerceirosProfileIdRouteImport } from './routes/embarcador.terceiros.$profileId'
+import { Route as ApiSmartflowCteCancelRouteImport } from './routes/api/smartflow/cte/cancel'
+import { Route as ApiSmartflowCteConsultRouteImport } from './routes/api/smartflow/cte/consult'
+import { Route as ApiSmartflowCteCorrectionRouteImport } from './routes/api/smartflow/cte/correction'
+import { Route as ApiSmartflowCteEmitRouteImport } from './routes/api/smartflow/cte/emit'
+import { Route as ApiSmartflowFocusWebhookTenantIdRouteImport } from './routes/api/smartflow/focus/webhook/$tenantId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -339,6 +345,11 @@ const ApiSascarSyncRoute = ApiSascarSyncRouteImport.update({
   path: '/api/sascar/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSmartflowSyncRoute = ApiSmartflowSyncRouteImport.update({
+  id: '/api/smartflow/sync',
+  path: '/api/smartflow/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmbarcadorConviteTokenRoute = EmbarcadorConviteTokenRouteImport.update({
   id: '/convite/$token',
   path: '/convite/$token',
@@ -355,6 +366,33 @@ const EmbarcadorTerceirosProfileIdRoute =
     id: '/terceiros/$profileId',
     path: '/terceiros/$profileId',
     getParentRoute: () => EmbarcadorRoute,
+  } as any)
+const ApiSmartflowCteCancelRoute = ApiSmartflowCteCancelRouteImport.update({
+  id: '/api/smartflow/cte/cancel',
+  path: '/api/smartflow/cte/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCteConsultRoute = ApiSmartflowCteConsultRouteImport.update({
+  id: '/api/smartflow/cte/consult',
+  path: '/api/smartflow/cte/consult',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCteCorrectionRoute =
+  ApiSmartflowCteCorrectionRouteImport.update({
+    id: '/api/smartflow/cte/correction',
+    path: '/api/smartflow/cte/correction',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSmartflowCteEmitRoute = ApiSmartflowCteEmitRouteImport.update({
+  id: '/api/smartflow/cte/emit',
+  path: '/api/smartflow/cte/emit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowFocusWebhookTenantIdRoute =
+  ApiSmartflowFocusWebhookTenantIdRouteImport.update({
+    id: '/api/smartflow/focus/webhook/$tenantId',
+    path: '/api/smartflow/focus/webhook/$tenantId',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -412,9 +450,15 @@ export interface FileRoutesByFullPath {
   '/api/frotak-ia/push-dispatch': typeof ApiFrotakIaPushDispatchRoute
   '/api/notifications/dispatch': typeof ApiNotificationsDispatchRoute
   '/api/sascar/sync': typeof ApiSascarSyncRoute
+  '/api/smartflow/sync': typeof ApiSmartflowSyncRoute
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros/': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
+  '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
+  '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
+  '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -469,9 +513,15 @@ export interface FileRoutesByTo {
   '/api/frotak-ia/push-dispatch': typeof ApiFrotakIaPushDispatchRoute
   '/api/notifications/dispatch': typeof ApiNotificationsDispatchRoute
   '/api/sascar/sync': typeof ApiSascarSyncRoute
+  '/api/smartflow/sync': typeof ApiSmartflowSyncRoute
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
+  '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
+  '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
+  '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -529,9 +579,15 @@ export interface FileRoutesById {
   '/api/frotak-ia/push-dispatch': typeof ApiFrotakIaPushDispatchRoute
   '/api/notifications/dispatch': typeof ApiNotificationsDispatchRoute
   '/api/sascar/sync': typeof ApiSascarSyncRoute
+  '/api/smartflow/sync': typeof ApiSmartflowSyncRoute
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros/': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
+  '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
+  '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
+  '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -590,9 +646,15 @@ export interface FileRouteTypes {
     | '/api/frotak-ia/push-dispatch'
     | '/api/notifications/dispatch'
     | '/api/sascar/sync'
+    | '/api/smartflow/sync'
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros/'
+    | '/api/smartflow/cte/cancel'
+    | '/api/smartflow/cte/consult'
+    | '/api/smartflow/cte/correction'
+    | '/api/smartflow/cte/emit'
+    | '/api/smartflow/focus/webhook/$tenantId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -647,9 +709,15 @@ export interface FileRouteTypes {
     | '/api/frotak-ia/push-dispatch'
     | '/api/notifications/dispatch'
     | '/api/sascar/sync'
+    | '/api/smartflow/sync'
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros'
+    | '/api/smartflow/cte/cancel'
+    | '/api/smartflow/cte/consult'
+    | '/api/smartflow/cte/correction'
+    | '/api/smartflow/cte/emit'
+    | '/api/smartflow/focus/webhook/$tenantId'
   id:
     | '__root__'
     | '/'
@@ -706,9 +774,15 @@ export interface FileRouteTypes {
     | '/api/frotak-ia/push-dispatch'
     | '/api/notifications/dispatch'
     | '/api/sascar/sync'
+    | '/api/smartflow/sync'
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros/'
+    | '/api/smartflow/cte/cancel'
+    | '/api/smartflow/cte/consult'
+    | '/api/smartflow/cte/correction'
+    | '/api/smartflow/cte/emit'
+    | '/api/smartflow/focus/webhook/$tenantId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -742,6 +816,12 @@ export interface RootRouteChildren {
   ApiFrotakIaPushDispatchRoute: typeof ApiFrotakIaPushDispatchRoute
   ApiNotificationsDispatchRoute: typeof ApiNotificationsDispatchRoute
   ApiSascarSyncRoute: typeof ApiSascarSyncRoute
+  ApiSmartflowSyncRoute: typeof ApiSmartflowSyncRoute
+  ApiSmartflowCteCancelRoute: typeof ApiSmartflowCteCancelRoute
+  ApiSmartflowCteConsultRoute: typeof ApiSmartflowCteConsultRoute
+  ApiSmartflowCteCorrectionRoute: typeof ApiSmartflowCteCorrectionRoute
+  ApiSmartflowCteEmitRoute: typeof ApiSmartflowCteEmitRoute
+  ApiSmartflowFocusWebhookTenantIdRoute: typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1124,6 +1204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSascarSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/smartflow/sync': {
+      id: '/api/smartflow/sync'
+      path: '/api/smartflow/sync'
+      fullPath: '/api/smartflow/sync'
+      preLoaderRoute: typeof ApiSmartflowSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/embarcador/convite/$token': {
       id: '/embarcador/convite/$token'
       path: '/convite/$token'
@@ -1144,6 +1231,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/embarcador/terceiros/$profileId'
       preLoaderRoute: typeof EmbarcadorTerceirosProfileIdRouteImport
       parentRoute: typeof EmbarcadorRoute
+    }
+    '/api/smartflow/cte/cancel': {
+      id: '/api/smartflow/cte/cancel'
+      path: '/api/smartflow/cte/cancel'
+      fullPath: '/api/smartflow/cte/cancel'
+      preLoaderRoute: typeof ApiSmartflowCteCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/cte/consult': {
+      id: '/api/smartflow/cte/consult'
+      path: '/api/smartflow/cte/consult'
+      fullPath: '/api/smartflow/cte/consult'
+      preLoaderRoute: typeof ApiSmartflowCteConsultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/cte/correction': {
+      id: '/api/smartflow/cte/correction'
+      path: '/api/smartflow/cte/correction'
+      fullPath: '/api/smartflow/cte/correction'
+      preLoaderRoute: typeof ApiSmartflowCteCorrectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/cte/emit': {
+      id: '/api/smartflow/cte/emit'
+      path: '/api/smartflow/cte/emit'
+      fullPath: '/api/smartflow/cte/emit'
+      preLoaderRoute: typeof ApiSmartflowCteEmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/focus/webhook/$tenantId': {
+      id: '/api/smartflow/focus/webhook/$tenantId'
+      path: '/api/smartflow/focus/webhook/$tenantId'
+      fullPath: '/api/smartflow/focus/webhook/$tenantId'
+      preLoaderRoute: typeof ApiSmartflowFocusWebhookTenantIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1253,6 +1375,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFrotakIaPushDispatchRoute: ApiFrotakIaPushDispatchRoute,
   ApiNotificationsDispatchRoute: ApiNotificationsDispatchRoute,
   ApiSascarSyncRoute: ApiSascarSyncRoute,
+  ApiSmartflowSyncRoute: ApiSmartflowSyncRoute,
+  ApiSmartflowCteCancelRoute: ApiSmartflowCteCancelRoute,
+  ApiSmartflowCteConsultRoute: ApiSmartflowCteConsultRoute,
+  ApiSmartflowCteCorrectionRoute: ApiSmartflowCteCorrectionRoute,
+  ApiSmartflowCteEmitRoute: ApiSmartflowCteEmitRoute,
+  ApiSmartflowFocusWebhookTenantIdRoute: ApiSmartflowFocusWebhookTenantIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

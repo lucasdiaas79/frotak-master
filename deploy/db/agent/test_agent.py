@@ -179,6 +179,40 @@ class Notificacoes(unittest.TestCase):
         self.assertEqual(self.logs, [])
         self.assertEqual(self.posts, [])
 
+    def test_smartflow_so_chama_o_tms_com_cte_vencido(self):
+        cfg = {"FROTAK_PUSH_CRON_TOKEN": "segredo"}
+        self.answers["sync_due_at <= now()"] = "f"
+        agent.smartflow_tick("acme", "frotak_acme", cfg, background=False)
+        self.assertEqual(self.posts, [])
+        self.answers["sync_due_at <= now()"] = "t"
+        agent.smartflow_tick("acme", "frotak_acme", cfg, background=False)
+        self.assertEqual(
+            self.posts, [("acme", "/api/smartflow/sync", {"x-smartflow-sync-token": "segredo"})]
+        )
+        self.assertEqual(agent.SMARTFLOW_SYNC_RUNNING, set(), "libera o cliente depois da chamada")
+        # Chamada anterior ainda em andamento: nao dispara outra para o mesmo cliente.
+        agent.SMARTFLOW_SYNC_RUNNING.add("acme")
+        try:
+            agent.smartflow_tick("acme", "frotak_acme", cfg, background=False)
+        finally:
+            agent.SMARTFLOW_SYNC_RUNNING.discard("acme")
+        self.assertEqual(len(self.posts), 1)
+        # Sem o token, nem consulta o banco.
+        self.statements.clear()
+        agent.smartflow_tick("acme", "frotak_acme", {}, background=False)
+        self.assertEqual(self.statements, [])
+
+    def test_smartflow_banco_sem_a_migration_nao_enche_o_log(self):
+        self.answers["sync_due_at <= now()"] = agent.AgentError(
+            500, "SQL_FAILED", 'column "sync_due_at" does not exist'
+        )
+        agent.smartflow_tick("acme", "frotak_acme", {"FROTAK_PUSH_CRON_TOKEN": "x"}, background=False)
+        self.assertEqual(self.logs, [])
+        self.assertEqual(self.posts, [])
+        self.answers["sync_due_at <= now()"] = agent.AgentError(500, "SQL_FAILED", "connection refused")
+        agent.smartflow_tick("acme", "frotak_acme", {"FROTAK_PUSH_CRON_TOKEN": "x"}, background=False)
+        self.assertEqual(len(self.logs), 1)
+
     def test_notificacao_manual_grava_e_dispara_push(self):
         saved_dispatch = agent.dispatch_notifications_async
         dispatched = []

@@ -92,6 +92,82 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
   ["SMARTFLOW_DRAFT_FIELD_INVALID", "Este campo não pode ser alterado aqui."],
   ["SMARTFLOW_DRAFT_VALUE_INVALID", "O valor não foi aceito. Confira o formato e tente de novo."],
   ["SMARTFLOW_DRAFT_LOCKED", "Este documento já foi enviado; os dados ficam como foram emitidos."],
+  // CT-e (Onda 4, demandas 11 a 19)
+  [
+    "SMARTFLOW_CTE_FREIGHT_CLOSED",
+    "Este frete já foi encerrado; o CT-e não pode mais ser emitido.",
+  ],
+  ["SMARTFLOW_CTE_NOT_REQUIRED", "O CT-e foi dispensado neste frete."],
+  ["SMARTFLOW_CTE_NFE_PENDING", "O CT-e sai depois da NF-e aprovada na conferência."],
+  [
+    "SMARTFLOW_CTE_FOCUS_NOT_READY",
+    "A Focus NF deste cliente não está pronta (token, teste ou ambiente). Peça ao administrador da FrotaK para conferir no Central.",
+  ],
+  [
+    "SMARTFLOW_CTE_IN_PROGRESS",
+    "O CT-e deste frete já está em processamento. Aguarde a resposta da SEFAZ.",
+  ],
+  ["SMARTFLOW_CTE_ALREADY_AUTHORIZED", "O CT-e deste frete já está autorizado."],
+  [
+    "SMARTFLOW_CTE_CHANGED",
+    "Os dados do CT-e mudaram depois da conferência. A tela foi atualizada; confira de novo antes de emitir.",
+  ],
+  [
+    "SMARTFLOW_CTE_NOT_READY",
+    "O CT-e tem pendências. Resolva os itens da conferência antes de emitir.",
+  ],
+  [
+    "SMARTFLOW_CTE_PAYLOAD_INVALID",
+    "Os dados do CT-e não estão completos. Confira a conferência e tente de novo.",
+  ],
+  [
+    "SMARTFLOW_CTE_CONSULT_TOO_SOON",
+    "A situação acabou de ser consultada. Aguarde alguns segundos e tente de novo.",
+  ],
+  ["SMARTFLOW_CTE_NOT_AUTHORIZED", "Só um CT-e autorizado pode ser cancelado ou corrigido."],
+  [
+    "SMARTFLOW_CTE_CANCEL_REASON",
+    "A justificativa do cancelamento precisa ter de 15 a 255 caracteres.",
+  ],
+  [
+    "SMARTFLOW_CTE_CANCEL_IN_PROGRESS",
+    "Já há um pedido de cancelamento em andamento para este CT-e. Aguarde a resposta.",
+  ],
+  [
+    "SMARTFLOW_CTE_CANCEL_MDFE",
+    "O MDF-e deste frete leva este CT-e: encerre ou cancele o MDF-e antes de cancelar o CT-e.",
+  ],
+  [
+    "SMARTFLOW_CCE_FIELD_BLOCKED",
+    "Este campo não pode ser corrigido por carta de correção: valores, impostos, partes, datas e percurso ficam como foram emitidos.",
+  ],
+  ["SMARTFLOW_CCE_VALUE_INVALID", "O novo valor não foi aceito. Confira o tamanho e o formato."],
+  [
+    "SMARTFLOW_CCE_IN_PROGRESS",
+    "Há uma carta de correção em andamento para este CT-e. Aguarde a resposta.",
+  ],
+  ["SMARTFLOW_CCE_LIMIT", "Este CT-e já tem 20 cartas de correção, o limite da SEFAZ."],
+  ["SMARTFLOW_DOCUMENT_NOT_FOUND", "Documento não encontrado. Atualize a página e tente de novo."],
+  [
+    "SMARTFLOW_FOCUS_UNAVAILABLE",
+    "Não foi possível falar com a Focus NF agora. Tente de novo em instantes.",
+  ],
+  ["SMARTFLOW_SESSION_REQUIRED", "Sua sessão expirou. Entre de novo para continuar."],
+  [
+    "SMARTFLOW_SERVER_NOT_CONFIGURED",
+    "O servidor do FrotaK não está pronto para emitir documentos. Avise o suporte da FrotaK.",
+  ],
+  ["SMARTFLOW_REQUEST_INVALID", "Pedido inválido. Atualize a página e tente de novo."],
+  // Retorno da Focus que o servidor nao conseguiu aplicar (nao chega ao operador em uso normal).
+  [
+    "SMARTFLOW_CTE_RESULT_INVALID",
+    "A resposta da Focus NF não pôde ser registrada. Consulte de novo.",
+  ],
+  [
+    "SMARTFLOW_CTE_SOURCE_INVALID",
+    "A resposta da Focus NF não pôde ser registrada. Consulte de novo.",
+  ],
+  ["SMARTFLOW_CTE_WEBHOOK_INVALID", "Aviso da Focus NF recusado: conteúdo inválido."],
 ];
 
 const NFE_XML_INVALID: Record<string, string> = {

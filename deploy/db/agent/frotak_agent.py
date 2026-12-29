@@ -2478,6 +2478,47 @@ def notification_tick(slug, database, now, cfg):
         )
 
 
+SMARTFLOW_SYNC_RUNNING = set()
+SMARTFLOW_SYNC_LOCK = threading.Lock()
+
+
+def smartflow_sync_post(slug, token):
+    try:
+        post_to_tms(slug, "/api/smartflow/sync", {}, {"x-smartflow-sync-token": token})
+    finally:
+        with SMARTFLOW_SYNC_LOCK:
+            SMARTFLOW_SYNC_RUNNING.discard(slug)
+
+
+def smartflow_tick(slug, database, cfg, background=True):
+    """CT-e do SmartFlow (D10): chama a consulta agendada do TMS do cliente quando ha documento
+    vencido. Em segundo plano, uma por cliente de cada vez, para nao atrasar os outros disparos."""
+    token = cfg.get("FROTAK_PUSH_CRON_TOKEN", "")
+    if not token:
+        return
+    try:
+        due = psql(
+            database,
+            "select exists (select 1 from public.freight_fiscal_documents "
+            "where sync_due_at is not null and sync_due_at <= now());",
+        )
+    except AgentError as error:
+        # Banco ainda sem a migration do CT-e: nada a fazer, sem encher o log.
+        if "does not exist" not in str(error):
+            log(f"smartflow de {slug}: {scrub(error)}")
+        return
+    if due != "t":
+        return
+    with SMARTFLOW_SYNC_LOCK:
+        if slug in SMARTFLOW_SYNC_RUNNING:
+            return
+        SMARTFLOW_SYNC_RUNNING.add(slug)
+    if background:
+        threading.Thread(target=smartflow_sync_post, args=(slug, token), daemon=True).start()
+    else:
+        smartflow_sync_post(slug, token)
+
+
 def dispatch_tick(now):
     cfg = settings()
     push_time = now.hour == 11 and now.minute == 0
@@ -2486,6 +2527,7 @@ def dispatch_tick(now):
             continue
         database = names_for(slug)["db"]
         notification_tick(slug, database, now, cfg)
+        smartflow_tick(slug, database, cfg)
         try:
             active = psql(
                 database,

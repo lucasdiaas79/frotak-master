@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -58,6 +58,13 @@ function formatDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : dateTime.format(date);
 }
 
+/** Pedido de outra secao (pendencia do CT-e): abre a aba, o grupo e o editor do campo. */
+export interface DraftFocusRequest {
+  docType: DraftDocType;
+  field: string;
+  nonce: number;
+}
+
 /**
  * Dados do CT-e, do CIOT e do MDF-e antes da emissao (demanda 10, D43): cada campo vem automatico
  * da operacao e dos cadastros; o operador digita o que falta ou troca o que veio. A troca vale so
@@ -67,14 +74,20 @@ export function SmartflowDraftSection({
   freightId,
   tenantId,
   canPrepare,
+  focusRequest = null,
 }: {
   freightId: string;
   tenantId: string;
   canPrepare: boolean;
+  focusRequest?: DraftFocusRequest | null;
 }) {
   const live = useSmartflowLive(freightId, tenantId, true, getSmartflowDocumentDrafts);
   const [tab, setTab] = useState<DraftDocType>("cte");
   const views = live.data?.views ?? [];
+
+  useEffect(() => {
+    if (focusRequest) setTab(focusRequest.docType);
+  }, [focusRequest]);
 
   return (
     <div id="smartflow-drafts" data-smartflow-drafts className="space-y-3">
@@ -127,6 +140,7 @@ export function SmartflowDraftSection({
                 canEdit={canPrepare && view.editable && !!live.data?.context.operation.active}
                 closed={!live.data?.context.operation.active}
                 onSaved={live.reload}
+                focusRequest={focusRequest?.docType === view.docType ? focusRequest : null}
               />
             </TabsContent>
           ))}
@@ -142,15 +156,35 @@ function DraftPanel({
   canEdit,
   closed,
   onSaved,
+  focusRequest,
 }: {
   view: DraftView;
   freightId: string;
   canEdit: boolean;
   closed: boolean;
   onSaved: () => void;
+  focusRequest: DraftFocusRequest | null;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<string | null>(null);
+  const handledFocus = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!focusRequest || handledFocus.current === focusRequest.nonce || !view.available) return;
+    const field = view.draft.fields.find((item) => item.spec.key === focusRequest.field);
+    if (!field) return;
+    handledFocus.current = focusRequest.nonce;
+    setExpanded((current) => ({ ...current, [`${view.docType}:${field.spec.group}`]: true }));
+    if (canEdit && field.spec.editable) setEditing(field.spec.key);
+    const timer = window.setTimeout(() => {
+      const target = document.querySelector(
+        `[data-draft-panel="${view.docType}"] [data-draft-field="${CSS.escape(field.spec.key)}"]`,
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.querySelector<HTMLElement>("input, textarea, button[role='combobox']")?.focus();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusRequest, view, canEdit]);
   const groups = useMemo(() => {
     // Campos ja resolvidos e na ordem do catalogo, separados pela secao.
     const map = new Map<string, ResolvedDraftField[]>();

@@ -27,7 +27,11 @@ import type {
 import { DocStatusBadge, WaitingLoadingBadge } from "@/modules/smartflow-docs/ui/DocStatusBadge";
 import { ReadinessChecklist } from "@/modules/smartflow-docs/ui/ReadinessChecklist";
 import { ReclassifyFleetDialog } from "@/modules/smartflow-docs/ui/ReclassifyFleetDialog";
-import { SmartflowDraftSection } from "@/modules/smartflow-docs/ui/SmartflowDraftSection";
+import { SmartflowCteSection } from "@/modules/smartflow-docs/ui/SmartflowCteSection";
+import {
+  SmartflowDraftSection,
+  type DraftFocusRequest,
+} from "@/modules/smartflow-docs/ui/SmartflowDraftSection";
 import { SmartflowNfeSection } from "@/modules/smartflow-docs/ui/SmartflowNfeSection";
 import { DOC_TONE_CLASS, DOC_TONE_DOT } from "@/modules/smartflow-docs/ui/tone";
 import { useSmartflowFreight } from "@/modules/smartflow-docs/ui/useSmartflowFreight";
@@ -66,6 +70,7 @@ export function SmartflowFreightPanel({
   const canPrepare = canSmartflow(access, "smartflow.documents.prepare");
   const detail = useSmartflowFreight(freightId, canRead);
   const [reclassifyOpen, setReclassifyOpen] = useState(false);
+  const [draftFocus, setDraftFocus] = useState<DraftFocusRequest | null>(null);
 
   if (!state) {
     return (
@@ -163,10 +168,26 @@ export function SmartflowFreightPanel({
       )}
 
       {canRead && documentationStarted && access?.tenantId && (
+        <SmartflowCteSection
+          freightId={freightId}
+          tenantId={access.tenantId}
+          access={access}
+          onFill={(field) =>
+            setDraftFocus((current) => ({
+              docType: "cte",
+              field,
+              nonce: (current?.nonce ?? 0) + 1,
+            }))
+          }
+        />
+      )}
+
+      {canRead && documentationStarted && access?.tenantId && (
         <SmartflowDraftSection
           freightId={freightId}
           tenantId={access.tenantId}
           canPrepare={canPrepare}
+          focusRequest={draftFocus}
         />
       )}
 

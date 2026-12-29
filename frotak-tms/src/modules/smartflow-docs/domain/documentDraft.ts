@@ -140,6 +140,8 @@ export interface DraftFieldSpec {
   /** Obrigatorio para emitir (a emissao das Ondas 4 a 6 confere de novo). */
   required: boolean;
   maxLength?: number;
+  /** Formato de um campo de texto (ex.: CST do IBS e CBS com 3 digitos). */
+  pattern?: { regex: RegExp; message: string };
   hint?: string;
   /** Campo que so vale em certas situacoes (ex.: dados do tomador quando ele e "outros"). */
   when?: (values: DraftValues, context: DocumentContext) => boolean;
@@ -363,6 +365,9 @@ export function parseDraftInput(
     case "keys":
       return { ok: false, problem: "As chaves vêm dos documentos do frete." };
     default:
+      if (spec.pattern && !spec.pattern.regex.test(text)) {
+        return { ok: false, problem: spec.pattern.message };
+      }
       return { ok: true, value: text };
   }
 }

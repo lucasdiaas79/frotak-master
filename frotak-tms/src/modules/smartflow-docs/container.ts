@@ -1,8 +1,17 @@
 // Composicao do SmartFlow no navegador: as telas importam daqui, nunca de infrastructure/.
-import { getCurrentUser, getProfile } from "@/lib/auth";
+import { getCurrentAccessToken, getCurrentUser, getProfile } from "@/lib/auth";
 import { isModuleEnabled } from "@/lib/entitlements";
 import { getWorkspaceEntitlements } from "@/lib/entitlementsAccess";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
+import {
+  cancelCte,
+  consultCte,
+  correctCte,
+  emitCte,
+  loadCte,
+  loadCteConference,
+  openCteFile,
+} from "@/modules/smartflow-docs/application/cte";
 import {
   approveNfe,
   attachNfe,
@@ -17,6 +26,7 @@ import {
 } from "@/modules/smartflow-docs/application/nfe";
 import type {
   SmartflowChangeFeed,
+  SmartflowCteRepository,
   SmartflowFiscalRepository,
   SmartflowNfeRepository,
   SmartflowReadinessFeed,
@@ -41,6 +51,7 @@ import {
   SupabaseSmartflowFiscalRepository,
   SupabaseSmartflowReadinessFeed,
 } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowFiscal";
+import { SupabaseSmartflowCteRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCte";
 import { SupabaseSmartflowNfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowNfe";
 
 export const smartflowRepository: SmartflowRepository = new SupabaseSmartflowRepository(supabase);
@@ -89,6 +100,40 @@ export function getSmartflowDocumentDrafts(freightId: string) {
 
 export function saveSmartflowDraftField(input: Parameters<typeof saveDraftField>[1]) {
   return saveDraftField(smartflowNfe, input);
+}
+
+// CT-e (Onda 4, demandas 12 a 19): leitura pela sessao, acoes pelo servidor do TMS.
+export const smartflowCte: SmartflowCteRepository = new SupabaseSmartflowCteRepository(
+  supabase,
+  getCurrentAccessToken,
+);
+
+export function getSmartflowCte(freightId: string) {
+  return loadCte(smartflowCte, freightId);
+}
+
+export function getSmartflowCteConference(freightId: string) {
+  return loadCteConference(smartflowNfe, freightId);
+}
+
+export function emitSmartflowCte(input: Parameters<typeof emitCte>[1]) {
+  return emitCte(smartflowCte, input);
+}
+
+export function consultSmartflowCte(documentId: string) {
+  return consultCte(smartflowCte, documentId);
+}
+
+export function cancelSmartflowCte(input: Parameters<typeof cancelCte>[1]) {
+  return cancelCte(smartflowCte, input);
+}
+
+export function correctSmartflowCte(input: Parameters<typeof correctCte>[1]) {
+  return correctCte(smartflowCte, input);
+}
+
+export function openSmartflowCteFile(path: string) {
+  return openCteFile(smartflowCte, path);
 }
 
 export function getSmartflowReadiness(freightId: string) {
