@@ -49,15 +49,15 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 08 | Receber e vincular NF-e | 3 | 03, 04 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-nfe-xml`, `tms-nfe-pdf-chave`, `tms-nfe-motorista` (D37, D38, D41, D42) |
 | 09 | Aprovar ou reprovar NF-e | 3 | 08 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-nfe-xml`, `tms-nfe-motorista`, `tms-trava-documentos-enviados` (D39, D40, D42); a reprovação agora volta o frete para `AGUARDANDO_NOTA` e segura o CT-e |
 | 10 | Reaproveitamento e override | 3 | 07, 09 | ✅ | `e3a4d88`, `520a14f` · `onda-3/tms-rascunho`, `permissoes-e-modulo` (D43) |
-| 11 | Tela de conferência do CT-e | 4 | 10, 12 | ⬜ | |
-| 12 | Mapear Frotak → CT-e Focus NF | 4 | 05, 07, 10 | ⬜ | |
-| 13 | Emitir CT-e | 4 | 12 | ⬜ | |
-| 14 | Webhook de CT-e | 4 | 13 | ⬜ | |
-| 15 | Consulta e recuperação de CT-e | 4 | 13 | ⬜ | |
-| 16 | Rejeição e nova tentativa de CT-e | 4 | 14, 15 | ⬜ | |
-| 17 | Armazenar e visualizar CT-e | 4 | 14, 15 | ⬜ | |
-| 18 | Cancelar CT-e | 4 | 17 | ⬜ | |
-| 19 | Carta de correção de CT-e | 4 | 17 | ⬜ | |
+| 11 | Tela de conferência do CT-e | 4 | 10, 12 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-conferencia`, `permissoes-e-modulo`, `telas-celular-tema` (D44, D45) |
+| 12 | Mapear Frotak → CT-e Focus NF | 4 | 05, 07, 10 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-conferencia`, `tms-cte-emissao` (D44) |
+| 13 | Emitir CT-e | 4 | 12 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-emissao`, `tms-cte-denegado`, `tms-cte-focus-fora-do-ar` (D46, D47) |
+| 14 | Webhook de CT-e | 4 | 13 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-emissao`, `tms-cte-aviso-consulta`, `tms-cte-rejeicao` (D48) |
+| 15 | Consulta e recuperação de CT-e | 4 | 13 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-aviso-consulta`, `tms-cte-focus-fora-do-ar` (D47, D50) |
+| 16 | Rejeição e nova tentativa de CT-e | 4 | 14, 15 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-rejeicao`, `tms-cte-denegado` (D46) |
+| 17 | Armazenar e visualizar CT-e | 4 | 14, 15 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-emissao` (D49) |
+| 18 | Cancelar CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-cancelamento` (D51) |
+| 19 | Carta de correção de CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-carta-correcao` (D52) |
 | 20 | Situação do transportador e frota (ANTT) | 5 | 06 | ⬜ | |
 | 21 | Piso mínimo ANTT | 5 | 07 | ⬜ | |
 | 22 | Mapear operação → declaração ANTT | 5 | 10, 20, 21 | ⬜ | |
@@ -81,8 +81,8 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 40 | Conciliação manual | 7 | 03, 43 | ⬜ | |
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
-| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; cancelamento, correção e encerramento chegam nas Ondas 4 a 6 |
-| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; registro de cada chamada de emissão, métricas e alertas nas Ondas 4 a 6 |
+| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; na Onda 4 (`12b469a`), envio, aviso, consulta, autorização, arquivos guardados, rejeição, cancelamento (pedido, recusado, sem resposta) e carta de correção (pedida, autorizada, recusada) do CT-e; CIOT e MDF-e nas Ondas 5 e 6 |
+| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; na Onda 4 (`12b469a`), cada chamada do CT-e à Focus (aviso, emissão, consulta, cancelamento, carta) com correlação, HTTP, tempo, resultado e o que foi e voltou, sem token nem segredo; CIOT e MDF-e, métricas e alertas nas Ondas 5 a 8 |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
 
@@ -93,7 +93,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Módulo `smartflow_docs` no banco, no Central e no TMS, desligado em todos | ✅ `202612280001`, `supabase/tests/smartflow_module.sql` |
 | Permissões do SmartFlow no catálogo de permissões | ✅ 10 permissões, padrão por cargo ao ligar o módulo |
 | Banco local descartável com todas as migrations e dados de teste | ✅ `scripts/smartflow-e2e/stack.sh` e `seed-base.sql` |
-| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | 🟨 teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); emissão e webhooks nas Ondas 4 e 6 |
+| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | 🟨 teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); CT-e na Onda 4 (`focus-cte.mjs`: emissão, SEFAZ depois do 202, rejeição, denegação, sem resposta, aviso, cancelamento, carta e arquivos); MDF-e na Onda 6 |
 | Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | 🟨 TLS mútuo, situação do transportador e frota na Onda 2; declaração do CIOT na Onda 5 |
 | Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
@@ -140,6 +140,24 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | `verify-all --build` | ✅ 20 de 20 (o ESLint do Central só roda com arquivo do Central alterado) |
 | Commits | ✅ `e3a4d88` (código), `520a14f` (E2E) |
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-29, versão `20261229-184507-520a14f`: migration em todos os bancos, nenhum cliente ligado, nenhuma NF-e ou rascunho gravados (`onda-3/vps.txt`) |
+
+## Onda 4 · CT-e
+
+| Item | Situação |
+|---|---|
+| Banco: CT-e pela Focus NF com referência única e trava por frete, tentativas com o que foi e voltou, situação aplicada só para frente, fila de consulta com espera crescente, avisos com chave única, arquivos com hash, cancelamento e carta de correção com a lista fechada de campos, leitura para a tela com a mesma regra da NF-e (D44 a D52) | ✅ `202612300001`, `supabase/tests/smartflow_cte.sql` (§1 a §13) |
+| Servidor do TMS: rotas `/api/smartflow/cte/{emit,consult,cancel,correction}`, `/api/smartflow/sync` (agendador) e `/api/smartflow/focus/webhook/<cliente>` (aviso); token aberto com a chave do servidor (D29), segredo do aviso derivado (D48), downloads conferidos (D49), permissões conferidas com a sessão (D53) | ✅ `frotak-tms/src/modules/smartflow-docs/{application/cteServer.ts,api,infrastructure}` |
+| TMS: seção CT-e no detalhe do frete (situação, chave, protocolo, arquivos, tentativas, anteriores, cartas), conferência com pendências, avisos e origem de cada campo, "Preencher" até o campo do rascunho, cancelamento com confirmação e carta de correção, tempo real | ✅ `frotak-tms/src/modules/smartflow-docs/ui` |
+| Agente dos bancos: chama o agendador só para o cliente com CT-e vencido, um por vez | ✅ `deploy/db/agent/frotak_agent.py`, 19 testes |
+| Simulador do CT-e da Focus e agendador no ambiente local | ✅ `scripts/smartflow-e2e/focus-cte.mjs`, `serve.mjs` |
+| Testes de unidade | ✅ 195 de 195, com os 40 de `test-smartflow-cte-module.ts`, `test-smartflow-cte-server-module.ts` e `test-smartflow-cte-browser-module.ts` |
+| E2E com vídeo e prints (conferência, emissão, aviso, consulta, rejeição, Focus fora do ar, denegado com dois pedidos ao mesmo tempo, carta de correção, cancelamento, permissões, módulo desligado, celular e tema escuro) | ✅ 10 cenários, 282 verificações, `smartflow-qa/onda-4` |
+| Regressão das Ondas 0 a 3 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7 · `onda-4/regressao-onda-0.txt` a `regressao-onda-3.txt` |
+| `verify-all --build` | ✅ |
+| Commits | ✅ `12b469a` (código), `737607a` (E2E), `dc8c838` (Ondas 0 e 1 alinhadas à demanda 01 e à D46) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-30, versão `20261230-063902-dc8c838`: migration 202612300001 nos 8 bancos, nenhum cliente ligado, zero CT-e, agente com o ciclo do CT-e, rotas novas recusando sem credencial · `onda-4/vps.txt` |
+| Incidente nas VPS antes da publicação, alheio ao SmartFlow | A VPS de Serviço foi desligada e religada às 22:57 UTC de 2026-12-29, no kernel 7.3.0-23 instalado pela atualização automática. Com ele, o perfil AppArmor `wg` derruba o WireGuard: `api.frotak.com` ficou em 502 até o contorno (perfil `wg` em complain até o próximo boot). Falta a correção definitiva, e a VPS DB tem o mesmo kernel instalado. Detalhes em `onda-4/vps.txt` |
+| A confirmar na homologação real da Focus (falta o token da empresa piloto) | reenvio da mesma referência depois de `erro_autorizacao`; se os links de arquivo do S3 pedem autenticação; se o aviso traz `ref`; obrigatoriedade do IBS/CBS; nomes dos campos do emitente |
 
 ## Depende do cliente
 

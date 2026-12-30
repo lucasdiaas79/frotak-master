@@ -235,3 +235,82 @@ os caminhos partem de `onda-3/`; nos testes de unidade, `test-smartflow-nfe-modu
   conferente anexa o XML recebido por e-mail como nova versão. A Onda 7 (liberação da viagem, com o
   app) revê esse caminho.
 - A assinatura digital do XML não é conferida (D37); a autorização vale pelo protocolo e pela chave.
+
+## Onda 4 · CT-e pela Focus NF (demandas 11 a 19, parte de 43 e 44)
+
+Rodada final de 2026-12-29, no código dos commits `12b469a` e `737607a`:
+
+- TMS, `npm run test:modules`: 195 de 195, com os 40 de `test-smartflow-cte-module.ts`,
+  `test-smartflow-cte-server-module.ts` e `test-smartflow-cte-browser-module.ts`
+  (`onda-4/unit.txt`).
+- `stack.sh test-sql`: 14 arquivos OK e 2 pulados (não terminam em rollback), com `smartflow_cte.sql` inteiro (§1 a §13). A única falha continua a de
+  `financial_foundation_phase1.sql`, alheia ao SmartFlow (`onda-4/sql.txt`).
+- Agente dos bancos: 19 de 19 (`onda-4/agent.txt`).
+- E2E: 10 de 10 cenários, 282 verificações e nenhuma falha (`onda-4/summary.json`, `run.txt`),
+  com a Focus simulada (`focus-cte.mjs`) e o agendador local no lugar do agente da VPS.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 11 | Prévia utiliza dados reais: operação, cadastros, empresa emitente e NF-e aprovada (chave, município de fim, valor, CFOP) | unit "payload da Focus: CT-e rodoviario com partes, valores, ICMS, carga e NF-e"; e2e `tms-cte-conferencia` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/04-conferencia-pronta.png` |
+| 11 | Pendências impedem emissão: o botão desliga, o rodapé conta as pendências e "Preencher" leva ao campo do rascunho, aberto e com o cursor | unit "conferencia: campo que falta vira pendencia com o atalho para o rascunho", "regras cruzadas: CFOP pela UF, ICMS = base x aliquota, valores"; e2e `tms-cte-conferencia` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/02-conferencia-com-pendencia.png`, `03-preencher-leva-ao-campo.png` |
+| 11 | Destaca campos obrigatórios ausentes e separa os dados da operação dos fiscais, com a origem de cada campo (automático, digitado, alterado) | unit "origem de cada campo e separacao operacao x fiscal", "conferencia: secoes do rascunho com o nome, nao o identificador"; e2e `tms-cte-conferencia` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/02-conferencia-com-pendencia.png`, `04-conferencia-pronta.png` |
+| 11 | Alterações ficam registradas: a troca do CFOP no histórico do frete, com quem mudou | sql (rascunho, Onda 3 §11); e2e `tms-cte-conferencia` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/result.json` |
+| 11 | O usuário vê claramente o que será enviado: ambiente de homologação, o que mudou no frete e avisos do cadastro que não seguram | e2e `tms-cte-conferencia` | e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/02-conferencia-com-pendencia.png` |
+| 11 (D45) | Sem NF-e aprovada o CT-e não sai: sem botão, com o motivo, e o servidor recusa com a lista de pendências | unit "pendencias de ordem e integracao seguram a emissao"; sql §3; e2e `tms-cte-conferencia` (SFB2B22) | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/05-cte-sem-nfe.png` |
+| 12 | Payload válido é reproduzível: a impressão não muda com a hora e muda com outro dado ou outro ambiente; o servidor recusa se a conferência mudou | unit "impressao: igual com outra hora, muda com outro dado ou outro ambiente", "emissao: barra sessao, permissao, pendencia, conferencia mudada e Focus fora do ar" | unit | ✅ 2026-12-29 | `unit.txt` |
+| 12 | Cada campo do FrotaK tem origem identificável no payload, gravada com o envio | unit "origem de cada campo e separacao operacao x fiscal"; e2e `tms-cte-emissao` (`metadata.origens`) | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/result.json` |
+| 12 | Ausência de campo obrigatório retorna pendência compreensível (tela e servidor: "Chaves das NF-e", "NF-e aprovada") | unit "conferencia: campo que falta vira pendencia com o atalho para o rascunho"; e2e `tms-cte-conferencia` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-conferencia/result.json` |
+| 12 | Modal rodoviário, só dados válidos e necessários (ICMS por situação, tomador outros, IBS/CBS só se informado), mapeamento no `domain`, referência única | unit "ICMS por situacao: reducao, ST, Simples Nacional e isenta", "tomador outros: endereco obrigatorio, campos _tomador e indicador da IE", "IBS e CBS: so com a situacao informada, com base, aliquotas e valores"; sql §4 | unit, sql | ✅ 2026-12-29 | `unit.txt`, `sql.txt` |
+| 13 | Uma ação gera no máximo um documento para a mesma referência: duplo clique, dois pedidos ao mesmo tempo (um recusado com "em processamento") e reenvio do autorizado (recusado) | sql §4; unit "emissao: referencia que ja existe na Focus (409) consulta e guarda XML e DACTE"; e2e `tms-cte-emissao`, `tms-cte-denegado` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/01-cte-processando.png`, `tms-cte-denegado/result.json` |
+| 13 | Erros são exibidos ao operador: recusa na pré-validação vira rejeição com os erros; sem resposta, aviso e cartão explicam | unit "emissao: aceito, recusado na validacao, nao enviado, incerto e conflito", "emissao: recusa da Focus vira rejeicao com os erros; timeout fica em processamento"; e2e `tms-cte-focus-fora-do-ar` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-focus-fora-do-ar/01-cte-sem-resposta.png`, `02-cte-nao-chegou.png` |
+| 13 | Status "processando" aparece logo depois do aceite, com o microstatus "CT-e processando" | sql §4; e2e `tms-cte-emissao` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/01-cte-processando.png` |
+| 14 | Autorização atualiza o CT-e sozinha (aviso da Focus, sem recarregar a tela); o frete segue para o CIOT | unit "consulta e aviso: autorizado, rejeitado, denegado, cancelado e cancelamento recusado"; sql §6; e2e `tms-cte-emissao` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/02-cte-autorizado.png` |
+| 14 | Rejeição atualiza microstatus ("CT-e rejeitado") e mensagem (209, "IE do emitente inválida") | sql §5; e2e `tms-cte-rejeicao` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-rejeicao/01-cte-rejeitado.png` |
+| 14 | Evento repetido não causa duplicidade: o mesmo aviso de novo é confirmado como repetido, sem consulta nem histórico novos | unit "aviso: segredo errado barra; desconhecido confirma; repetido nao consulta"; sql §6; e2e `tms-cte-aviso-consulta` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-aviso-consulta/result.json` |
+| 14 (D48) | Endpoint autenticado: sem segredo, segredo errado e segredo de outro cliente recebem 401; aviso sem a referência acha o CT-e pela chave; CT-e de outro sistema é confirmado e ignorado | unit "aviso: segredo errado barra; desconhecido confirma; repetido nao consulta"; e2e `tms-cte-aviso-consulta`, `tms-cte-rejeicao` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-aviso-consulta/result.json`, `tms-cte-rejeicao/result.json` |
+| 14, 44 | Payload técnico registrado de forma segura: cada chamada com o que foi e voltou, sem o token da Focus nem o segredo do aviso | e2e `tms-cte-aviso-consulta` (busca no histórico técnico do banco) | e2e-sim | ✅ 2026-12-29 | `tms-cte-aviso-consulta/02-tentativas-focus.png` |
+| 15 | Status perdido pode ser recuperado: sem aviso e sem resposta, a consulta automática acha o CT-e autorizado | unit "fila: so copia arquivos quando ja autorizado, consulta os demais e reagenda falhas"; e2e `tms-cte-focus-fora-do-ar` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-focus-fora-do-ar/03-cte-autorizado-pela-consulta.png` |
+| 15 | Documento não é duplicado: consulta não emite, e o envio que não chegou volta a pendente na mesma referência | sql §11; e2e `tms-cte-aviso-consulta`, `tms-cte-focus-fora-do-ar` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-focus-fora-do-ar/02-cte-nao-chegou.png` |
+| 15 | Última sincronização fica registrada: hora e origem (aviso, consulta automática, pedida na tela) no cartão e no banco | e2e `tms-cte-emissao`, `tms-cte-aviso-consulta`, `tms-cte-focus-fora-do-ar` | e2e-sim | ✅ 2026-12-29 | `tms-cte-aviso-consulta/01-consulta-feita.png` |
+| 15 (D47, D50) | Retry controlado, sem polling agressivo: "Consultar agora" uma vez a cada 15 segundos (tela e servidor 429); agendador só com documento vencido, com espera crescente | unit "consulta: respeita 15 segundos, Focus fora nao muda nada e 404 volta para pendente", "aviso: Focus fora na confirmacao reagenda a consulta"; agente `test_agent.py`; e2e `tms-cte-aviso-consulta` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-aviso-consulta/01-consulta-feita.png`, `agent.txt` |
+| 16 | Rejeição é visível e compreensível: código, mensagem da SEFAZ e o que fazer, também a rejeição antiga (539) na conferência do reenvio | e2e `tms-cte-rejeicao`, `tms-cte-focus-fora-do-ar` | e2e-sim | ✅ 2026-12-29 | `tms-cte-rejeicao/01-cte-rejeitado.png`, `02-conferencia-reenvio.png` |
+| 16 | Nova tentativa utiliza dados corrigidos (a observação alterada vai no segundo envio), com a mesma referência e um só documento | sql §5; e2e `tms-cte-rejeicao` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-rejeicao/02-conferencia-reenvio.png`, `result.json` |
+| 16 | Histórico anterior permanece disponível: as duas emissões, a consulta que trouxe a rejeição com a mensagem original e a linha do tempo | e2e `tms-cte-rejeicao` | e2e-sim | ✅ 2026-12-29 | `tms-cte-rejeicao/03-rejeicao-historico.png` |
+| 16 (D46) | Uso denegado não reenvia o mesmo número; "Emitir novo CT-e" cria outro documento, com outra referência, e o denegado fica em "CT-e anteriores" com chave e motivo | sql §10; e2e `tms-cte-denegado` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-denegado/01-cte-denegado.png`, `02-cte-novo-e-anterior.png` |
+| 17 | CT-e autorizado aparece no frete correto | sql §6, §7; e2e `tms-cte-emissao` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/02-cte-autorizado.png` |
+| 17 (D49) | XML e DACTE ficam acessíveis: copiados para o armazenamento do cliente, com hash, e abertos por link assinado | unit "fila: falha ao guardar o arquivo fica registrada para tentar de novo", "focus http: arquivo so da Focus, token so no endereco dela e redirecionamento conferido", "arquivo da Focus: caminho relativo parte da raiz do servidor, mesmo com base com caminho"; e2e `tms-cte-emissao` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/03-xml-do-cte.png` |
+| 17 | Chave, número, protocolo, datas e situação são exibidos | e2e `tms-cte-emissao` | e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/02-cte-autorizado.png`, `04-historico-cte.png` |
+| 18 | Cancelamento autorizado atualiza o documento: situação, motivo e data | unit "cancelamento: cancelado, recusado pela SEFAZ (200), recusado pela Focus e falha tecnica"; sql §9; e2e `tms-cte-cancelamento` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-cancelamento/03-cte-cancelado.png` |
+| 18 | Erro é exibido sem perder o CT-e original: recusa da SEFAZ (220) e cancelamento sem resposta deixam o CT-e autorizado | unit "cancelamento: justificativa, sucesso com XML, recusa da SEFAZ e falha tecnica"; e2e `tms-cte-cancelamento` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-cancelamento/02-cancelamento-recusado.png` |
+| 18 | XML e evento do cancelamento preservados; XML e DACTE originais continuam no frete | sql §9; e2e `tms-cte-cancelamento` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-cancelamento/03-cte-cancelado.png` |
+| 18 | Só CT-e autorizado; justificativa de 15 a 255 caracteres; confirmação do definitivo | sql §9; e2e `tms-cte-cancelamento` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-cancelamento/01-cancelamento-janela.png` |
+| 19 | CC-e autorizada aparece vinculada ao CT-e, com número, campo, valor e XML | unit "carta de correcao: autorizada com o numero, recusada com os erros e falha tecnica"; sql §8; e2e `tms-cte-carta-correcao` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-carta-correcao/02-carta-autorizada.png` |
+| 19 | Campo não corrigível é bloqueado: fora da lista da tela e recusado pelo servidor; valor inválido recusado antes do envio | unit "carta de correcao: campos e tamanhos iguais aos do banco, valores conferidos", "carta de correcao: campo bloqueado, valor invalido, autorizada com XML e rejeitada"; sql §8; e2e `tms-cte-carta-correcao` | unit, sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-carta-correcao/01-campos-da-carta.png` |
+| 19 | XML, evento e número da correção registrados; sequência mantida (nº 1, recusada, nº 2); recusa registrada com a mensagem | sql §8; e2e `tms-cte-carta-correcao` | sql, e2e-sim | ✅ 2026-12-29 | `tms-cte-carta-correcao/03-carta-recusada.png`, `04-cartas.png` |
+| 11, 13, 18, 19 (D53) | Permissões na tela e no servidor: operador emite e consulta, sem cancelar nem corrigir; leitura acompanha e baixa, sem emitir nem consultar; sem sessão, recusado | unit "acoes: emitir, reenviar, consultar, cancelar e corrigir por situacao e perfil"; sql §2; e2e `permissoes-e-modulo` | unit, sql, e2e-sim | ✅ 2026-12-29 | `permissoes-e-modulo/01-operador.png`, `02-leitura.png` |
+| D2 | Com o módulo desligado, a seção do CT-e some e o servidor recusa (`MODULE_DISABLED`); o que já está na Focus continua chegando | sql §1, §13; e2e `permissoes-e-modulo` | sql, e2e-sim | ✅ 2026-12-29 | `permissoes-e-modulo/03-modulo-desligado.png` |
+| Visual | Seção do CT-e, tentativas, anteriores e conferência no celular de 390px e no tema escuro, sem rolagem lateral | e2e `telas-celular-tema` | e2e-sim | ✅ 2026-12-29 | `telas-celular-tema/01` a `04` |
+| 43 (parte) | Linha do tempo do CT-e: envio, aviso, consulta, autorização, arquivos, rejeição, denegação, cancelamento e carta de correção, cada um com título e descrição | unit "linha do tempo: cada evento do CT-e tem titulo e descricao em portugues"; e2e `tms-cte-emissao`, `tms-cte-cancelamento` | unit, e2e-sim | ✅ 2026-12-29 | `tms-cte-emissao/04-historico-cte.png` |
+| Base | O resto do banco e do TMS continua igual; as Ondas 0 a 3 passam de novo | `stack.sh test-sql`; regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-29 (Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7) | `sql.txt`, `regressao-onda-0.txt` a `regressao-onda-3.txt`, `verify-all.txt` |
+| U1 | Onda 4 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-30 (`20261230-063902-dc8c838`) | `vps.txt` |
+
+### Observações do QA da Onda 4
+
+- Sem o token de homologação da empresa piloto, a Focus real ainda não foi chamada para o CT-e. O
+  simulador segue a API v2 documentada; o que só a homologação real confirma está no plano.
+- O CT-e usa o município da NF-e aprovada. A cidade errada no cadastro do destinatário aparece como
+  aviso na conferência, sem segurar o envio, e continua no checklist de prontidão para ser
+  corrigida.
+- Escolher no rascunho o mesmo valor do automático devolve o campo ao automático (D43): na
+  conferência, a pendência some e o campo volta a "Automático".
+- A regressão achou dois cenários antigos com checagens que já não valem. Eles foram ajustados, sem mudar o produto:
+  - O cenário `ambiente-tms` da Onda 0 é anterior às abas da demanda 01. Com o SmartFlow ligado no
+    seed, ele agora abre a aba Terceiros para achar o TRC4D44. A Onda 0 não tinha entrado nas
+    regressões das Ondas 1 a 3.
+  - O cenário `documentos-fiscais-e-erros` da Onda 1 simulava o reenvio do CT-e rejeitado como um
+    documento novo, que substituía o anterior. Pela D46, o reenvio usa o mesmo documento e a mesma
+    referência, e o banco recusa um segundo CT-e aberto no frete. A simulação faz o mesmo agora: o
+    frete fica com um CT-e, e os dois envios e a rejeição continuam no histórico. O MDF-e segue o
+    modelo de substituição até a Onda 6.
+- Antes da publicação, todos os bancos de cliente da VPS tinham zero documentos fiscais, então o
+  índice de um CT-e aberto por frete entra sem conflito (`vps-antes.txt`).

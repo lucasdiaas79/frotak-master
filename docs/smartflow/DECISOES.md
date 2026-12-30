@@ -259,3 +259,70 @@ fica riscada com a data da mudança.
   valor do automático, ou "Voltar ao automático", apaga a troca. O cadastro mestre e o frete nunca
   mudam por aqui. Se o automático muda depois da troca, a tela avisa. Campo da empresa emitente só
   muda no Central; documento enviado trava os dados. A emissão (Ondas 4 a 6) usa esses valores.
+
+## Decisões da Onda 4 (2026-12-29)
+
+- **D44. A conferência é o JSON que sai.** A mesma função (`buildCteConference`) monta a
+  conferência na tela e de novo no servidor do TMS, a partir da operação, dos cadastros, da empresa
+  emitente, das NF-e aprovadas e do rascunho (D43). A tela mostra os dados da operação separados
+  dos fiscais, com a origem de cada campo, o ambiente e o que mudou no frete. Pendência (ordem dos
+  documentos, emitente, integração, campo obrigatório, CFOP fora da UF, ICMS diferente de base ×
+  alíquota, valor a receber maior que o total) segura o envio, e "Preencher" leva ao campo do
+  rascunho. Dado do cadastro que o CT-e não usa (o CT-e usa o município da NF-e) vira aviso, sem
+  segurar. O servidor confere a impressão do que o operador viu (hash do JSON sem a data de
+  emissão, com o ambiente); se algo mudou, recusa (`SMARTFLOW_CTE_CHANGED`) e a conferência volta
+  com o que vale agora. O JSON enviado fica em `sent_payload` e a origem de cada campo em
+  `metadata.origens`.
+- **D45. A regra da NF-e é uma só.** `get_smartflow_cte` devolve `nfeReady`, `active` e `required`
+  com a mesma regra de `smartflow_cte_begin`: a tela só oferece o envio quando o banco aceitaria.
+- **D46. Mesma referência para reenviar; documento novo depois de denegado ou cancelado.** CT-e
+  rejeitado ou que não chegou à Focus volta a "processando" no mesmo documento e com a mesma
+  referência; as tentativas anteriores e a mensagem original ficam no histórico. Denegado ou
+  cancelado é final: "Emitir novo CT-e" cria outro documento, com outra referência, que aponta o
+  anterior (`replaces_document_id`); o anterior fica em "CT-e anteriores". A trava por frete
+  (D8, `pg_advisory_xact_lock`) faz de dois envios ao mesmo tempo um só: o segundo recebe
+  `SMARTFLOW_CTE_IN_PROGRESS`. A confirmar na homologação real: a Focus aceitar o reenvio da mesma
+  referência depois de `erro_autorizacao`.
+- **D47. Resposta incerta nunca reenvia.** Sem resposta da Focus (503, rede, tempo esgotado) o CT-e
+  fica "processando" e a primeira consulta automática sai em 15 segundos; depois a espera cresce
+  (1, 2, 4, 8, 16 e 30 minutos), o que refina D10. Consulta que não acha a referência (404) deixa o
+  CT-e "pendente", com a falha técnica à vista: os dados não precisam mudar, basta conferir e
+  enviar de novo. O agente da VPS só chama `/api/smartflow/sync` do cliente que tem documento
+  vencido (uma consulta ao banco), uma chamada por vez por cliente, com o token do agendador.
+- **D48. Aviso da Focus por cliente, com segredo derivado.** Na primeira emissão de cada CNPJ e
+  ambiente, o servidor cadastra o aviso na Focus (`POST /v2/hooks`) com a URL pública do cliente
+  (`/api/smartflow/focus/webhook/<id do cliente>`, lida do `x-forwarded-host` do Caddy) e o
+  segredo no cabeçalho `X-Frotak-Focus-Token`. O segredo é o HMAC-SHA256 da chave do servidor com
+  o id do cliente: não fica gravado e o de um cliente não vale para outro. Comparação em tempo
+  constante; aviso sem a referência acha o CT-e pela chave; aviso de CT-e de outro sistema no mesmo
+  CNPJ é confirmado e ignorado; aviso repetido (mesmo conteúdo) é confirmado sem consultar de novo.
+  Falha ao cadastrar o aviso não segura a emissão: a consulta automática resolve.
+- **D49. Arquivos só da Focus, conferidos.** O caminho que a Focus devolve é resolvido contra a
+  raiz do servidor dela. O download só vai à mesma origem da API (com o token) ou a endereços
+  https da Focus ou do S3 (sem o token); os redirecionamentos são seguidos à mão, até três, cada um
+  conferido. O XML tem de ser XML e o DACTE começar com `%PDF`, com limite de tamanho. Falha na cópia
+  não muda a situação do CT-e: o cartão avisa e o agendador tenta de novo. Os arquivos ficam em
+  `<cliente>/<frete>/cte/<documento>/` no armazenamento privado, com SHA-256, e abrem por link
+  assinado de 10 minutos.
+- **D50. "Consultar agora" sem excesso.** No máximo uma consulta pedida na tela a cada 15 segundos
+  por documento: o botão some e o servidor responde 429. A consulta nunca emite. "Nada mudou" quer
+  dizer que a situação do CT-e continuou a mesma; a hora e a origem da última consulta ficam no
+  cartão.
+- **D51. Cancelamento.** Só de CT-e autorizado e sem MDF-e autorizado; justificativa de 15 a 255
+  caracteres e confirmação de que é definitivo. Recusa da SEFAZ (a Focus responde 200 com
+  `erro_cancelamento`) deixa o CT-e autorizado, com o motivo no cartão. Sem resposta, a tela avisa
+  e a consulta confirma. Cancelado, o motivo, a data e o XML do cancelamento ficam no documento; o
+  XML e o DACTE originais continuam no frete, e o frete pode emitir um novo CT-e.
+- **D52. Carta de correção só nos campos permitidos.** A lista é fechada e igual no TMS e no banco:
+  observações, produto predominante, outras características da carga, natureza da operação e
+  endereço e telefone do remetente e do destinatário. Valores, impostos, quantidades, partes,
+  datas, CFOP, municípios e emitente não aparecem para escolher, e o servidor recusa
+  (`SMARTFLOW_CCE_FIELD_BLOCKED`). Uma carta por vez e até 20 autorizadas por CT-e; o número vem da
+  SEFAZ e o XML fica guardado. A recusa fica registrada com a mensagem. Limite conhecido: tempo
+  esgotado na carta fica como recusado, com "Confira a situação do CT-e antes de pedir de novo".
+- **D53. Permissões conferidas no servidor.** Emitir, reenviar e consultar pedem
+  `smartflow.documents.issue` (operador, gestor e dono); cancelar, `smartflow.documents.cancel`, e
+  corrigir, `smartflow.documents.correct` (gestor e dono). Leitura acompanha o CT-e e baixa os
+  arquivos. O servidor confere de novo com a sessão do usuário (`smartflow_action_actor`): sem
+  permissão, 403; com o módulo desligado, `MODULE_DISABLED`. O token da Focus e o segredo do aviso
+  nunca vão para a tela, para o histórico técnico ou para os logs.
