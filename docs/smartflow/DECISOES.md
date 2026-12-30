@@ -326,3 +326,66 @@ fica riscada com a data da mudança.
   arquivos. O servidor confere de novo com a sessão do usuário (`smartflow_action_actor`): sem
   permissão, 403; com o módulo desligado, `MODULE_DISABLED`. O token da Focus e o segredo do aviso
   nunca vão para a tela, para o histórico técnico ou para os logs.
+
+## Decisões da Onda 5 (2026-12-30)
+
+- **D54. Declaração no formato do DCS PEF v1.1.** O mapeador (`domain/ciotMapping.ts`) monta o
+  JSON da `DeclaracaoOperacaoTransporte` com os nomes, a ordem e os tipos do exemplo do DCS: texto
+  em tudo, menos `TipoOperacao`, `TipoPagamento` e `DistanciaPercorrida`, que vão como número. As
+  respostas são lidas sem diferenciar maiúsculas, com `Codigo` e `Mensagem` em texto ou em lista;
+  sucesso é todo código em 110 ou 111. Cada código conhecido tem mensagem em português.
+- **D55. Identificador da operação só do gerador oficial.** O DCS exige o gerador da ANTT (DLL ou
+  executável, regra B4), que ainda não foi entregue. O banco reserva o número seguinte por cliente
+  e ano (`smartflow_ciot_sequences`). Até o gerador chegar, só existe o simulado
+  (`SMARTFLOW_ANTT_ID_GENERATOR=simulador`), recusado para qualquer endereço da ANTT: o FrotaK
+  nunca declara na ANTT com identificador inventado. Sem gerador, a declaração para com
+  `SMARTFLOW_CIOT_ID_GENERATOR_MISSING`. Depois de falha técnica o reenvio usa o mesmo
+  identificador (a ANTT pode ter registrado); depois de rejeição de negócio, um novo.
+- **D56. Validação do transportador e da frota vale 12 horas.** Cada consulta
+  (`ConsultarSituacaoTransportador` e `ConsultarFrotaTransportador`) fica em
+  `freight_antt_validations`, só inclusão. A declaração reaproveita a validação liberada de até
+  12 horas, no mesmo ambiente e com as mesmas placas; senão, valida de novo antes de declarar.
+  Validação bloqueada mostra o motivo e segura a declaração.
+- **D57. Piso mínimo versionado, oficial só por migration.** O cálculo fica no TMS
+  (`domain/piso.ts`, Resolução ANTT 5.867/2020): piso = distância × CCD + CC, tabela A (lotação) ou
+  C (alto desempenho), pelo tipo de carga e pelos eixos do conjunto; retorno vazio soma o fator da
+  própria versão. Só vale para a carga lotação (regra B80). Abaixo do piso, a declaração não sai;
+  sem tabela ou sem regra, o operador confirma e a confirmação fica gravada. Produção só usa
+  tabela oficial; a de teste aparece marcada. Esta onda não grava coeficiente nenhum: a tabela
+  oficial entra por migration própria, gerada do texto publicado.
+- **D58. Sai o que o operador conferiu, e um CIOT aberto por frete.** A impressão da conferência
+  deixa de fora o que só entra no envio (identificador, data da declaração e contingência) e muda
+  com o ambiente; o servidor recusa a conferência mudada (`SMARTFLOW_CIOT_CHANGED`). O servidor
+  recusa logo o frete que já tem CIOT gerado ou encerrado (`SMARTFLOW_CIOT_ALREADY_GENERATED`) ou em
+  andamento (`SMARTFLOW_CIOT_IN_PROGRESS`), antes de validar na ANTT ou reservar número; o banco
+  confere de novo com trava por frete. A conta bancária vai mascarada no histórico técnico.
+- **D59. Retorno da ANTT gravado no frete.** CIOT, código verificador, protocolo, identificador e o
+  `AvisoTransportador` ficam no documento. O aviso aparece destacado no cartão, para repassar ao
+  transportador, e fica no histórico. Código 219 (identificador já usado) vira consulta do CIOT
+  gerado, sem declarar de novo.
+- **D60. Consulta nunca declara.** `ConsultarCIOTGerado` pelo agendador, com espera crescente, e
+  "Consultar agora" no máximo a cada 15 segundos por documento (servidor 429). Envio sem resposta
+  fica "processando", com a falha técnica à vista ("A ANTT não respondeu ao envio"), até a consulta
+  achar o CIOT. Só a consulta pedida pelo operador ganha linha própria no histórico; a automática
+  atualiza a hora e a origem da última consulta no cartão.
+- **D61. Retificação só do que mudou.** Valor do frete, peso e natureza da carga, com o antes e o
+  depois em `freight_ciot_rectifications`. A ANTT não retifica carga lotação (320): a tela não
+  oferece e o servidor recusa.
+- **D62. Cancelamento com prazo e motivo.** Até 24 horas a partir do início do dia da viagem
+  (regra B35), com motivo, permissão de cancelar e sem MDF-e aberto. Recusa da ANTT mantém o CIOT
+  gerado, com o motivo no cartão; 222 (já cancelada) vira cancelado.
+- **D63. Encerramento agendado pela viagem.** Quando o caminhão chega em Rota finalizada ou o
+  frete é concluído, o encerramento fica agendado para 5 minutos depois e o agendador envia, com o
+  peso da carga lotação. Falha reagenda; recusa fica no cartão; 251 (já encerrada) vira encerrado;
+  certificado vencido segura o envio com o motivo. "Encerrar agora" envia na hora. Arquivar o
+  frete com CIOT ainda aberto mostra o aviso antes de confirmar.
+- **D64. Contingência só depois de falha técnica.** A declaração em contingência só aparece se a
+  última chamada à ANTT deste frete foi falha técnica nos últimos 30 minutos; rejeição de negócio
+  nunca abre contingência. Pede justificativa, usa o mesmo identificador e é transmitida pelo
+  agendador até 168 horas; vencido o prazo, o cartão manda regularizar na ANTT. A frente fica
+  "contingência", que vale como pronta para o MDF-e e o motorista, com aviso.
+- **D65. CIOT registrado à mão (U2).** CIOT de terceiro (gerado pela instituição de pagamento,
+  IPEF) ou gerado fora do FrotaK: código, verificador, instituição, responsável e comprovante na
+  pasta `ciot` do frete, aberto por link assinado. Registrar pede a permissão de emitir; trocar ou
+  cancelar um registro pede também a de cancelar, e o anterior fica cancelado com o motivo. O
+  encerramento é marcado à mão, sem chamar a ANTT.

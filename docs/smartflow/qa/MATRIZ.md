@@ -314,3 +314,75 @@ Rodada final de 2026-12-29, no código dos commits `12b469a` e `737607a`:
     modelo de substituição até a Onda 6.
 - Antes da publicação, todos os bancos de cliente da VPS tinham zero documentos fiscais, então o
   índice de um CT-e aberto por frete entra sem conflito (`vps-antes.txt`).
+
+## Onda 5 · CIOT pela ANTT (demandas 20 a 29, U2, parte de 43 e 44)
+
+Rodada final de 2026-12-30, no código dos commits `bde09ec` e `83d44b7`:
+
+- TMS, `npm run test:modules`: 237 de 237, com os 42 de `test-smartflow-ciot-module.ts`
+  (`onda-5/unit.txt`).
+- `stack.sh test-sql`: 15 arquivos OK e 2 pulados (não terminam em rollback); a única falha continua a de `financial_foundation_phase1.sql`, alheia ao SmartFlow, com `smartflow_ciot.sql` inteiro (§1 a §17) (`onda-5/sql.txt`).
+- E2E: 11 de 11 cenários, 369 verificações e nenhuma falha (`onda-5/summary.json`,
+  `run.txt`), com a ANTT simulada em HTTPS com TLS mútuo (`antt-ciot.mjs`), o certificado A1 de
+  teste do cliente, o gerador de identificador simulado (D55) e o agendador local no lugar do
+  agente da VPS.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 20 | Transportador irregular gera bloqueio: carreta fora da frota do RNTRC (regra B15) aparece com a placa e o motivo, e a declaração não sai (tela e servidor) | unit "ANTT: transportador, frota e o veredito da validacao (B14, B15)", "servidor: validacao bloqueada, recusada e sem resposta da ANTT"; sql §4; e2e `tms-ciot-validacao` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-validacao/02-validacao-bloqueada.png`, `03-declaracao-bloqueada.png` |
+| 20 | Veículo incompatível é identificado: cada placa do conjunto (cavalo e carretas) é conferida na frota do RNTRC | unit "servidor: validacao liberada confere transportador e as placas do conjunto (20)"; e2e `tms-ciot-validacao` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-validacao/04-validacao-liberada.png` |
+| 20 | Retorno ANTT auditável: cada consulta fica em `freight_antt_validations` (só inclusão) e nas chamadas à ANTT, com o que foi e voltou; nenhum cadastro local muda | sql §4; e2e `tms-ciot-validacao` (impressão do cadastro antes e depois) | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-validacao/result.json` |
+| 20 (D56) | A validação liberada vale 12 horas, no mesmo ambiente e com as mesmas placas, e é reaproveitada na declaração | unit "validacao: vale 12 horas, no mesmo ambiente e com as mesmas placas (D56)", "servidor: a declaracao reaproveita a validacao de 12 horas e o identificador (D55, D56)"; e2e `tms-ciot-declaracao` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/result.json` |
+| 21 | Resultado indica piso e valor declarado, com tabela, versão, eixos e distância | unit "piso: tabelas A e C, retorno vazio com o fator da versao e frete abaixo do piso"; e2e `tms-ciot-piso` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-piso/01-piso-conforme.png` |
+| 21 | Alteração de distância ou composição recalcula (distância 410 → 2000 km; alto desempenho troca para a tabela C) | e2e `tms-ciot-piso` | e2e-sim | ✅ 2026-12-30 | `tms-ciot-piso/02-piso-abaixo.png`, `03-piso-tabela-c.png` |
+| 21 | Operação impeditiva não avança ao CIOT: abaixo do piso o botão desliga e o servidor recusa | unit "conferencia: rota manual, piso abaixo e piso que pede confirmacao"; sql §5; e2e `tms-ciot-piso` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-piso/02-piso-abaixo.png` |
+| 21 (D57) | Coeficientes versionados, com a versão gravada no CIOT; produção só com tabela oficial; sem coeficiente, o operador confirma e a confirmação fica no histórico | unit "piso: a versao que vale hoje, e producao so com tabela oficial", "piso: sem tabela, sem regra e carga fracionada; a confirmacao fica gravada"; e2e `tms-ciot-piso` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-piso/04-piso-sem-tabela-confirmacao.png` |
+| 22 (D54) | Payload atende ao esquema vigente: nomes, ordem e tipos do DCS PEF v1.1, regras de datas, valores, eixos, placas e carga fracionada | unit "conferencia: a declaracao no formato do DCS, com placas, origem dos dados e piso", "conferencia: identificador, data e contingencia entram so no envio, na ordem do DCS", "regras do DCS: datas, valores, eixos, placas e carga fracionada" | unit | ✅ 2026-12-30 | `unit.txt` |
+| 22 | Campos faltantes aparecem como pendências, e "Preencher" leva ao campo do rascunho | e2e `tms-ciot-declaracao` (CEP de destino) | e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/01-conferencia-com-pendencia.png`, `02-preencher-leva-ao-campo.png` |
+| 22 | Origem de cada dado rastreável (automático, digitado, alterado), gravada com o envio | e2e `tms-ciot-declaracao` | e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/03-conferencia-pronta.png` |
+| 23 | CIOT válido fica vinculado ao frete, com o JSON enviado | sql §6; e2e `tms-ciot-declaracao` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/04-ciot-gerado.png` |
+| 23 (D58) | Geração duplicada impedida: dois cliques geram um CIOT e uma declaração na ANTT; o servidor recusa o frete que já tem CIOT, antes de validar ou reservar número | unit "servidor: declaracao recusa conferencia mudada, pendencia, piso sem confirmacao e validacao bloqueada"; sql §6; e2e `tms-ciot-declaracao` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/result.json` |
+| 23 | Antes do início da operação: início da viagem antes de hoje vira pendência (regra B6) | unit "regras do DCS: datas, valores, eixos, placas e carga fracionada" | unit | ✅ 2026-12-30 | `unit.txt` |
+| 23, 24 | Código verificador e protocolo persistidos; erros não liberam o fluxo (rejeição grava o código e a mensagem e o frete continua sem CIOT) | sql §6, §11; e2e `tms-ciot-declaracao`, `tms-ciot-rejeicao-contingencia` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/04-ciot-gerado.png`, `tms-ciot-rejeicao-contingencia/01-ciot-rejeitado.png` |
+| 24 (D59) | CIOT aparece no detalhe, com o aviso ao transportador destacado e no histórico; o retorno original fica nas chamadas à ANTT | sql §9; e2e `tms-ciot-declaracao` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/04-ciot-gerado.png` |
+| 24 | Dados alimentam o MDF-e: o código entra no rascunho do MDF-e | sql §9; e2e `tms-ciot-declaracao` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/05-mdfe-com-ciot.png` |
+| 25 (D60) | CIOT existente pode ser recuperado: a ANTT registra sem responder e a consulta automática acha o CIOT com o mesmo identificador | unit "servidor: 219 vira consulta, rejeicao grava o erro e falha tecnica fica aguardando"; sql §7, §9; e2e `tms-ciot-consulta` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-consulta/01-ciot-sem-resposta.png`, `02-ciot-recuperado.png` |
+| 25 | Sem duplicação de operação: consulta nunca declara, uma só declaração na ANTT | unit "servidor: consulta com intervalo de 15 segundos, nao encontrado e ANTT fora (25, D60)"; e2e `tms-ciot-consulta` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-consulta/result.json` |
+| 25 | Último status registrado: hora e origem da última consulta; "Consultar agora" a cada 15 segundos (tela e servidor 429) | sql §9; e2e `tms-ciot-consulta` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-consulta/03-consultar-agora.png` |
+| 26 (D61) | Só operações elegíveis exibem a ação: lotação sem botão e recusada no servidor (320) | unit "servidor: retificacao envia so o que mudou e 320 recusa carga lotacao (26, D61)"; sql §13; e2e `tms-ciot-retificacao` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-retificacao/result.json` |
+| 26 | Retificação autorizada atualiza dados, com o antes e o depois | sql §13; e2e `tms-ciot-retificacao` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-retificacao/01-retificacao-janela.png`, `02-retificada.png` |
+| 26 | Histórico anterior preservado; a recusa fica registrada e os dados continuam os de antes | e2e `tms-ciot-retificacao` | e2e-sim | ✅ 2026-12-30 | `tms-ciot-retificacao/03-retificacao-recusada.png` |
+| 27 (D62) | Cancelado fica identificado, com motivo, data e histórico; o frete pode declarar um novo | unit "servidor: cancelamento com motivo, recusa mantem o CIOT e 222 vira cancelado (27, D62)"; sql §10, §11; e2e `tms-ciot-cancelamento` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-cancelamento/03-ciot-cancelado.png` |
+| 27 | Operação inelegível não cancela: fora do prazo a ANTT recusa e o CIOT continua; com o MDF-e aberto não há botão e o servidor recusa | sql §10; e2e `tms-ciot-cancelamento` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-cancelamento/02-cancelamento-recusado.png`, `04-cancelamento-mdfe-aberto.png` |
+| 27 | Motivo obrigatório (15 a 255), prazo à vista e confirmação do definitivo | e2e `tms-ciot-cancelamento` | e2e-sim | ✅ 2026-12-30 | `tms-ciot-cancelamento/01-cancelamento-janela.png` |
+| 28 (D63) | Não encerra antes da conclusão real (tela e servidor); o fim da viagem agenda o encerramento | sql §12; e2e `tms-ciot-encerramento` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-encerramento/01-encerramento-agendado.png` |
+| 28 | Falha permanece visível até regularizar: ANTT fora e recusa aparecem no cartão e o CIOT continua gerado | unit "servidor: encerramento com peso da lotacao, 251 e certificado vencido (28, D63)"; e2e `tms-ciot-encerramento` | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-encerramento/02-encerramento-falhou.png`, `03-encerramento-recusado.png` |
+| 28 | Encerrado recebe o status, com o retorno auditável; arquivar o frete avisa e o FrotaK encerra sozinho | sql §12, §15; e2e `tms-ciot-encerramento` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-encerramento/05-ciot-encerrado.png`, `06-arquivar-com-ciot.png` |
+| 29 (D64) | Falha técnica e rejeição com mensagens distintas; rejeição não oferece contingência | unit "servidor: contingencia so depois de falha tecnica, com o mesmo identificador (29, D64)"; sql §7, §8; e2e `tms-ciot-rejeicao-contingencia` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-rejeicao-contingencia/01-ciot-rejeitado.png`, `02-antt-fora-contingencia-oferecida.png` |
+| 29 | Contingência registrada, com justificativa e quem declarou; o identificador aparece como provisório | sql §8; e2e `tms-ciot-rejeicao-contingencia` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-rejeicao-contingencia/03-contingencia-janela.png`, `04-ciot-contingencia.png` |
+| 29 | Nenhum CIOT duplicado após a recuperação: o agendador transmite com o mesmo identificador quando a ANTT volta | unit "servidor: agendador encerra, transmite a contingencia e consulta; falha reagenda"; sql §9; e2e `tms-ciot-rejeicao-contingencia` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-rejeicao-contingencia/05-contingencia-transmitida.png` |
+| U2 (D65) | CIOT de terceiro registrado à mão: código, instituição, responsável e comprovante obrigatórios; comprovante aberto por link assinado | unit "registro a mao: codigo, comprovante, IPEF, troca e o arquivo que nao fica solto (U2)"; sql §14; e2e `tms-ciot-manual` | unit, sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-manual/02-registro-incompleto.png`, `03-ciot-registrado.png` |
+| U2 | Troca pede o motivo e a permissão de cancelar; o anterior fica cancelado no histórico; encerrar é marcado à mão, sem chamar a ANTT | sql §14; e2e `tms-ciot-manual` | sql, e2e-sim | ✅ 2026-12-30 | `tms-ciot-manual/05-ciot-trocado.png`, `08-ipef-encerrado.png` |
+| 20, 22, 26, 27, 28 | Permissões na tela e no servidor: operador declara, consulta e encerra, sem cancelar nem retificar; leitura só acompanha; sem sessão, recusado | sql §2; e2e `permissoes-e-modulo` | sql, e2e-sim | ✅ 2026-12-30 | `permissoes-e-modulo/01-operador.png`, `02-leitura.png` |
+| D2 | Com o módulo desligado a seção some e o servidor recusa; o que está na ANTT continua chegando | sql §1, §17; e2e `permissoes-e-modulo` | sql, e2e-sim | ✅ 2026-12-30 | `permissoes-e-modulo/03-modulo-desligado.png` |
+| Visual | Seção do CIOT, chamadas e conferência no celular de 390px e no tema escuro, sem rolagem lateral; datas da viagem como dia, sem fuso | e2e `telas-celular-tema`, `tms-ciot-declaracao` | e2e-sim | ✅ 2026-12-30 | `telas-celular-tema/01` a `04` |
+| 43 (parte) | Linha do tempo do CIOT: validação, declaração, aviso, indisponibilidade, contingência, consulta pedida, retificação, cancelamento e encerramento | unit "linha do tempo: validacao, aviso, consulta, encerramento e retificacao do CIOT"; e2e (todos os cenários) | unit, e2e-sim | ✅ 2026-12-30 | `tms-ciot-declaracao/result.json` |
+| 44 (parte) | Cada chamada à ANTT com correlação, HTTP, tempo, resultado e o que foi e voltou, sem a conta bancária nem o certificado | e2e `tms-ciot-declaracao`, `telas-celular-tema` | e2e-sim | ✅ 2026-12-30 | `telas-celular-tema/01-celular-ciot.png` |
+| Base | O resto do banco e do TMS continua igual; as Ondas 0 a 4 passam de novo | `stack.sh test-sql`; regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-30 (Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10; `verify-all --build` 20 de 20) | `sql.txt`, `regressao-onda-0.txt` a `regressao-onda-4.txt`, `verify-all.txt` |
+| U1 | Onda 5 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-30 (`20261230-122000-83d44b7`) | `vps.txt` |
+
+### Observações do QA da Onda 5
+
+- Sem o acesso à homologação da ANTT, o certificado A1 e o gerador oficial do identificador
+  (DLL), a ANTT real ainda não foi chamada. O simulador segue o DCS PEF v1.1 (TLS mútuo, nomes e
+  códigos de retorno); o FrotaK recusa declarar na ANTT com o identificador simulado (D55).
+- A tabela usada nos testes é inventada (`TESTE-E2E`) e aparece marcada como "tabela de teste".
+  A tabela oficial do piso entra por migration própria, gerada do texto publicado pela ANTT.
+- A revisão dos prints achou e corrigiu, antes da publicação: datas da viagem mostradas um dia
+  antes (data sem hora lida como meia-noite UTC), código da ANTT repetido nas chamadas ("324:
+  324"), motivo da validação bloqueada em dobro, identificador da contingência agrupado como se
+  fosse CIOT, aviso do encerramento sem dizer que era o encerramento e CNPJ do responsável sem
+  máscara.
+- Fora do SmartFlow: a janela "Encerrar frete" da Gestão de Frota mostra um aviso técnico
+  ("freight_id", "current_freight_id"), anterior ao SmartFlow (commit `9d70aaa`). Fica para o
+  dono do fluxo decidir o texto.

@@ -89,16 +89,63 @@ Obrigatórios pela página de campos (versão 3.0/4.0 da tag CTe):
 
 | Ação | Método e rota | Sincronia |
 |---|---|---|
-| Emitir | `POST /v2/mdfe?ref=REF` | pré-validação síncrona; depois assíncrono (síncrono se a empresa usar `mdfe_sincrono`) |
-| Consultar | `GET /v2/mdfe/REF` **(conferir campos)** | |
-| Encerrar | `POST /v2/mdfe/REF/encerrar` com `data`, `sigla_uf`, `nome_municipio` | síncrono; 422 `mdfe_ja_encerrado` |
-| Incluir condutor | `POST /v2/mdfe/REF/inclusao_condutor` com `nome`, `cpf` | síncrono |
-| Cancelar | **(conferir rota e campos)**; só `autorizado`; síncrono | |
+| Emitir | `POST /v2/mdfe?ref=REF` | pré-validação síncrona (400/422); aceito, 202 `processando_autorizacao` (síncrono se a empresa usar `mdfe_sincrono`) |
+| Consultar | `GET /v2/mdfe/REF` | situações `processando_autorizacao`, `autorizado`, `encerrado`, `cancelado`, `erro_autorizacao` (não há `denegado`) |
+| Cancelar | `DELETE /v2/mdfe/REF` com `justificativa` (15 a 255) | síncrono; só `autorizado`; 200 `{status: "cancelado", caminho_xml_cancelamento}`; 400 `nao_autorizado` |
+| Encerrar | `POST /v2/mdfe/REF/encerrar` com `data`, `sigla_uf`, `nome_municipio` (todos obrigatórios) | síncrono; 200 com `status_sefaz` 135 e `caminho_xml`; 422 `mdfe_ja_encerrado` |
+| Incluir condutor | `POST /v2/mdfe/REF/inclusao_condutor` com `nome`, `cpf` | síncrono; `incluido` ou `erro_inclusao` |
 
-- Obrigatórios mínimos no esquema: `data_emissao`, `cnpj_emitente`, `veiculo_tracao.placa`.
-- Restante dos campos (UF de início e fim, municípios de carregamento, percurso, documentos,
-  reboques, condutores, CIOT, contratantes, seguro, produto predominante, totais): ler
-  `https://campos.focusnfe.com.br/mdfe/MDFeXML.html` antes da demanda 31.
+Complemento de 2026-12-30 (páginas `mdfe/MDFeXML.html`, `mdfe/TransporteRodoviarioXML.html` e as
+referências de emitir, consultar, cancelar, encerrar e incluir condutor):
+
+- **Emitente e cabeçalho:** `emitente` (tpEmit: 1 prestador de serviço de transporte, 2 carga
+  própria), `tipo_transporte` (1 ETC, 2 TAC, 3 CTC, opcional), `serie` e `numero` (em branco,
+  numeração automática), `uf_inicio`, `uf_fim`, `data_emissao`, `data_hora_previsto_inicio_viagem`,
+  `cnpj_emitente`, `inscricao_estadual_emitente` e os campos `*_emitente` de nome e endereço.
+- **Municípios:** `municipios_carregamento[] {codigo, nome}` (1 a 50), `percursos[] {uf_percurso}`
+  (UFs entre o início e o fim, até 25), `municipios_descarregamento[] {codigo, nome,
+  conhecimentos_transporte[] {chave_cte}, notas_fiscais[] {chave_nfe}}` (o transportador informa
+  os CT-e).
+- **Totais:** `quantidade_total_cte`, `quantidade_total_nfe`, `valor_total_carga` (obrigatório),
+  `codigo_unidade_medida_peso_bruto` (01 kg, 02 t, obrigatório), `peso_bruto`.
+- **Produto predominante** (campos soltos): `tipo_carga` (01 a 12, ANTT 5.849/2019),
+  `descricao_produto`, `codigo_ncm_produto`, `codigo_barras_produto`; `cep_carregamento` e
+  `cep_descarregamento` só na carga lotação.
+- **Seguro:** `seguros_carga[]` (obrigatório): `responsavel_seguro` (1 emitente, 2 contratante),
+  `cnpj_responsavel` ou `cpf_responsavel` quando 2, `nome_seguradora`, `cnpj_seguradora`,
+  `numero_apolice`, `numero_averbacao` (texto ou lista).
+- **Outros:** `lacres[] {numero_lacre}`, `pessoas_autorizadas[] {cnpj | cpf}` (até 10),
+  `informacao_adicional_fisco`, `informacao_complementar`.
+- **Modal rodoviário** (`modal_rodoviario`): `registro_nacional_transporte` (RNTRC),
+  `ciot[] {ciot, cpf_responsavel | cnpj_responsavel}`, `dispositivos_vale_pedagio[]`,
+  `categoria_combinacao_veicular` (02, 04, 06, 07, 08, 10, 11 por eixos), `contratantes[] {nome,
+  cpf | cnpj}`, `pagamentos[]` (infPag: componentes, `valor_total_contrato`, `forma_pagamento`,
+  parcelas com banco e agência ou `cnpj_instituicao_pagamento`).
+  - Tração com sufixo `_veiculo`: `placa_veiculo`, `renavam_veiculo`, `tara_veiculo` (kg,
+    obrigatório), `capacidade_kg_veiculo`, `capacidade_m3_veiculo`, `tipo_rodado_veiculo` (01 truck,
+    02 toco, 03 cavalo mecânico, 04 van, 05 utilitário, 06 outros), `tipo_carroceria_veiculo` (00 a
+    05, obrigatório), `uf_licenciamento_veiculo` (obrigatório) e, quando o veículo não é do
+    emitente, `cpf_proprietario_veiculo | cnpj_proprietario_veiculo`,
+    `rntrc_proprietario_veiculo`, `razao_social_proprietario_veiculo`,
+    `inscricao_estadual_proprietario_veiculo`, `uf_proprietario_veiculo`,
+    `tipo_proprietario_veiculo` (0 TAC agregado, 1 TAC independente, 2 outros).
+  - `condutores[] {nome, cpf}` (1 a 10, obrigatório).
+  - `veiculos_reboque[]` (até 3): `placa`, `renavam`, `tara`, `capacidade_kg` (obrigatório),
+    `capacidade_m3`, `tipo_carroceria`, `uf_licenciamento` e os mesmos dados do proprietário, sem
+    o sufixo.
+- **Respostas:** autorizado traz `status_sefaz` 100, `mensagem_sefaz`, `chave` (com o prefixo
+  `MDFe`), `numero`, `serie`, `modelo` 58, `caminho_xml` e `caminho_damdfe`; encerrado e cancelado
+  trazem `status_sefaz` 135 e `caminho_xml_encerramento` ou `caminho_xml_cancelamento`;
+  `erro_autorizacao` traz `status_sefaz` e `mensagem_sefaz`, sem arquivos. Protocolo não aparece
+  nos exemplos.
+- **Erros:** 400 `parametros_modal_nao_informados`, `requisicao_invalida`, `nao_autorizado`; 404
+  `nao_encontrado`; 409 `mdfe_em_processamento`, `mdfe_ja_autorizado`; 415 `formato_invalido`; 422
+  `permissao_negada`, `mdfe_ja_encerrado`, `requisicao_invalida`. Rejeição 611: "Existe MDF-e não
+  encerrado para esta placa, tipo de emitente e UF descarregamento".
+- **A conferir na homologação real:** o 202 de exemplo usa `cnpj_prestador` e o esquema
+  `cnpj_emitente`; o exemplo do encerramento responde `status: "encerrado"` e o esquema lista
+  `incluido`/`erro_inclusao`; chaves de 44 dígitos e IE tipadas como inteiro (enviar como texto);
+  `data_vencimento` da parcela tipada como inteiro; se o `ref` volta no aviso do MDF-e.
 - Encerrar é diferente de cancelar: encerrar = operação concluída; cancelar = operação que não
   começou.
 

@@ -58,16 +58,16 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 17 | Armazenar e visualizar CT-e | 4 | 14, 15 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-emissao` (D49) |
 | 18 | Cancelar CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-cancelamento` (D51) |
 | 19 | Carta de correção de CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-carta-correcao` (D52) |
-| 20 | Situação do transportador e frota (ANTT) | 5 | 06 | ⬜ | |
-| 21 | Piso mínimo ANTT | 5 | 07 | ⬜ | |
-| 22 | Mapear operação → declaração ANTT | 5 | 10, 20, 21 | ⬜ | |
-| 23 | Declarar operação e gerar CIOT | 5 | 22 | ⬜ | |
-| 24 | Retorno e AvisoTransportador | 5 | 23 | ⬜ | |
-| 25 | Consultar CIOT gerado | 5 | 23 | ⬜ | |
-| 26 | Retificar CIOT | 5 | 24 | ⬜ | |
-| 27 | Cancelar CIOT | 5 | 24 | ⬜ | |
-| 28 | Encerrar CIOT | 5 | 24 | ⬜ | |
-| 29 | Contingência ANTT | 5 | 23 | ⬜ | |
+| 20 | Situação do transportador e frota (ANTT) | 5 | 06 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-validacao`, `permissoes-e-modulo` (D56) |
+| 21 | Piso mínimo ANTT | 5 | 07 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-piso` (D57); a tabela oficial entra por migration própria |
+| 22 | Mapear operação → declaração ANTT | 5 | 10, 20, 21 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao` (D54, D58) |
+| 23 | Declarar operação e gerar CIOT | 5 | 22 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao`, `tms-ciot-rejeicao-contingencia` (D55, D58) |
+| 24 | Retorno e AvisoTransportador | 5 | 23 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao` (D59) |
+| 25 | Consultar CIOT gerado | 5 | 23 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-consulta` (D60) |
+| 26 | Retificar CIOT | 5 | 24 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-retificacao` (D61) |
+| 27 | Cancelar CIOT | 5 | 24 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-cancelamento`, `tms-ciot-manual` (D62, D65) |
+| 28 | Encerrar CIOT | 5 | 24 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-encerramento`, `tms-ciot-manual` (D63, D65) |
+| 29 | Contingência ANTT | 5 | 23 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-rejeicao-contingencia` (D64) |
 | 30 | Tela de conferência do MDF-e | 6 | 31 | ⬜ | |
 | 31 | Mapear Frotak → MDF-e Focus NF | 6 | 10, 17, 24 | ⬜ | |
 | 32 | Emitir MDF-e | 6 | 31 | ⬜ | |
@@ -81,8 +81,8 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 40 | Conciliação manual | 7 | 03, 43 | ⬜ | |
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
-| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; na Onda 4 (`12b469a`), envio, aviso, consulta, autorização, arquivos guardados, rejeição, cancelamento (pedido, recusado, sem resposta) e carta de correção (pedida, autorizada, recusada) do CT-e; CIOT e MDF-e nas Ondas 5 e 6 |
-| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; na Onda 4 (`12b469a`), cada chamada do CT-e à Focus (aviso, emissão, consulta, cancelamento, carta) com correlação, HTTP, tempo, resultado e o que foi e voltou, sem token nem segredo; CIOT e MDF-e, métricas e alertas nas Ondas 5 a 8 |
+| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; na Onda 4 (`12b469a`), envio, aviso, consulta, autorização, arquivos guardados, rejeição, cancelamento (pedido, recusado, sem resposta) e carta de correção (pedida, autorizada, recusada) do CT-e; na Onda 5 (`bde09ec`), validação na ANTT, declaração, aviso ao transportador, ANTT indisponível, contingência, consulta pedida, retificação, cancelamento e encerramento do CIOT, e o CIOT registrado à mão; MDF-e na Onda 6 |
+| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; na Onda 4 (`12b469a`), cada chamada do CT-e à Focus (aviso, emissão, consulta, cancelamento, carta) com correlação, HTTP, tempo, resultado e o que foi e voltou, sem token nem segredo; na Onda 5 (`bde09ec`), cada chamada à ANTT (validação, declaração, consulta, retificação, cancelamento, encerramento) com correlação, HTTP, tempo e o que foi e voltou, com a conta bancária mascarada; MDF-e, métricas e alertas nas Ondas 6 a 8 |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
 
@@ -94,7 +94,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Permissões do SmartFlow no catálogo de permissões | ✅ 10 permissões, padrão por cargo ao ligar o módulo |
 | Banco local descartável com todas as migrations e dados de teste | ✅ `scripts/smartflow-e2e/stack.sh` e `seed-base.sql` |
 | Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | 🟨 teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); CT-e na Onda 4 (`focus-cte.mjs`: emissão, SEFAZ depois do 202, rejeição, denegação, sem resposta, aviso, cancelamento, carta e arquivos); MDF-e na Onda 6 |
-| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | 🟨 TLS mútuo, situação do transportador e frota na Onda 2; declaração do CIOT na Onda 5 |
+| Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ✅ TLS mútuo, situação do transportador e frota na Onda 2; declaração, consulta, retificação, cancelamento, encerramento, recusas e ANTT fora do ar na Onda 5 (`antt-ciot.mjs`) |
 | Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
 | Publicação na VPS | ✅ junto da Onda 1, versão `20261228-221004-1786557` |
@@ -159,6 +159,23 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Incidente nas VPS antes da publicação, alheio ao SmartFlow | A VPS de Serviço foi desligada e religada às 22:57 UTC de 2026-12-29, no kernel 7.3.0-23 instalado pela atualização automática. Com ele, o perfil AppArmor `wg` derruba o WireGuard: `api.frotak.com` ficou em 502 até o contorno (perfil `wg` em complain até o próximo boot). Falta a correção definitiva, e a VPS DB tem o mesmo kernel instalado. Detalhes em `onda-4/vps.txt` |
 | A confirmar na homologação real da Focus (falta o token da empresa piloto) | reenvio da mesma referência depois de `erro_autorizacao`; se os links de arquivo do S3 pedem autenticação; se o aviso traz `ref`; obrigatoriedade do IBS/CBS; nomes dos campos do emitente |
 
+## Onda 5 · CIOT
+
+| Item | Situação |
+|---|---|
+| Banco: validações da ANTT só por inclusão (D56), piso mínimo versionado sem coeficiente gravado (D57), número reservado por cliente e ano para o identificador (D55), declaração com trava por frete e um CIOT aberto (D58), retorno com verificador, protocolo e aviso (D59), fila de consulta, transmissão da contingência e encerramento (D60, D63, D64), retificações com antes e depois (D61), cancelamento com prazo (D62), registro manual com comprovante (D65), leitura para a tela | ✅ `202612300002`, `supabase/tests/smartflow_ciot.sql` (§1 a §17) |
+| Servidor do TMS: rotas `/api/smartflow/ciot/{validate,declare,contingency,consult,cancel,close,rectify}` e o agendador em `/api/smartflow/sync`; certificado A1 aberto com a chave do servidor, TLS mútuo com a ANTT, gerador do identificador oficial ou simulado (D55), frete com CIOT recusado antes de validar ou reservar número (D58), permissões conferidas com a sessão | ✅ `frotak-tms/src/modules/smartflow-docs/{application/ciotServer.ts,api,infrastructure}` |
+| TMS: seção CIOT no detalhe do frete (validação, situação, código, aviso, piso, encerramento, cancelamento, retificações, chamadas, anteriores), conferência com pendências e origem de cada campo, contingência com justificativa, registro à mão com comprovante, aviso ao arquivar o frete, tempo real | ✅ `frotak-tms/src/modules/smartflow-docs/ui`, `fleet-core` |
+| Agente dos bancos: o agendador já é chamado para qualquer documento vencido, CIOT incluído | ✅ sem mudança (`deploy/db/agent/frotak_agent.py`) |
+| Simulador da ANTT (DCS PEF v1.1) com fila de respostas por serviço e certificado A1 de teste do cliente | ✅ `scripts/smartflow-e2e/antt-ciot.mjs`, `certs.mjs`, `fixtures/onda-5.sql` |
+| Testes de unidade | ✅ 237 de 237, com os 42 de `test-smartflow-ciot-module.ts` |
+| E2E com vídeo e prints (validação, piso, declaração, consulta, rejeição e contingência, retificação, cancelamento, encerramento, CIOT de terceiro, permissões, módulo desligado, celular e tema escuro) | ✅ 11 cenários, 369 verificações, `smartflow-qa/onda-5` |
+| Regressão das Ondas 0 a 4 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10 · `onda-5/regressao-onda-0.txt` a `regressao-onda-4.txt` |
+| `verify-all --build` | ✅ 20 de 20 (`onda-5/verify-all.txt`) |
+| Commits | ✅ `bde09ec` (código), `83d44b7` (E2E) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-30, versão `20261230-122000-83d44b7`: migration 202612300002 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, zero CIOT, validação, versão de piso ou documento vencido; rotas novas recusando sem sessão · `onda-5/vps.txt` |
+| A confirmar na homologação real da ANTT (faltam o acesso, o certificado A1 e o gerador oficial) | gerador oficial do identificador (DLL ou executável, regra B4); nomes e caixa dos campos nas respostas reais; prazo de cancelamento contado do início do dia da viagem (B35); peso no encerramento da lotação |
+
 ## Depende do cliente
 
 | Item | Para quê | Situação |
@@ -168,3 +185,5 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Certificado A1 (e-CNPJ) da empresa piloto e senha | TLS mútuo com a ANTT | aguardando |
 | Acesso à homologação da ANTT (`pef@antt.gov.br`): host, contexto, cadastro do certificado e liberação do endereço de saída da VPS de serviço (a homologação não abre conexão sem isso, conferido em 2026-12-29) | CIOT real em homologação | aguardando |
 | Cliente `homologacao` criado pelo Central | testes no servidor | a criar (precisa de uma conta da plataforma com o segundo fator) |
+| Gerador oficial do identificador da operação (DLL ou executável da ANTT, regra B4) | CIOT direto real: sem ele a declaração para com `SMARTFLOW_CIOT_ID_GENERATOR_MISSING` (D55) | aguardando, pedir junto com o acesso à homologação |
+| Tabela oficial do piso mínimo vigente (Resolução ANTT 5.867/2020 e atualizações) | piso na produção (D57): sem ela a produção pede a confirmação do operador | a gerar por migration a partir do texto publicado |
