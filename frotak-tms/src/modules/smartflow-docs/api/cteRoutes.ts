@@ -1,11 +1,21 @@
-import { createClient } from "@supabase/supabase-js";
 import {
   createCteServer,
   CteServerError,
   FOCUS_WEBHOOK_HEADER,
   type CteServer,
 } from "@/modules/smartflow-docs/application/cteServer";
-import { smartflowErrorMessage } from "@/modules/smartflow-docs/domain/errors";
+import { buildCiotServer } from "@/modules/smartflow-docs/api/ciotRoutes";
+import {
+  errorResponse,
+  hasSyncToken,
+  isUuid,
+  jsonResponse,
+  readJson,
+  textField,
+  userAction,
+  userClient,
+  uuidField,
+} from "@/modules/smartflow-docs/api/routeKit";
 import { FocusNfeHttpGateway } from "@/modules/smartflow-docs/infrastructure/focusNfeHttp";
 import {
   SupabaseCteServerStore,
@@ -13,34 +23,9 @@ import {
 } from "@/modules/smartflow-docs/infrastructure/supabaseCteServer";
 import { WebCryptoCte } from "@/modules/smartflow-docs/infrastructure/webCryptoCte";
 import { getSupabaseAdmin } from "../../../../server/lib/supabase-admin.ts";
-import { serverAnonKey, serverSupabaseUrl } from "../../../../server/lib/tenant-connection.ts";
 
 // Rotas do CT-e no servidor do TMS (/api/smartflow/*). Cada chamada monta o servidor com o banco
 // do cliente do Host (conexao por requisicao) e devolve { ok, code, message } em portugues.
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BODY_LIMIT = 256 * 1024;
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
-}
-
-function bearer(request: Request) {
-  return (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-}
-
-function userClient(accessToken: string) {
-  const url = serverSupabaseUrl();
-  const anonKey = serverAnonKey();
-  if (!url || !anonKey) throw new CteServerError("SMARTFLOW_SERVER_NOT_CONFIGURED", 503);
-  return createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 function buildServer(): CteServer {
   return createCteServer({
@@ -66,87 +51,10 @@ function publicOrigin(request: Request) {
   return `${proto}://${host}`;
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  const text = await request.text();
-  if (text.length > BODY_LIMIT) throw new CteServerError("SMARTFLOW_REQUEST_INVALID", 413);
-  if (!text.trim()) return {};
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    // corpo invalido cai no erro abaixo
-  }
-  throw new CteServerError("SMARTFLOW_REQUEST_INVALID", 400);
-}
-
-function uuidField(body: Record<string, unknown>, name: string) {
-  const value = typeof body[name] === "string" ? (body[name] as string).trim() : "";
-  if (!UUID.test(value)) throw new CteServerError("SMARTFLOW_REQUEST_INVALID", 400);
-  return value;
-}
-
-function textField(body: Record<string, unknown>, name: string, max: number) {
-  const value = typeof body[name] === "string" ? (body[name] as string) : "";
-  if (value.length > max) throw new CteServerError("SMARTFLOW_REQUEST_INVALID", 400);
-  return value;
-}
-
-function errorResponse(scope: string, error: unknown) {
-  if (error instanceof CteServerError) {
-    return jsonResponse(
-      {
-        ok: false,
-        code: error.code,
-        message: smartflowErrorMessage(error.code),
-        ...(error.details ? { details: error.details } : {}),
-      },
-      error.status,
-    );
-  }
-  const raw = error instanceof Error ? error.message : String(error);
-  if (raw.includes("SMARTFLOW_SERVER_NOT_CONFIGURED")) {
-    return jsonResponse(
-      {
-        ok: false,
-        code: "SMARTFLOW_SERVER_NOT_CONFIGURED",
-        message: smartflowErrorMessage("SMARTFLOW_SERVER_NOT_CONFIGURED"),
-      },
-      503,
-    );
-  }
-  console.error(`[smartflow] ${scope} failed`, { message: raw.slice(0, 300) });
-  return jsonResponse(
-    {
-      ok: false,
-      code: "SMARTFLOW_INTERNAL",
-      message: "Não foi possível concluir agora. Tente de novo em instantes.",
-    },
-    500,
-  );
-}
-
-async function userAction(
-  request: Request,
-  scope: string,
-  run: (server: CteServer, accessToken: string, body: Record<string, unknown>) => Promise<unknown>,
-) {
-  try {
-    const accessToken = bearer(request);
-    if (!accessToken) throw new CteServerError("SMARTFLOW_SESSION_REQUIRED", 401);
-    const body = await readJson(request);
-    const result = await run(buildServer(), accessToken, body);
-    return jsonResponse({ ok: true, ...(result as Record<string, unknown>) });
-  } catch (error) {
-    return errorResponse(scope, error);
-  }
-}
-
 /** POST /api/smartflow/cte/emit { freightId, fingerprint } (13, 16). */
 export function handleCteEmit(request: Request) {
-  return userAction(request, "cte emit", (server, accessToken, body) =>
-    server.issue({
+  return userAction(request, "cte emit", (accessToken, body) =>
+    buildServer().issue({
       accessToken,
       freightId: uuidField(body, "freightId"),
       fingerprint: textField(body, "fingerprint", 64),
@@ -157,15 +65,15 @@ export function handleCteEmit(request: Request) {
 
 /** POST /api/smartflow/cte/consult { documentId } (15). */
 export function handleCteConsult(request: Request) {
-  return userAction(request, "cte consult", (server, accessToken, body) =>
-    server.consult({ accessToken, documentId: uuidField(body, "documentId") }),
+  return userAction(request, "cte consult", (accessToken, body) =>
+    buildServer().consult({ accessToken, documentId: uuidField(body, "documentId") }),
   );
 }
 
 /** POST /api/smartflow/cte/cancel { documentId, reason } (18). */
 export function handleCteCancel(request: Request) {
-  return userAction(request, "cte cancel", (server, accessToken, body) =>
-    server.cancel({
+  return userAction(request, "cte cancel", (accessToken, body) =>
+    buildServer().cancel({
       accessToken,
       documentId: uuidField(body, "documentId"),
       reason: textField(body, "reason", 1000),
@@ -175,8 +83,8 @@ export function handleCteCancel(request: Request) {
 
 /** POST /api/smartflow/cte/correction { documentId, field, value } (19). */
 export function handleCteCorrection(request: Request) {
-  return userAction(request, "cte correction", (server, accessToken, body) =>
-    server.correct({
+  return userAction(request, "cte correction", (accessToken, body) =>
+    buildServer().correct({
       accessToken,
       documentId: uuidField(body, "documentId"),
       field: textField(body, "field", 60),
@@ -185,18 +93,23 @@ export function handleCteCorrection(request: Request) {
   );
 }
 
-function hasSyncToken(request: Request) {
-  const expected = process.env.FROTAK_PUSH_CRON_TOKEN?.trim();
-  if (!expected) return false;
-  const header = request.headers.get("x-smartflow-sync-token")?.trim();
-  return bearer(request) === expected || header === expected;
-}
-
-/** POST /api/smartflow/sync: consulta agendada, chamada pelo agente da VPS (D10). */
+/**
+ * POST /api/smartflow/sync: trabalhos agendados, chamada pelo agente da VPS (D10). CT-e (consulta
+ * e arquivos) e CIOT (consulta, contingencia e encerramento), cada um com o seu tempo.
+ */
 export async function handleSmartflowSync(request: Request) {
   if (!hasSyncToken(request)) return jsonResponse({ ok: false, message: "Unauthorized" }, 401);
   try {
-    return jsonResponse({ ok: true, ...(await buildServer().syncDue({ limit: 20 })) });
+    const cte = await buildServer().syncDue({ limit: 20, budgetMs: 25_000 });
+    const ciot = await buildCiotServer()
+      .syncDue({ limit: 20, budgetMs: 20_000 })
+      .catch((error: unknown) => {
+        console.error("[smartflow] ciot sync failed", {
+          message: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+        });
+        return { due: 0, consulted: 0, transmitted: 0, closed: 0, failed: 1 };
+      });
+    return jsonResponse({ ok: true, ...cte, ciot });
   } catch (error) {
     return errorResponse("sync", error);
   }
@@ -204,7 +117,7 @@ export async function handleSmartflowSync(request: Request) {
 
 /** POST /api/smartflow/focus/webhook/:tenantId: aviso da Focus NF (14, D9). */
 export async function handleFocusWebhook(request: Request, tenantId: string) {
-  if (!UUID.test(tenantId)) return jsonResponse({ ok: false }, 404);
+  if (!isUuid(tenantId)) return jsonResponse({ ok: false }, 404);
   try {
     const body = await readJson(request);
     const result = await buildServer().webhook({

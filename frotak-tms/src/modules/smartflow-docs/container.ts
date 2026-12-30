@@ -4,6 +4,21 @@ import { isModuleEnabled } from "@/lib/entitlements";
 import { getWorkspaceEntitlements } from "@/lib/entitlementsAccess";
 import { hasSupabaseConfig, supabase } from "@/lib/supabase";
 import {
+  cancelCiot,
+  cancelManualCiot,
+  closeCiot,
+  closeManualCiot,
+  consultCiot,
+  declareCiot,
+  declareCiotContingency,
+  loadCiot,
+  loadCiotConference,
+  openCiotFile,
+  rectifyCiot,
+  registerCiot,
+  validateCiot,
+} from "@/modules/smartflow-docs/application/ciot";
+import {
   cancelCte,
   consultCte,
   correctCte,
@@ -26,6 +41,7 @@ import {
 } from "@/modules/smartflow-docs/application/nfe";
 import type {
   SmartflowChangeFeed,
+  SmartflowCiotRepository,
   SmartflowCteRepository,
   SmartflowFiscalRepository,
   SmartflowNfeRepository,
@@ -51,6 +67,7 @@ import {
   SupabaseSmartflowFiscalRepository,
   SupabaseSmartflowReadinessFeed,
 } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowFiscal";
+import { SupabaseSmartflowCiotRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCiot";
 import { SupabaseSmartflowCteRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCte";
 import { SupabaseSmartflowNfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowNfe";
 
@@ -134,6 +151,66 @@ export function correctSmartflowCte(input: Parameters<typeof correctCte>[1]) {
 
 export function openSmartflowCteFile(path: string) {
   return openCteFile(smartflowCte, path);
+}
+
+// CIOT (Onda 5, demandas 20 a 29): leitura e registro a mao pela sessao, ANTT pelo servidor do TMS.
+export const smartflowCiot: SmartflowCiotRepository = new SupabaseSmartflowCiotRepository(
+  supabase,
+  getCurrentAccessToken,
+);
+
+export function getSmartflowCiot(freightId: string) {
+  return loadCiot(smartflowCiot, freightId);
+}
+
+export function getSmartflowCiotConference(freightId: string) {
+  return loadCiotConference(smartflowNfe, freightId);
+}
+
+export function validateSmartflowCiot(freightId: string) {
+  return validateCiot(smartflowCiot, freightId);
+}
+
+export function declareSmartflowCiot(input: Parameters<typeof declareCiot>[1]) {
+  return declareCiot(smartflowCiot, input);
+}
+
+export function declareSmartflowCiotContingency(
+  input: Parameters<typeof declareCiotContingency>[1],
+) {
+  return declareCiotContingency(smartflowCiot, input);
+}
+
+export function consultSmartflowCiot(documentId: string) {
+  return consultCiot(smartflowCiot, documentId);
+}
+
+export function cancelSmartflowCiot(input: Parameters<typeof cancelCiot>[1]) {
+  return cancelCiot(smartflowCiot, input);
+}
+
+export function closeSmartflowCiot(documentId: string) {
+  return closeCiot(smartflowCiot, documentId);
+}
+
+export function rectifySmartflowCiot(input: Parameters<typeof rectifyCiot>[1]) {
+  return rectifyCiot(smartflowCiot, input);
+}
+
+export function registerSmartflowCiot(input: Parameters<typeof registerCiot>[1]) {
+  return registerCiot(smartflowCiot, input);
+}
+
+export function cancelManualSmartflowCiot(input: Parameters<typeof cancelManualCiot>[1]) {
+  return cancelManualCiot(smartflowCiot, input);
+}
+
+export function closeManualSmartflowCiot(input: Parameters<typeof closeManualCiot>[1]) {
+  return closeManualCiot(smartflowCiot, input);
+}
+
+export function openSmartflowCiotFile(path: string) {
+  return openCiotFile(smartflowCiot, path);
 }
 
 export function getSmartflowReadiness(freightId: string) {

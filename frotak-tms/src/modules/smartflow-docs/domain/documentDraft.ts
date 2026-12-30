@@ -14,6 +14,7 @@ import {
   onlyDigits,
 } from "@/modules/smartflow-docs/domain/fiscal";
 import type { NfeData } from "@/modules/smartflow-docs/domain/nfe";
+import type { PisoContext } from "@/modules/smartflow-docs/domain/piso";
 import type { ReadinessSnapshot } from "@/modules/smartflow-docs/domain/readiness";
 
 // Rascunho de CT-e, CIOT e MDF-e (demanda 10, D43). Cada campo nasce AUTO, com o valor tirado da
@@ -63,7 +64,8 @@ export type DraftFieldKind =
   | "postalCode"
   | "stateRegistration"
   | "plate"
-  | "keys";
+  | "keys"
+  | "taxIdList";
 
 export interface DraftOption {
   value: string;
@@ -80,6 +82,10 @@ export interface ContextDocument {
   series: string | null;
   ciotCode: string | null;
   protocol: string | null;
+  /** CIOT: codigo verificador, aviso da ANTT ao transportador e quem gerou (antt, ipef, upload). */
+  ciotVerifier?: string | null;
+  anttNotice?: string | null;
+  provider?: string | null;
 }
 
 export interface ContextNfe {
@@ -119,6 +125,8 @@ export interface DocumentContext extends ReadinessSnapshot {
   documents: ContextDocument[];
   drafts: Partial<Record<DraftDocType, StoredDraft>>;
   editable: Record<DraftDocType, boolean>;
+  /** Versoes vigentes do piso minimo da ANTT (Onda 5, demanda 21). */
+  piso?: PisoContext;
 }
 
 export interface AutoValue {
@@ -216,6 +224,7 @@ export function formatDraftValue(
   }
   if (Array.isArray(value)) {
     if (spec.kind === "keys") return value.map((key) => formatKeyBlocks(key)).join("\n");
+    if (spec.kind === "taxIdList") return value.map((item) => formatTaxId(item)).join(", ");
     return value.join(", ");
   }
   switch (spec.kind) {
@@ -253,7 +262,9 @@ function formatKeyBlocks(key: string) {
 /** Texto do campo no formulario (o que o operador ve ao editar). */
 export function draftInputText(spec: DraftFieldSpec, value: DraftValue): string {
   if (isEmptyDraftValue(value)) return "";
-  if (Array.isArray(value)) return value.join(spec.kind === "ufList" ? ", " : "\n");
+  if (Array.isArray(value)) {
+    return value.join(spec.kind === "ufList" || spec.kind === "taxIdList" ? ", " : "\n");
+  }
   if (typeof value === "object" && value !== null) return value.code;
   if (typeof value === "number") {
     return spec.kind === "money"
@@ -362,6 +373,21 @@ export function parseDraftInput(
       const value = normalizePlate(text);
       return isValidPlate(value) ? { ok: true, value } : { ok: false, problem: "Placa inválida." };
     }
+    case "taxIdList": {
+      const list = [
+        ...new Set(
+          text
+            .split(/[\s,;]+/)
+            .map((item) => normalizeTaxId(item))
+            .filter(Boolean),
+        ),
+      ];
+      if (list.some((item) => !isValidTaxId(item))) {
+        return { ok: false, problem: "Confira os CPF ou CNPJ: separe cada um por vírgula." };
+      }
+      if (list.length > 20) return { ok: false, problem: "Use no máximo 20 documentos." };
+      return { ok: true, value: list };
+    }
     case "keys":
       return { ok: false, problem: "As chaves vêm dos documentos do frete." };
     default:
@@ -384,6 +410,11 @@ function valueProblem(spec: DraftFieldSpec, value: DraftValue): string | null {
       : "Município fora da tabela do IBGE.";
   }
   if (spec.kind === "keys" || spec.kind === "ufList") return null;
+  if (spec.kind === "taxIdList") {
+    return Array.isArray(value) && value.every((item) => isValidTaxId(normalizeTaxId(item)))
+      ? null
+      : "Confira os CPF ou CNPJ da lista.";
+  }
   const parsed = parseDraftInput(spec, typeof value === "number" ? String(value) : String(value));
   return parsed.ok ? null : parsed.problem;
 }

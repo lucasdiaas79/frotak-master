@@ -27,6 +27,7 @@ import type {
 import { DocStatusBadge, WaitingLoadingBadge } from "@/modules/smartflow-docs/ui/DocStatusBadge";
 import { ReadinessChecklist } from "@/modules/smartflow-docs/ui/ReadinessChecklist";
 import { ReclassifyFleetDialog } from "@/modules/smartflow-docs/ui/ReclassifyFleetDialog";
+import { SmartflowCiotSection } from "@/modules/smartflow-docs/ui/SmartflowCiotSection";
 import { SmartflowCteSection } from "@/modules/smartflow-docs/ui/SmartflowCteSection";
 import {
   SmartflowDraftSection,
@@ -175,6 +176,21 @@ export function SmartflowFreightPanel({
           onFill={(field) =>
             setDraftFocus((current) => ({
               docType: "cte",
+              field,
+              nonce: (current?.nonce ?? 0) + 1,
+            }))
+          }
+        />
+      )}
+
+      {canRead && documentationStarted && access?.tenantId && (
+        <SmartflowCiotSection
+          freightId={freightId}
+          tenantId={access.tenantId}
+          access={access}
+          onFill={(field) =>
+            setDraftFocus((current) => ({
+              docType: "ciot",
               field,
               nonce: (current?.nonce ?? 0) + 1,
             }))

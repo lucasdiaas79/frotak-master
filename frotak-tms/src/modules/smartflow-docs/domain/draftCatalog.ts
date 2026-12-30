@@ -891,9 +891,11 @@ const CIOT_GROUPS: readonly DraftGroupSpec[] = [
   { id: "carga", label: "Carga" },
   { id: "pagamento", label: "Pagamento do frete" },
   { id: "piso", label: "Piso mínimo" },
+  // So na conferencia: o que o servidor acrescenta na hora do envio.
+  { id: "envio", label: "Envio" },
 ];
 
-const CARGO_TYPE_ANTT = [
+export const CARGO_TYPE_ANTT = [
   { value: "1", label: "1 · Granel sólido" },
   { value: "2", label: "2 · Granel líquido" },
   { value: "3", label: "3 · Frigorificada ou aquecida" },
@@ -913,8 +915,13 @@ const YES_NO = [
   { value: "sim", label: "Sim" },
 ] as const;
 
+/** Conta corrente, poupanca e conta pagamento: banco, agencia e conta (DCS, regras B92 e B99). */
+const BANK_PAYMENT = new Set(["2", "3", "4"]);
+
 function dateOnly(value: string | null | undefined) {
   if (!value) return null;
+  // Ja e um dia (sem hora): vale como esta, sem passar pelo fuso.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   // Data no fuso de Brasilia (UTC-3), como a ANTT espera.
@@ -1167,12 +1174,23 @@ function ciotFields(context: DocumentContext): DraftFieldSpec[] {
       auto: cargoWeight,
     },
     {
+      key: "carga.contratantes_frac",
+      label: "Contratantes da carga fracionada",
+      group: "carga",
+      kind: "taxIdList",
+      editable: true,
+      required: true,
+      hint: "CPF ou CNPJ de cada contratante da carga, separados por vírgula (não repita o contratante da operação).",
+      when: (values) => values.tipo_operacao === "2",
+      auto: () => null,
+    },
+    {
       key: "pagamento.tipo",
       label: "Meio de pagamento",
       group: "pagamento",
       kind: "select",
+      // Cartao pre-pago (1) so com certificado de instituicao de pagamento (DCS, regra B118).
       options: [
-        { value: "1", label: "1 · Cartão pré-pago (IP ou IF)" },
         { value: "2", label: "2 · Conta corrente" },
         { value: "3", label: "3 · Conta poupança" },
         { value: "4", label: "4 · Conta pagamento" },
@@ -1181,6 +1199,80 @@ function ciotFields(context: DocumentContext): DraftFieldSpec[] {
       ],
       editable: true,
       required: true,
+      auto: () => null,
+    },
+    {
+      key: "pagamento.banco",
+      label: "Código do banco",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 3,
+      pattern: { regex: /^\d{3}$/, message: "Use o código de 3 números do banco." },
+      editable: true,
+      required: true,
+      when: (values) => BANK_PAYMENT.has(String(values["pagamento.tipo"] ?? "")),
+      auto: () => null,
+    },
+    {
+      key: "pagamento.agencia",
+      label: "Agência",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 10,
+      pattern: { regex: /^[0-9A-Za-z-]{1,10}$/, message: "Use só números, letras e hífen." },
+      editable: true,
+      required: true,
+      when: (values) => BANK_PAYMENT.has(String(values["pagamento.tipo"] ?? "")),
+      auto: () => null,
+    },
+    {
+      key: "pagamento.conta",
+      label: "Conta",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 20,
+      pattern: { regex: /^[0-9A-Za-z-]{1,20}$/, message: "Use só números, letras e hífen." },
+      editable: true,
+      required: true,
+      when: (values) => BANK_PAYMENT.has(String(values["pagamento.tipo"] ?? "")),
+      auto: () => null,
+    },
+    {
+      key: "pagamento.chave_pix",
+      label: "Chave Pix",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 77,
+      editable: true,
+      required: true,
+      when: (values) => values["pagamento.tipo"] === "6",
+      auto: () => null,
+    },
+    {
+      key: "pagamento.identificador_pix",
+      label: "Identificador do Pix",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 32,
+      pattern: {
+        regex: /^[0-9A-Za-z]{1,32}$/,
+        message: "Use só letras e números (até 32).",
+      },
+      editable: true,
+      required: true,
+      hint: "Identificador da transação Pix do pagamento do frete.",
+      when: (values) => values["pagamento.tipo"] === "6",
+      auto: () => null,
+    },
+    {
+      key: "pagamento.codigo",
+      label: "Código do pagamento",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 50,
+      editable: true,
+      required: false,
+      hint: "Opcional: boleto, depósito ou outra referência do pagamento.",
       auto: () => null,
     },
     {
@@ -1201,6 +1293,39 @@ function ciotFields(context: DocumentContext): DraftFieldSpec[] {
               value: c.operation.paymentTermDays > 0 ? "1" : "0",
               source: `Prazo de pagamento do frete (${c.operation.paymentTermDays} dias)`,
             },
+    },
+    {
+      key: "pagamento.vencimento",
+      label: "Vencimento da parcela",
+      group: "pagamento",
+      kind: "date",
+      editable: true,
+      required: true,
+      when: (values) => values["pagamento.indicador"] === "1",
+      auto: (c, values) => {
+        const start = typeof values.data_inicio === "string" ? values.data_inicio : null;
+        const days = c.operation.paymentTermDays;
+        if (!start || !days || days <= 0) return null;
+        const due = new Date(`${start}T12:00:00Z`);
+        due.setUTCDate(due.getUTCDate() + days);
+        return {
+          value: due.toISOString().slice(0, 10),
+          source: `Início da viagem + prazo de ${days} dias`,
+        };
+      },
+    },
+    {
+      key: "pagamento.valor_parcela",
+      label: "Valor da parcela",
+      group: "pagamento",
+      kind: "money",
+      editable: true,
+      required: true,
+      when: (values) => values["pagamento.indicador"] === "1",
+      auto: (_c, values) =>
+        typeof values.valor_frete === "number" && values.valor_frete > 0
+          ? { value: values.valor_frete, source: "Valor do frete (parcela única)" }
+          : null,
     },
     {
       key: "pagamento.creditado",

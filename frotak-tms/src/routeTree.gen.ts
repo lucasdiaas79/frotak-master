@@ -67,6 +67,13 @@ import { Route as ApiSmartflowSyncRouteImport } from './routes/api/smartflow/syn
 import { Route as EmbarcadorConviteTokenRouteImport } from './routes/embarcador.convite.$token'
 import { Route as EmbarcadorTerceirosIndexRouteImport } from './routes/embarcador.terceiros.index'
 import { Route as EmbarcadorTerceirosProfileIdRouteImport } from './routes/embarcador.terceiros.$profileId'
+import { Route as ApiSmartflowCiotCancelRouteImport } from './routes/api/smartflow/ciot/cancel'
+import { Route as ApiSmartflowCiotCloseRouteImport } from './routes/api/smartflow/ciot/close'
+import { Route as ApiSmartflowCiotConsultRouteImport } from './routes/api/smartflow/ciot/consult'
+import { Route as ApiSmartflowCiotContingencyRouteImport } from './routes/api/smartflow/ciot/contingency'
+import { Route as ApiSmartflowCiotDeclareRouteImport } from './routes/api/smartflow/ciot/declare'
+import { Route as ApiSmartflowCiotRectifyRouteImport } from './routes/api/smartflow/ciot/rectify'
+import { Route as ApiSmartflowCiotValidateRouteImport } from './routes/api/smartflow/ciot/validate'
 import { Route as ApiSmartflowCteCancelRouteImport } from './routes/api/smartflow/cte/cancel'
 import { Route as ApiSmartflowCteConsultRouteImport } from './routes/api/smartflow/cte/consult'
 import { Route as ApiSmartflowCteCorrectionRouteImport } from './routes/api/smartflow/cte/correction'
@@ -367,6 +374,43 @@ const EmbarcadorTerceirosProfileIdRoute =
     path: '/terceiros/$profileId',
     getParentRoute: () => EmbarcadorRoute,
   } as any)
+const ApiSmartflowCiotCancelRoute = ApiSmartflowCiotCancelRouteImport.update({
+  id: '/api/smartflow/ciot/cancel',
+  path: '/api/smartflow/ciot/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCiotCloseRoute = ApiSmartflowCiotCloseRouteImport.update({
+  id: '/api/smartflow/ciot/close',
+  path: '/api/smartflow/ciot/close',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCiotConsultRoute = ApiSmartflowCiotConsultRouteImport.update({
+  id: '/api/smartflow/ciot/consult',
+  path: '/api/smartflow/ciot/consult',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCiotContingencyRoute =
+  ApiSmartflowCiotContingencyRouteImport.update({
+    id: '/api/smartflow/ciot/contingency',
+    path: '/api/smartflow/ciot/contingency',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSmartflowCiotDeclareRoute = ApiSmartflowCiotDeclareRouteImport.update({
+  id: '/api/smartflow/ciot/declare',
+  path: '/api/smartflow/ciot/declare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCiotRectifyRoute = ApiSmartflowCiotRectifyRouteImport.update({
+  id: '/api/smartflow/ciot/rectify',
+  path: '/api/smartflow/ciot/rectify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowCiotValidateRoute =
+  ApiSmartflowCiotValidateRouteImport.update({
+    id: '/api/smartflow/ciot/validate',
+    path: '/api/smartflow/ciot/validate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSmartflowCteCancelRoute = ApiSmartflowCteCancelRouteImport.update({
   id: '/api/smartflow/cte/cancel',
   path: '/api/smartflow/cte/cancel',
@@ -454,6 +498,13 @@ export interface FileRoutesByFullPath {
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros/': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/ciot/cancel': typeof ApiSmartflowCiotCancelRoute
+  '/api/smartflow/ciot/close': typeof ApiSmartflowCiotCloseRoute
+  '/api/smartflow/ciot/consult': typeof ApiSmartflowCiotConsultRoute
+  '/api/smartflow/ciot/contingency': typeof ApiSmartflowCiotContingencyRoute
+  '/api/smartflow/ciot/declare': typeof ApiSmartflowCiotDeclareRoute
+  '/api/smartflow/ciot/rectify': typeof ApiSmartflowCiotRectifyRoute
+  '/api/smartflow/ciot/validate': typeof ApiSmartflowCiotValidateRoute
   '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
@@ -517,6 +568,13 @@ export interface FileRoutesByTo {
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/ciot/cancel': typeof ApiSmartflowCiotCancelRoute
+  '/api/smartflow/ciot/close': typeof ApiSmartflowCiotCloseRoute
+  '/api/smartflow/ciot/consult': typeof ApiSmartflowCiotConsultRoute
+  '/api/smartflow/ciot/contingency': typeof ApiSmartflowCiotContingencyRoute
+  '/api/smartflow/ciot/declare': typeof ApiSmartflowCiotDeclareRoute
+  '/api/smartflow/ciot/rectify': typeof ApiSmartflowCiotRectifyRoute
+  '/api/smartflow/ciot/validate': typeof ApiSmartflowCiotValidateRoute
   '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
@@ -583,6 +641,13 @@ export interface FileRoutesById {
   '/embarcador/convite/$token': typeof EmbarcadorConviteTokenRoute
   '/embarcador/terceiros/$profileId': typeof EmbarcadorTerceirosProfileIdRoute
   '/embarcador/terceiros/': typeof EmbarcadorTerceirosIndexRoute
+  '/api/smartflow/ciot/cancel': typeof ApiSmartflowCiotCancelRoute
+  '/api/smartflow/ciot/close': typeof ApiSmartflowCiotCloseRoute
+  '/api/smartflow/ciot/consult': typeof ApiSmartflowCiotConsultRoute
+  '/api/smartflow/ciot/contingency': typeof ApiSmartflowCiotContingencyRoute
+  '/api/smartflow/ciot/declare': typeof ApiSmartflowCiotDeclareRoute
+  '/api/smartflow/ciot/rectify': typeof ApiSmartflowCiotRectifyRoute
+  '/api/smartflow/ciot/validate': typeof ApiSmartflowCiotValidateRoute
   '/api/smartflow/cte/cancel': typeof ApiSmartflowCteCancelRoute
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
@@ -650,6 +715,13 @@ export interface FileRouteTypes {
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros/'
+    | '/api/smartflow/ciot/cancel'
+    | '/api/smartflow/ciot/close'
+    | '/api/smartflow/ciot/consult'
+    | '/api/smartflow/ciot/contingency'
+    | '/api/smartflow/ciot/declare'
+    | '/api/smartflow/ciot/rectify'
+    | '/api/smartflow/ciot/validate'
     | '/api/smartflow/cte/cancel'
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
@@ -713,6 +785,13 @@ export interface FileRouteTypes {
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros'
+    | '/api/smartflow/ciot/cancel'
+    | '/api/smartflow/ciot/close'
+    | '/api/smartflow/ciot/consult'
+    | '/api/smartflow/ciot/contingency'
+    | '/api/smartflow/ciot/declare'
+    | '/api/smartflow/ciot/rectify'
+    | '/api/smartflow/ciot/validate'
     | '/api/smartflow/cte/cancel'
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
@@ -778,6 +857,13 @@ export interface FileRouteTypes {
     | '/embarcador/convite/$token'
     | '/embarcador/terceiros/$profileId'
     | '/embarcador/terceiros/'
+    | '/api/smartflow/ciot/cancel'
+    | '/api/smartflow/ciot/close'
+    | '/api/smartflow/ciot/consult'
+    | '/api/smartflow/ciot/contingency'
+    | '/api/smartflow/ciot/declare'
+    | '/api/smartflow/ciot/rectify'
+    | '/api/smartflow/ciot/validate'
     | '/api/smartflow/cte/cancel'
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
@@ -817,6 +903,13 @@ export interface RootRouteChildren {
   ApiNotificationsDispatchRoute: typeof ApiNotificationsDispatchRoute
   ApiSascarSyncRoute: typeof ApiSascarSyncRoute
   ApiSmartflowSyncRoute: typeof ApiSmartflowSyncRoute
+  ApiSmartflowCiotCancelRoute: typeof ApiSmartflowCiotCancelRoute
+  ApiSmartflowCiotCloseRoute: typeof ApiSmartflowCiotCloseRoute
+  ApiSmartflowCiotConsultRoute: typeof ApiSmartflowCiotConsultRoute
+  ApiSmartflowCiotContingencyRoute: typeof ApiSmartflowCiotContingencyRoute
+  ApiSmartflowCiotDeclareRoute: typeof ApiSmartflowCiotDeclareRoute
+  ApiSmartflowCiotRectifyRoute: typeof ApiSmartflowCiotRectifyRoute
+  ApiSmartflowCiotValidateRoute: typeof ApiSmartflowCiotValidateRoute
   ApiSmartflowCteCancelRoute: typeof ApiSmartflowCteCancelRoute
   ApiSmartflowCteConsultRoute: typeof ApiSmartflowCteConsultRoute
   ApiSmartflowCteCorrectionRoute: typeof ApiSmartflowCteCorrectionRoute
@@ -1232,6 +1325,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbarcadorTerceirosProfileIdRouteImport
       parentRoute: typeof EmbarcadorRoute
     }
+    '/api/smartflow/ciot/cancel': {
+      id: '/api/smartflow/ciot/cancel'
+      path: '/api/smartflow/ciot/cancel'
+      fullPath: '/api/smartflow/ciot/cancel'
+      preLoaderRoute: typeof ApiSmartflowCiotCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/close': {
+      id: '/api/smartflow/ciot/close'
+      path: '/api/smartflow/ciot/close'
+      fullPath: '/api/smartflow/ciot/close'
+      preLoaderRoute: typeof ApiSmartflowCiotCloseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/consult': {
+      id: '/api/smartflow/ciot/consult'
+      path: '/api/smartflow/ciot/consult'
+      fullPath: '/api/smartflow/ciot/consult'
+      preLoaderRoute: typeof ApiSmartflowCiotConsultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/contingency': {
+      id: '/api/smartflow/ciot/contingency'
+      path: '/api/smartflow/ciot/contingency'
+      fullPath: '/api/smartflow/ciot/contingency'
+      preLoaderRoute: typeof ApiSmartflowCiotContingencyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/declare': {
+      id: '/api/smartflow/ciot/declare'
+      path: '/api/smartflow/ciot/declare'
+      fullPath: '/api/smartflow/ciot/declare'
+      preLoaderRoute: typeof ApiSmartflowCiotDeclareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/rectify': {
+      id: '/api/smartflow/ciot/rectify'
+      path: '/api/smartflow/ciot/rectify'
+      fullPath: '/api/smartflow/ciot/rectify'
+      preLoaderRoute: typeof ApiSmartflowCiotRectifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/ciot/validate': {
+      id: '/api/smartflow/ciot/validate'
+      path: '/api/smartflow/ciot/validate'
+      fullPath: '/api/smartflow/ciot/validate'
+      preLoaderRoute: typeof ApiSmartflowCiotValidateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/smartflow/cte/cancel': {
       id: '/api/smartflow/cte/cancel'
       path: '/api/smartflow/cte/cancel'
@@ -1376,6 +1518,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNotificationsDispatchRoute: ApiNotificationsDispatchRoute,
   ApiSascarSyncRoute: ApiSascarSyncRoute,
   ApiSmartflowSyncRoute: ApiSmartflowSyncRoute,
+  ApiSmartflowCiotCancelRoute: ApiSmartflowCiotCancelRoute,
+  ApiSmartflowCiotCloseRoute: ApiSmartflowCiotCloseRoute,
+  ApiSmartflowCiotConsultRoute: ApiSmartflowCiotConsultRoute,
+  ApiSmartflowCiotContingencyRoute: ApiSmartflowCiotContingencyRoute,
+  ApiSmartflowCiotDeclareRoute: ApiSmartflowCiotDeclareRoute,
+  ApiSmartflowCiotRectifyRoute: ApiSmartflowCiotRectifyRoute,
+  ApiSmartflowCiotValidateRoute: ApiSmartflowCiotValidateRoute,
   ApiSmartflowCteCancelRoute: ApiSmartflowCteCancelRoute,
   ApiSmartflowCteConsultRoute: ApiSmartflowCteConsultRoute,
   ApiSmartflowCteCorrectionRoute: ApiSmartflowCteCorrectionRoute,

@@ -297,14 +297,19 @@ function checkSequence(snapshot: ReadinessSnapshot, out: Collector) {
   }
   const ciot = streams.ciot ?? "pendente";
   if (requirements.ciot !== false) {
-    const done = ciot === "gerado" || ciot === "encerrado";
+    // Em contingencia (29) o identificador da operacao ja vale para seguir com o MDF-e.
+    const done = ciot === "gerado" || ciot === "encerrado" || ciot === "contingencia";
     out.add({
       id: "sequencia.ciot",
       group: "sequencia",
       subject: GROUP_LABEL.sequencia,
       label: "CIOT gerado",
       status: done ? "ok" : "pending",
-      message: done ? "CIOT gerado." : "O MDF-e leva o CIOT, então ele vem antes.",
+      message: done
+        ? ciot === "contingencia"
+          ? "CIOT em contingência: o FrotaK transmite para a ANTT quando ela voltar."
+          : "CIOT gerado."
+        : "O MDF-e leva o CIOT, então ele vem antes.",
       docs: ["mdfe"],
       target: null,
       field: null,

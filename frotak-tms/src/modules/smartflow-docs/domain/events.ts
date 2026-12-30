@@ -50,6 +50,7 @@ const DOC_TITLE_OVERRIDE: Record<string, string> = {
   "cte.processando": "CT-e enviado para autorização",
   "mdfe.processando": "MDF-e enviado para autorização",
   "ciot.processando": "CIOT enviado à ANTT",
+  "ciot.contingencia": "CIOT declarado em contingência",
   "nfe.em_conferencia": "NF-e anexada para conferência",
   "nfe.cancelada": "NF-e removida do frete",
 };
@@ -146,6 +147,37 @@ export function draftEventValue(value: unknown): string {
     return JSON.stringify(value);
   }
   return String(value);
+}
+
+const CIOT_CHANGE_LABEL: Record<string, string> = {
+  valorFrete: "Valor do frete",
+  pesoCarga: "Peso da carga",
+  naturezaCarga: "Natureza da carga",
+  tipoCarga: "Tipo da carga",
+};
+
+const eventMoney = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+function ciotChangeValue(key: string, value: unknown) {
+  const raw = text(value);
+  if (!raw) return "vazio";
+  const number = Number(raw);
+  if (key === "valorFrete" && Number.isFinite(number)) return eventMoney.format(number);
+  if (key === "pesoCarga" && Number.isFinite(number)) return `${eventNumber.format(number)} kg`;
+  return raw;
+}
+
+/** "Peso da carga: 12.000 kg → 11.500 kg." para cada valor que mudou na retificacao. */
+function ciotChanges(before: unknown, after: unknown): string | null {
+  const from = before && typeof before === "object" ? (before as Record<string, unknown>) : {};
+  const to = after && typeof after === "object" ? (after as Record<string, unknown>) : {};
+  const parts = Object.keys(CIOT_CHANGE_LABEL)
+    .filter((key) => key in to && text(to[key]) !== text(from[key]))
+    .map(
+      (key) =>
+        `${CIOT_CHANGE_LABEL[key]}: ${ciotChangeValue(key, from[key])} → ${ciotChangeValue(key, to[key])}.`,
+    );
+  return parts.length ? parts.join(" ") : null;
 }
 
 export interface DocEventView {
@@ -427,6 +459,179 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         actor,
       };
     }
+    case "ciot.validado":
+    case "ciot.validacao_bloqueada":
+    case "ciot.validacao_indisponivel": {
+      // Transportador e frota na ANTT (demanda 20).
+      const plates = Array.isArray(details.placas)
+        ? details.placas.map((item) => text(item)).filter(Boolean)
+        : [];
+      const reasons = Array.isArray(details.motivos)
+        ? details.motivos.map((item) => sentence(item)).filter(Boolean)
+        : [];
+      const kind = event.eventType;
+      return {
+        title:
+          kind === "ciot.validado"
+            ? "Transportador e frota liberados na ANTT"
+            : kind === "ciot.validacao_bloqueada"
+              ? "Validação na ANTT bloqueada"
+              : "Validação na ANTT sem resposta",
+        description: [
+          kind === "ciot.validado" ? null : reasons.join(" ") || sentence(event.message),
+          plates.length ? `Placas: ${plates.join(", ")}.` : null,
+          text(details.protocolo) ? `Protocolo ${text(details.protocolo)}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone:
+          kind === "ciot.validado"
+            ? "success"
+            : kind === "ciot.validacao_bloqueada"
+              ? "danger"
+              : "warning",
+        actor,
+      };
+    }
+    case "ciot.aviso_transportador":
+      // AvisoTransportador (demanda 24): apresentacao obrigatoria, em destaque.
+      return {
+        title: "Aviso da ANTT ao transportador",
+        description: sentence(event.message),
+        tone: "warning",
+        actor,
+      };
+    case "ciot.antt_indisponivel":
+      return {
+        title: "ANTT indisponível na declaração",
+        description: [
+          sentence(event.message),
+          "O FrotaK consulta sozinho; se a ANTT continuar fora, a contingência fica liberada por 30 minutos.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "warning",
+        actor,
+      };
+    case "ciot.contingencia_vencida":
+      return {
+        title: "Contingência do CIOT vencida",
+        description: sentence(event.message),
+        tone: "danger",
+        actor,
+      };
+    case "ciot.consultado": {
+      const status = text(details.situacao) ?? event.toStatus;
+      return {
+        title: "CIOT consultado na ANTT",
+        description: [
+          status ? `Situação: ${docStatusWord("ciot", status)}.` : null,
+          details.mudou === true ? "A situação mudou com a consulta." : "Nada mudou.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    }
+    case "ciot.encerramento_agendado":
+    case "ciot.encerramento_solicitado":
+    case "ciot.encerramento_pendente":
+    case "ciot.encerramento_recusado":
+    case "ciot.encerramento_falhou": {
+      const kind = event.eventType;
+      const ciot = text(details.ciot);
+      return {
+        title:
+          kind === "ciot.encerramento_agendado"
+            ? "Encerramento do CIOT agendado"
+            : kind === "ciot.encerramento_solicitado"
+              ? "Encerramento do CIOT pedido"
+              : kind === "ciot.encerramento_pendente"
+                ? "Encerre o CIOT na instituição"
+                : kind === "ciot.encerramento_recusado"
+                  ? "Encerramento recusado pela ANTT"
+                  : "Encerramento sem resposta",
+        description: [
+          sentence(event.message),
+          kind === "ciot.encerramento_recusado" ? "O CIOT continua gerado." : null,
+          ciot ? `CIOT ${ciot}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone:
+          kind === "ciot.encerramento_recusado"
+            ? "danger"
+            : kind === "ciot.encerramento_falhou" || kind === "ciot.encerramento_pendente"
+              ? "warning"
+              : "info",
+        actor,
+      };
+    }
+    case "ciot.cancelamento_solicitado":
+      return {
+        title: "Cancelamento do CIOT pedido",
+        description: sentence(event.message) ? `Motivo: ${sentence(event.message)}` : null,
+        tone: "warning",
+        actor,
+      };
+    case "ciot.cancelamento_recusado":
+    case "ciot.cancelamento_falhou": {
+      const refused = event.eventType === "ciot.cancelamento_recusado";
+      return {
+        title: refused ? "Cancelamento recusado pela ANTT" : "Cancelamento do CIOT sem resposta",
+        description: [sentence(event.message), "O CIOT continua gerado."].filter(Boolean).join(" "),
+        tone: refused ? "danger" : "warning",
+        actor,
+      };
+    }
+    case "ciot.retificacao_solicitada":
+    case "ciot.retificado":
+    case "ciot.retificacao_recusada":
+    case "ciot.retificacao_falhou": {
+      // Retificacao (demanda 26): o antes e o depois de cada valor.
+      const kind = event.eventType;
+      const changes = ciotChanges(details.antes, details.depois);
+      return {
+        title:
+          kind === "ciot.retificado"
+            ? "CIOT retificado na ANTT"
+            : kind === "ciot.retificacao_recusada"
+              ? "Retificação recusada pela ANTT"
+              : kind === "ciot.retificacao_falhou"
+                ? "Retificação sem resposta"
+                : "Retificação do CIOT pedida",
+        description: [
+          kind === "ciot.retificacao_solicitada"
+            ? sentence(event.message)
+              ? `Motivo: ${sentence(event.message)}`
+              : null
+            : kind === "ciot.retificado"
+              ? null
+              : sentence(event.message),
+          changes,
+          text(details.protocolo) ? `Protocolo ${text(details.protocolo)}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone:
+          kind === "ciot.retificado"
+            ? "success"
+            : kind === "ciot.retificacao_recusada"
+              ? "danger"
+              : kind === "ciot.retificacao_falhou"
+                ? "warning"
+                : "info",
+        actor,
+      };
+    }
+    case "ciot.frete_cancelado":
+      return {
+        title: "Frete cancelado com CIOT valendo",
+        description: sentence(event.message),
+        tone: "warning",
+        actor,
+      };
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

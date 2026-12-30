@@ -17,6 +17,7 @@ import type {
   NfeRecord,
   NfeStatus,
 } from "@/modules/smartflow-docs/domain/nfe";
+import { pisoContextFromJson } from "@/modules/smartflow-docs/infrastructure/ciotRows";
 import { readinessFromRpc } from "@/modules/smartflow-docs/infrastructure/readinessRows";
 
 // Retratos de public.get_smartflow_nfes e public.get_smartflow_document_context (migration
@@ -263,6 +264,9 @@ function contextDocumentFromJson(value: unknown): ContextDocument | null {
     series: str(raw.series),
     ciotCode: str(raw.ciotCode),
     protocol: str(raw.protocol),
+    ciotVerifier: str(raw.ciotVerifier),
+    anttNotice: str(raw.anttNotice),
+    provider: str(raw.provider),
   };
 }
 
@@ -313,5 +317,6 @@ export function documentContextFromRpc(value: unknown): DocumentContext {
       ciot: editable.ciot === true,
       mdfe: editable.mdfe === true,
     },
+    piso: pisoContextFromJson(raw.piso),
   };
 }

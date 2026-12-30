@@ -115,6 +115,7 @@ import {
   resolveFleetType,
   smartflowSearchText,
 } from "@/modules/smartflow-docs/domain/board";
+import { ciotArchiveWarning } from "@/modules/smartflow-docs/domain/ciot";
 import {
   DEFAULT_FLEET_SEGMENT,
   FLEET_SEGMENTS,
@@ -1769,6 +1770,12 @@ export function GestaoFrotaPage() {
     }
   };
 
+  // SmartFlow: CIOT valendo no frete que vai ser arquivado (demanda 28).
+  const closeFreightCiotWarning = ciotArchiveWarning(
+    closeFreightDemand?.smartflow?.docSummary.ciot,
+    closeFreightReason,
+  );
+
   const totals = {
     active: filteredDemands.filter((demand) => demand.macroStage.id !== "ROTA_FINALIZADA").length,
     available: countsByStage.DISPONIVEIS,
@@ -2200,6 +2207,17 @@ export function GestaoFrotaPage() {
               current_freight_id só será limpo pela rotina transacional de arquivamento.
             </p>
           </div>
+          {smartflowOn && closeFreightCiotWarning && (
+            <div
+              data-ciot-archive-warning
+              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2/45 p-4"
+            >
+              <FileCheck2 className="mt-0.5 size-5 shrink-0 text-primary" />
+              <p className="text-[12px] leading-relaxed text-foreground">
+                {closeFreightCiotWarning}
+              </p>
+            </div>
+          )}
           <div className="space-y-2">
             <div className="label-tiny">Tipo de encerramento</div>
             <Select value={closeFreightReason} onValueChange={setCloseFreightReason}>

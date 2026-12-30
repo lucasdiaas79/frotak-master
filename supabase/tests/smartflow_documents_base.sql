@@ -276,8 +276,10 @@ begin
   update public.freight_fiscal_documents set status = 'autorizado', access_key = repeat('1', 44),
     protocol = '135260000000001' where id = v_cte;
   perform pg_temp.sf_expect(v_f1, 'CIOT_REJEITADO', '6 CT-e autorizado com CIOT rejeitado');
-  v_ciot := pg_temp.sf_doc(v_tenant, v_f1, 'ciot', 'gerado', v_ciot);
-  perform pg_temp.sf_expect(v_f1, 'MDFE_PENDENTE', '6 CIOT substituto gerado');
+  -- Um CIOT aberto por frete (Onda 5): a nova tentativa usa o mesmo documento.
+  update public.freight_fiscal_documents set status = 'gerado', ciot_code = '123456789012'
+  where id = v_ciot;
+  perform pg_temp.sf_expect(v_f1, 'MDFE_PENDENTE', '6 CIOT gerado na nova tentativa');
   v_mdfe := pg_temp.sf_doc(v_tenant, v_f1, 'mdfe', 'processando');
   perform pg_temp.sf_expect(v_f1, 'MDFE_PROCESSANDO', '6 MDF-e enviado');
   update public.freight_fiscal_documents set status = 'autorizado' where id = v_mdfe;

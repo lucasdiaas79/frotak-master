@@ -147,6 +147,148 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
     "Há uma carta de correção em andamento para este CT-e. Aguarde a resposta.",
   ],
   ["SMARTFLOW_CCE_LIMIT", "Este CT-e já tem 20 cartas de correção, o limite da SEFAZ."],
+  // CIOT (Onda 5, demandas 20 a 29)
+  ["SMARTFLOW_CIOT_FREIGHT_CLOSED", "Este frete já foi encerrado; o CIOT fica como estava."],
+  ["SMARTFLOW_CIOT_NOT_REQUIRED", "O CIOT não é exigido neste frete."],
+  [
+    "SMARTFLOW_CIOT_MANUAL_ONLY",
+    "Neste frete o CIOT é registrado à mão (terceiro com pagamento por instituição habilitada).",
+  ],
+  ["SMARTFLOW_CIOT_NOT_DIRECT", "Este CIOT foi registrado à mão; a ação não vale para ele."],
+  ["SMARTFLOW_CIOT_NOT_MANUAL", "Este CIOT foi declarado na ANTT; use as ações da ANTT."],
+  [
+    "SMARTFLOW_CIOT_ANTT_NOT_READY",
+    "A integração com a ANTT deste cliente não está pronta (certificado, teste ou ambiente). Peça ao administrador da FrotaK para conferir no Central.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CERTIFICATE_EXPIRED",
+    "O certificado digital usado na ANTT venceu. Peça ao administrador da FrotaK para trocar no Central.",
+  ],
+  [
+    "SMARTFLOW_CIOT_ID_GENERATOR_MISSING",
+    "O gerador oficial do identificador da operação (ANTT) não está instalado no servidor. Avise o suporte da FrotaK.",
+  ],
+  [
+    "SMARTFLOW_CIOT_NOT_READY",
+    "O CIOT tem pendências. Resolva os itens da conferência antes de declarar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CHANGED",
+    "Os dados do CIOT mudaram depois da conferência. A tela foi atualizada; confira de novo antes de declarar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_PISO_CONFIRMATION",
+    "O piso mínimo do frete não pôde ser calculado. Confirme que conferiu o valor para declarar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_BELOW_PISO",
+    "O valor do frete está abaixo do piso mínimo da ANTT. Ajuste o valor antes de declarar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_VALIDATION_BLOCKED",
+    "A ANTT não liberou o transportador ou a frota. Veja os motivos na validação.",
+  ],
+  [
+    "SMARTFLOW_CIOT_VALIDATION_REQUIRED",
+    "Valide o transportador e a frota na ANTT antes de declarar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_IN_PROGRESS",
+    "O CIOT deste frete já está em processamento. Aguarde a resposta da ANTT.",
+  ],
+  ["SMARTFLOW_CIOT_ALREADY_GENERATED", "Este frete já tem um CIOT gerado."],
+  [
+    "SMARTFLOW_CIOT_PAYLOAD_INVALID",
+    "Os dados do CIOT não estão completos. Confira a conferência e tente de novo.",
+  ],
+  [
+    "SMARTFLOW_CIOT_OPERATION_ID_MISMATCH",
+    "O identificador da operação não confere. Atualize a página e tente de novo.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CONSULT_TOO_SOON",
+    "A situação acabou de ser consultada. Aguarde alguns segundos e tente de novo.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CONTINGENCY_NOT_ALLOWED",
+    "A contingência só vale quando a ANTT falhou nos últimos 30 minutos. Tente declarar de novo.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CONTINGENCY_REASON",
+    "A justificativa da contingência precisa ter de 15 a 255 caracteres.",
+  ],
+  [
+    "SMARTFLOW_CIOT_NOT_GENERATED",
+    "Só um CIOT gerado pode ser cancelado, retificado ou encerrado.",
+  ],
+  ["SMARTFLOW_CIOT_CANCEL_REASON", "O motivo do cancelamento precisa ter de 15 a 255 caracteres."],
+  [
+    "SMARTFLOW_CIOT_CANCEL_DEADLINE",
+    "O prazo de cancelamento passou: a ANTT só aceita até 24 horas depois do início da viagem.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CANCEL_IN_PROGRESS",
+    "Já há um pedido de cancelamento em andamento para este CIOT. Aguarde a resposta.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CANCEL_MDFE",
+    "O MDF-e deste frete leva este CIOT: encerre ou cancele o MDF-e antes de cancelar o CIOT.",
+  ],
+  ["SMARTFLOW_CIOT_CLOSE_TOO_EARLY", "O CIOT só pode ser encerrado depois que a viagem terminar."],
+  [
+    "SMARTFLOW_CIOT_CLOSE_IN_PROGRESS",
+    "O encerramento deste CIOT já está em andamento. Aguarde a resposta.",
+  ],
+  ["SMARTFLOW_CIOT_RECTIFY_LOTACAO", "A ANTT não aceita retificação de CIOT de carga lotação."],
+  [
+    "SMARTFLOW_CIOT_RECTIFY_REASON",
+    "Informe o motivo da retificação, com pelo menos 8 caracteres.",
+  ],
+  [
+    "SMARTFLOW_CIOT_RECTIFY_UNCHANGED",
+    "Nenhum valor mudou. Altere pelo menos um campo para retificar.",
+  ],
+  [
+    "SMARTFLOW_CIOT_RECTIFY_IN_PROGRESS",
+    "Já há uma retificação em andamento para este CIOT. Aguarde a resposta.",
+  ],
+  [
+    "SMARTFLOW_CIOT_RECTIFY_INVALID",
+    "Um dos valores da retificação não foi aceito. Confira valor, peso, natureza e tipo da carga.",
+  ],
+  [
+    "SMARTFLOW_CIOT_CODE_INVALID",
+    "O código do CIOT tem 12 dígitos (mais 4 do verificador, se tiver). Confira e tente de novo.",
+  ],
+  ["SMARTFLOW_CIOT_CODE_IN_USE", "Este código de CIOT já está registrado em outro frete."],
+  [
+    "SMARTFLOW_CIOT_INSTITUTION_REQUIRED",
+    "Informe a instituição de pagamento (IPEF) que gerou o CIOT.",
+  ],
+  ["SMARTFLOW_CIOT_RESPONSIBLE_INVALID", "O CNPJ ou CPF do responsável não confere."],
+  ["SMARTFLOW_CIOT_NOTE_TOO_LONG", "A observação passa de 500 caracteres."],
+  [
+    "SMARTFLOW_CIOT_FILE_INVALID",
+    "O comprovante não foi aceito. Envie um PDF ou imagem (JPG, PNG ou WebP) de até 20 MB.",
+  ],
+  ["SMARTFLOW_CIOT_FILE_MISSING", "O comprovante não chegou ao armazenamento. Envie de novo."],
+  ["SMARTFLOW_CIOT_FILE_IN_USE", "Este comprovante já está vinculado a outro documento."],
+  [
+    "SMARTFLOW_CIOT_REPLACE_REQUIRED",
+    "Para trocar o CIOT registrado, informe o motivo (15 a 255 caracteres); o anterior fica cancelado no histórico.",
+  ],
+  [
+    "SMARTFLOW_ANTT_UNAVAILABLE",
+    "Não foi possível falar com a ANTT agora. Tente de novo em instantes.",
+  ],
+  [
+    "SMARTFLOW_CIOT_RESULT_INVALID",
+    "A resposta da ANTT não pôde ser registrada. Consulte de novo.",
+  ],
+  [
+    "SMARTFLOW_CIOT_SOURCE_INVALID",
+    "A resposta da ANTT não pôde ser registrada. Consulte de novo.",
+  ],
   ["SMARTFLOW_DOCUMENT_NOT_FOUND", "Documento não encontrado. Atualize a página e tente de novo."],
   [
     "SMARTFLOW_FOCUS_UNAVAILABLE",

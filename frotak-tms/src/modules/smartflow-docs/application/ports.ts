@@ -1,5 +1,6 @@
 import type { SmartflowAccess } from "@/modules/smartflow-docs/domain/access";
 import type { CadastroKind } from "@/modules/smartflow-docs/domain/cadastroFields";
+import type { CiotSnapshot } from "@/modules/smartflow-docs/domain/ciot";
 import type { CteSnapshot } from "@/modules/smartflow-docs/domain/cte";
 import type {
   DocumentContext,
@@ -190,6 +191,94 @@ export interface SmartflowCteRepository {
   consult(documentId: string): Promise<CteConsultReply>;
   cancel(input: { documentId: string; reason: string }): Promise<CteCancelReply>;
   correct(input: { documentId: string; field: string; value: string }): Promise<CteCorrectionReply>;
+  fileUrl(path: string): Promise<string>;
+}
+
+export interface CiotValidateReply {
+  validationId: string;
+  outcome: "liberado" | "bloqueado" | "indisponivel";
+  reasons: string[];
+  message: string | null;
+}
+
+export interface CiotDeclareReply {
+  documentId: string;
+  status: string;
+  reference: string;
+  operationId: string | null;
+  /** Sem resposta da ANTT: o CIOT fica aguardando e a consulta resolve. */
+  warning: string | null;
+}
+
+export interface CiotConsultReply {
+  documentId: string;
+  status: string;
+  changed: boolean;
+}
+
+export interface CiotRequestReply {
+  documentId: string;
+  status: string;
+  refused: boolean;
+  message: string | null;
+}
+
+export interface CiotRectifyReply {
+  rectificationId: string;
+  status: string;
+  message: string | null;
+}
+
+export interface CiotManualInput {
+  freightId: string;
+  code: string;
+  verifier: string | null;
+  institution: string | null;
+  responsibleTaxId: string | null;
+  note: string | null;
+  file: { path: string; name: string; mime: string; size: number };
+  /** Troca de um CIOT registrado a mao: o anterior fica cancelado com o motivo. */
+  replace: { documentId: string; reason: string } | null;
+}
+
+/**
+ * CIOT do frete (Onda 5, demandas 20 a 29): leitura com a sessao do usuario (RLS), acoes da ANTT
+ * pelo servidor do TMS (/api/smartflow/ciot/*, que guarda o certificado) e registro a mao (U2)
+ * direto no banco com a sessao.
+ */
+export interface SmartflowCiotRepository {
+  getCiot(freightId: string): Promise<CiotSnapshot>;
+  validate(freightId: string): Promise<CiotValidateReply>;
+  declare(input: {
+    freightId: string;
+    fingerprint: string;
+    pisoConfirmed: boolean;
+  }): Promise<CiotDeclareReply>;
+  contingency(input: {
+    freightId: string;
+    fingerprint: string;
+    justification: string;
+    pisoConfirmed: boolean;
+  }): Promise<CiotDeclareReply>;
+  consult(documentId: string): Promise<CiotConsultReply>;
+  cancel(input: { documentId: string; reason: string }): Promise<CiotRequestReply>;
+  close(documentId: string): Promise<CiotRequestReply>;
+  rectify(input: {
+    documentId: string;
+    changes: Record<string, string>;
+    reason: string;
+  }): Promise<CiotRectifyReply>;
+  uploadProof(input: {
+    tenantId: string;
+    freightId: string;
+    file: Blob;
+    name: string;
+    contentType: string;
+  }): Promise<{ path: string }>;
+  removeProof(path: string): Promise<void>;
+  registerManual(input: CiotManualInput): Promise<{ documentId: string; status: string }>;
+  cancelManual(input: { documentId: string; reason: string }): Promise<{ status: string }>;
+  closeManual(input: { documentId: string; note: string | null }): Promise<{ status: string }>;
   fileUrl(path: string): Promise<string>;
 }
 

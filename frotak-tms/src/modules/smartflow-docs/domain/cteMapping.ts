@@ -383,6 +383,12 @@ function cyrb53(text: string, seed: number) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
 }
 
+/** Impressao curta e estavel de qualquer conteudo (JSON com as chaves em ordem). */
+export function stableFingerprint(value: unknown) {
+  const text = stableStringify(value);
+  return `${cyrb53(text, 0)}${cyrb53(text, 1)}`;
+}
+
 /** Impressao do que vai para a Focus, sem a hora do envio. */
 export function ctePayloadFingerprint(payload: CtePayload, environment: string | null) {
   const { data_emissao: _ignored, ...rest } = payload;
