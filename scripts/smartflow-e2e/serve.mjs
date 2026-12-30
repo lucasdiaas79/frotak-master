@@ -271,6 +271,10 @@ async function main() {
       SMARTFLOW_FOCUS_URL_HOMOLOGACAO: `${focusUrl}/hml`,
       SMARTFLOW_FOCUS_URL_PRODUCAO: `${focusUrl}/prd`,
       FROTAK_PUSH_CRON_TOKEN: cronToken,
+      // Onda 5: o TMS confia na AC do simulador da ANTT e usa o identificador simulado (D55); o
+      // gerador simulado recusa qualquer endereco oficial da ANTT.
+      SMARTFLOW_ANTT_EXTRA_CA_FILE: files.serverCa,
+      SMARTFLOW_ANTT_ID_GENERATOR: "simulador",
     }),
     startApp("frotak-motorista", ports.motorista, {}),
   ];

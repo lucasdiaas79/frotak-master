@@ -11,11 +11,13 @@
 // ANTT (HTTPS com TLS mutuo; so aceita o A1 da AC de teste aceita): POST /pefServices/<Servico>
 //   ConsultarSituacaoTransportador  RNTRC 012345678: ETC ativa; 087654321: TAC; 011111111: 216
 //   ConsultarFrotaTransportador     placas da frota no RNTRC: FROTA_RNTRC abaixo
+//   Servicos do CIOT (Onda 5)       antt-ciot.mjs, com o controle em /__control/antt (HTTP)
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import { logDir, ports } from "./config.mjs";
+import { anttControl, anttDown, handleAnttCiot } from "./antt-ciot.mjs";
 import { certFiles } from "./certs.mjs";
 import { handleFocusCte } from "./focus-cte.mjs";
 
@@ -23,7 +25,22 @@ export const FOCUS_TOKENS = {
   homologacao: ["token-hml-valido", "token-hml-sem-mdfe"],
   producao: ["token-prd-valido"],
 };
-export const FROTA_RNTRC = ["SFA1A11", "SFB2B22", "SFC3C33", "SFD4D44", "SFR1E11", "SFR2E22"];
+// Onda 5: os conjuntos dos fretes do CIOT (SFD4D44, SFE5E55 e SFJ0J00 com as carretas). No SFI9I99
+// so o cavalo esta no RNTRC, de proposito: a carreta SFR9E99 fica de fora (regra B15).
+export const FROTA_RNTRC = [
+  "SFA1A11",
+  "SFB2B22",
+  "SFC3C33",
+  "SFD4D44",
+  "SFR1E11",
+  "SFR2E22",
+  "SFR4E44",
+  "SFE5E55",
+  "SFR5E55",
+  "SFJ0J00",
+  "SFR0E00",
+  "SFI9I99",
+];
 export const focusLog = path.join(logDir, "simulador-focus.jsonl");
 export const anttLog = path.join(logDir, "simulador-antt.jsonl");
 
@@ -59,6 +76,11 @@ function answerFocus(req, res, raw) {
       body = raw ? JSON.parse(raw) : null;
     } catch {
       body = null;
+    }
+    // Onda 5: controle do simulador da ANTT (o servidor da ANTT so atende com certificado).
+    if (url.pathname === "/__control/antt" || url.pathname.startsWith("/__control/antt/")) {
+      anttControl(req, res, url, body);
+      return;
     }
     const handled = handleFocusCte(req, res, {
       url,
@@ -151,14 +173,33 @@ function startAntt() {
         }
         const service = (req.url ?? "").replace(/^\/pefServices\//, "");
         const peer = req.socket.getPeerCertificate();
-        record(anttLog, {
+        const entry = {
           service,
           client: peer?.subject?.CN ?? null,
-          cnpj: body.CpfCnpjTransportador ?? null,
-          rntrc: body.RNTRCTransportador ?? null,
+          cnpj: body.CpfCnpjTransportador ?? body.CpfCnpjContratado ?? null,
+          rntrc: body.RNTRCTransportador ?? body.RNTRCContratado ?? null,
           plates: Array.isArray(body.Placas) ? body.Placas.length : null,
+          // CIOT: identificador (declaracao e consulta) ou o CIOT de 16 posicoes (os outros).
+          operation: body.IdOperacaoTransporte ?? body.CodigoIdentificacaoOperacao ?? null,
+          down: anttDown(),
+        };
+        if (req.method !== "POST") {
+          record(anttLog, entry);
+          return json(res, 405, { Codigo: ["405"], Mensagem: ["Use POST."] });
+        }
+        const ciot = handleAnttCiot(res, service, body, {
+          fleet: FROTA_RNTRC,
+          log: (extra) => record(anttLog, { ...entry, registered: true, ...extra }),
         });
-        if (req.method !== "POST") return json(res, 405, { Codigo: ["405"], Mensagem: ["Use POST."] });
+        if (ciot) {
+          record(anttLog, { ...entry, status: res.statusCode });
+          return;
+        }
+        record(anttLog, entry);
+        if (anttDown()) {
+          res.writeHead(503, { "Content-Type": "text/html" });
+          return res.end("<html><body>503 Service Unavailable</body></html>");
+        }
         if (service === "ConsultarSituacaoTransportador") return json(res, 200, situation(body));
         if (service === "ConsultarFrotaTransportador") {
           const answer = situation(body);

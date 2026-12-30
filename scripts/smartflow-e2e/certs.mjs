@@ -24,6 +24,9 @@ export const certFiles = {
   otherCnpj: path.join(certDir, "a1-outro-cnpj.pfx"),
   unregistered: path.join(certDir, "a1-nao-cadastrado.pfx"),
   notIcp: path.join(certDir, "a1-sem-icp.pfx"),
+  // Onda 5: o mesmo A1 valido em PEM ({cert, key, chain}), como o Central grava depois de abrir o
+  // PFX. O cenario do CIOT sela este conteudo com a chave do ambiente.
+  validPem: path.join(certDir, "a1-valido.json"),
   serverCa: path.join(certDir, "antt-servidor-ac.pem"),
   serverCert: path.join(certDir, "antt-servidor.pem"),
   serverKey: path.join(certDir, "antt-servidor.key"),
@@ -46,7 +49,13 @@ export function generateCertificates() {
   const write = (file, pair, ca) =>
     fs.writeFileSync(file, certs.toPfx(pair, [ca.cert], PFX_PASSWORD));
 
-  write(certFiles.valid, holder(acceptedCa, TENANT_CNPJ), acceptedCa);
+  const valid = holder(acceptedCa, TENANT_CNPJ);
+  write(certFiles.valid, valid, acceptedCa);
+  const validPem = certs.pem(valid);
+  fs.writeFileSync(
+    certFiles.validPem,
+    JSON.stringify({ cert: validPem.cert, key: validPem.key, chain: [certs.pem(acceptedCa).cert] }),
+  );
   write(
     certFiles.expired,
     holder(acceptedCa, TENANT_CNPJ, {

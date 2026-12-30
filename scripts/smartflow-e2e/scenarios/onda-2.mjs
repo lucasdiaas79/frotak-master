@@ -17,6 +17,7 @@ import path from "node:path";
 import { certFiles, PFX_PASSWORD } from "../certs.mjs";
 import { anttUrl, centralUrl, logDir, qaRoot } from "../config.mjs";
 import { sql, sqlValue } from "../lib.mjs";
+import { FROTA_RNTRC } from "../simulators.mjs";
 import { setup as setupOnda1 } from "./onda-1.mjs";
 import {
   attr,
@@ -661,7 +662,13 @@ export const scenarios = [
       t.check((await attr(details.locator("[data-antt-eligible]"), "data-antt-eligible")) === "true", "elegível");
       t.check((await attr(details.locator("[data-antt-kind]"), "data-antt-kind")) === "ETC", "categoria ETC");
       const fleet = await attr(details.locator("[data-antt-fleet]"), "data-antt-fleet");
-      t.check(/^6\/\d+$/.test(fleet ?? "") && Number(fleet.split("/")[1]) > 6, `frota própria conferida no RNTRC: ${fleet}`, fleet);
+      // Todas as placas da frota do RNTRC do simulador sao do cliente de teste; as outras ficam fora.
+      const [inside, total] = (fleet ?? "").split("/").map(Number);
+      t.check(
+        inside === FROTA_RNTRC.length && total > inside,
+        `frota própria conferida no RNTRC: ${fleet}`,
+        fleet,
+      );
       const warnings = await textOf(details.locator("[data-antt-warnings]"));
       t.check(warnings.includes("não aparecem no RNTRC da empresa"), "aviso das placas fora do RNTRC", warnings);
       await statusButton(page, "antt_ciot", "active").click();
