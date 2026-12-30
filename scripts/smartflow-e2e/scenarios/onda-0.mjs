@@ -37,6 +37,14 @@ export const scenarios = [
       await t.step("Gestão de Frota com a frota da Serra Fiscal");
       await t.goto("/gestao-frota");
       await t.visible(page.getByText("SFA1A11"), "cavalo próprio SFA1A11 na tela");
+      // Com o SmartFlow ligado (seed), o quadro separa Frota própria e Terceiros (demanda 01): o
+      // cavalo de terceiro fica na aba Terceiros. Sem o modulo, nao ha abas e ele ja esta na tela.
+      const thirdPartyTab = page.locator('[data-smartflow-segment="terceiros"]');
+      const hasTabs = await thirdPartyTab
+        .waitFor({ state: "visible", timeout: 15000 })
+        .then(() => true)
+        .catch(() => false);
+      if (hasTabs) await thirdPartyTab.click();
       await t.visible(page.getByText("TRC4D44"), "cavalo de terceiro TRC4D44 na tela");
       await page.waitForTimeout(800);
       await t.shot("gestao-frota");

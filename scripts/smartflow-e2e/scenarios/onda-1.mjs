@@ -976,14 +976,24 @@ export const scenarios = [
       await scrollToPanel(page);
 
       await t.step("Simulador Focus NF: nova tentativa, autorizada");
-      simulate("Simulador Focus NF", insertFiscal(plate, "cte", "processando", "CTE", 2, { replaces: 1 }));
+      // D46 (Onda 4): o reenvio de um CT-e rejeitado usa o mesmo documento e a mesma referencia,
+      // como smartflow_cte_begin faz; o banco recusa um segundo CT-e aberto no frete.
+      simulate(
+        "Simulador Focus NF",
+        updateFiscal(
+          plate,
+          "CTE",
+          1,
+          "status = 'processando', issued_at = clock_timestamp(), last_error_code = null, last_error_message = null, last_error_kind = null",
+        ),
+      );
       await reach("CTE_PROCESSANDO", "CT-e reenviado, processando");
       simulate(
         "Simulador Focus NF",
         updateFiscal(
           plate,
           "CTE",
-          2,
+          1,
           `status = 'autorizado', number = '1301', series = '1', access_key = ${key("57", 1301, "4")}, protocol = '135260000001301', authorized_at = clock_timestamp(), xml_storage_path = 'fixture/cte-1301.xml', pdf_storage_path = 'fixture/dacte-1301.pdf'`,
         ),
       );
@@ -1003,11 +1013,17 @@ export const scenarios = [
         ["Autorizado em", "data de autorização"],
         ["XML e PDF guardados", "XML e PDF"],
         ["Focus NF · homologação", "fornecedor e ambiente"],
-        ["2 tentativas", "tentativas"],
         ["Ref. CTE", "referência interna"],
       ]) {
         t.check(String(cteText).includes(needed), `frente CT-e: ${what}`, needed);
       }
+      t.check(
+        count(
+          `select count(*) from public.freight_fiscal_documents where freight_id = ${freightOf(plate)} and doc_type = 'cte';`,
+        ) === 1,
+        "banco: o reenvio usou o mesmo CT-e, sem documento novo (D46)",
+      );
+      t.check(eventCount(plate, "cte.processando") === 2, "banco: os dois envios do CT-e ficam no histórico");
       t.check(eventCount(plate, "cte.rejeitado") === 1, "banco: a rejeição continua no histórico depois da autorização");
       await shotPanel(t, page, "cte-autorizado-ciot-pendente");
 
@@ -1098,7 +1114,6 @@ export const scenarios = [
         "CT-e enviado para autorização",
         "CT-e rejeitado",
         "CT-e autorizado",
-        "Substitui o CT-e anterior.",
         "CIOT enviado à ANTT",
         "CIOT gerado",
         "MDF-e rejeitado",
@@ -1124,7 +1139,9 @@ export const scenarios = [
       await t.shot("timeline");
 
       const fiscal = count(`select count(*) from public.freight_fiscal_documents where freight_id = ${freightOf(plate)};`);
-      t.check(fiscal === 6, "banco: 6 documentos no frete certo (NF-e, 2 CT-e, CIOT, 2 MDF-e)", fiscal);
+      // O CT-e rejeitado e reenviado continua um documento so (D46); o MDF-e ainda segue o modelo de
+      // substituicao ate a Onda 6.
+      t.check(fiscal === 5, "banco: 5 documentos no frete certo (NF-e, CT-e, CIOT, 2 MDF-e)", fiscal);
       const duplicated = sqlValue(
         `select string_agg(column_name, ',') from information_schema.columns
          where table_schema = 'public' and table_name = 'freight_fiscal_documents'
