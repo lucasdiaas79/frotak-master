@@ -438,7 +438,7 @@ Rodada final de 2026-12-31, no código dos commits `dc342a2`, `02d64f6`, `bf0a1b
 | 43 (parte) | Linha do tempo do MDF-e: envio, aviso, consulta, rejeição, arquivos, cancelamento pedido e recusado, encerramento pendente, agendado, pedido, recusado e feito | e2e `tms-mdfe-emissao-aviso`, `tms-mdfe-cancelamento`, `tms-mdfe-encerramento` | e2e-sim | ✅ 2026-12-31 | `tms-mdfe-emissao-aviso/02-linha-do-tempo.png` |
 | 44 (parte) | Cada chamada à Focus com correlação, HTTP, tempo, resultado e o que foi e voltou | e2e `tms-mdfe-rejeicao`, `tms-mdfe-permissoes` | e2e-sim | ✅ 2026-12-31 | `tms-mdfe-permissoes/01-leitura.png` |
 | Base | O resto do banco e do TMS continua igual; as Ondas 0 a 5 passam de novo | `stack.sh test-sql`; regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-31 (Onda 0 2 de 2, Onda 1 7 de 7 com dois testes ajustados ao D71, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11; `verify-all --build` 19 de 19) | `sql.txt`, `regressao-onda-0.txt` a `regressao-onda-5.txt`, `verify-all.txt` |
-| U1 | Onda 6 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | __VPS_RESULT__ | `vps.txt` |
+| U1 | Onda 6 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-31 (`20261231-125147-5cb07bc`) | `vps.txt` |
 
 ### Observações do QA da Onda 6
 

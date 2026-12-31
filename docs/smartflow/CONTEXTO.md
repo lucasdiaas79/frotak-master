@@ -49,8 +49,8 @@ solicitado".
 | 3 | NF-e: receber, vincular, aprovar, reprovar | 08–10 | ✅ publicada |
 | 4 | CT-e: conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, carta | 11–19 | ✅ publicada |
 | 5 | CIOT: ANTT, piso, declaração, consulta, retificação, cancelamento, encerramento, contingência, manual | 20–29 | ✅ publicada (`83d44b7`) |
-| 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | 🟨 em andamento |
-| 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | ⬜ |
+| 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | ✅ publicada (`5cb07bc`) |
+| 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | 🟨 em andamento |
 | 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | ⬜ |
 
 ### Onda 6 · passo a passo
@@ -67,7 +67,19 @@ solicitado".
 | Decisões D66 em diante, plano, matriz | ✅ D66 a D73, plano e matriz |
 | Regressão das Ondas 0 a 5 | ✅ todas passam; dois testes da Onda 1 ajustados ao D71 |
 | `verify-all --build` | ✅ 19 de 19 |
-| Publicação na VPS com o módulo desligado | ⬜ |
+| Publicação na VPS com o módulo desligado | ✅ 2026-12-31, versão `20261231-125147-5cb07bc` (`onda-6/vps.txt`) |
+
+### Onda 7 · passo a passo
+
+| Passo | Situação |
+|---|---|
+| Migration `202612310002_smartflow_release.sql` e teste `supabase/tests/smartflow_release.sql` | ✅ passa no banco descartável recriado do zero |
+| Testes SQL das Ondas 5 e 6 que levam o caminhão direto para a Descarga: liberar a viagem por exceção, que é o caminho oficial fora do escopo deles | 🟨 em andamento |
+| TMS: domínio `release.ts`, `releaseRows.ts`, `supabaseSmartflowRelease.ts`, `application/release.ts`, porta, mensagens de erro, eventos da timeline, seção "Liberação da viagem" e diálogos | 🟨 arquivos no repositório; falta ligar no painel, no `container.ts` e nos eventos |
+| fleet-core e link do terceiro: texto do bloqueio quando a etapa não pode avançar | ⬜ |
+| App Motorista: pacote na etapa CT-e / MDF-e, abrir, confirmar e avançar | 🟨 escrito no rascunho, falta trazer |
+| Testes de unidade, E2E (`fixtures/onda-7.sql`, `scenarios/onda-7.mjs`) | ⬜ |
+| Decisões D74 a D77, plano, matriz, regressão, `verify-all --build`, commits, publicação | ⬜ |
 
 ## Onde estão as coisas
 
@@ -115,8 +127,8 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -All
 
 - O módulo `smartflow_docs` fica **desligado em todos os clientes reais**. Ligar ou desligar só
   com o dono pedindo.
-- Migration aplicada não se edita. Até a Onda 5 isso vale para `202612280001`, `0002`,
-  `202612290001` a `0003`, `202612300001` e `0002`.
+- Migration aplicada não se edita. Até a Onda 6 isso vale para `202612280001`, `0002`,
+  `202612290001` a `0003`, `202612300001`, `0002` e `202612310001`.
 - O banco local `frota-master` nunca é resetado. Só o `frotak-sf` é descartável.
 - O cliente `teste` é do dono: não serve para teste de falha. A homologação vai no cliente
   `homologacao`.

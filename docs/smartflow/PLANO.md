@@ -191,7 +191,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Regressão das Ondas 0 a 5 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11 · dois testes da Onda 1 ajustados à regra de um MDF-e aberto por frete (D71): a nova tentativa reaproveita o documento rejeitado em vez de criar outro · `onda-6/regressao-onda-0.txt` a `regressao-onda-5.txt` |
 | `verify-all --build` | ✅ 19 de 19 (`onda-6/verify-all.txt`) |
 | Commits | ✅ `dc342a2` (banco, domínio e servidor), `02d64f6` (rotas, telas e testes de unidade), `bf0a1b7` (banco do pagamento, D67), `b0e6d98` (E2E) |
-| Publicação na VPS com o módulo desligado (U1) | __VPS_ROW__ |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-31, versão `20261231-125147-5cb07bc`: migration 202612310001 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, zero MDF-e ou documento vencido; rotas `mdfe/{emit,consult,cancel,close}` recusando sem sessão (401) · `onda-6/vps.txt` |
 | A confirmar na homologação real da Focus NF (falta o token da empresa piloto) | veículo e motorista de terceiro (D69); tipo do emitente pelo CT-e (D66); componente 04 do pagamento (D68); textos e códigos reais da SEFAZ nas rejeições |
 
 ## Depende do cliente
