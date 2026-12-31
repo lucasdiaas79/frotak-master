@@ -108,7 +108,11 @@ function consultBody(cte, { withRef = true } = {}) {
 function deliver(cte) {
   if (state.webhook === "desligado") return;
   const hooks = state.hooks.filter(
-    (hook) => hook.environment === cte.environment && hook.token === cte.token && hook.cnpj === cte.cnpj,
+    (hook) =>
+      (hook.event === "cte" || !hook.event) &&
+      hook.environment === cte.environment &&
+      hook.token === cte.token &&
+      hook.cnpj === cte.cnpj,
   );
   for (const hook of hooks) {
     const target = new URL(hook.url);
@@ -415,6 +419,11 @@ export function handleFocusCte(req, res, { url, token, environment, accepted, bo
     }
   }
   return false;
+}
+
+/** Ganchos cadastrados em /v2/hooks (CT-e e MDF-e), para o simulador do MDF-e entregar o aviso. */
+export function focusHooks() {
+  return state.hooks;
 }
 
 export function focusCteState() {

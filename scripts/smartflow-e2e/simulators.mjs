@@ -20,6 +20,7 @@ import { logDir, ports } from "./config.mjs";
 import { anttControl, anttDown, handleAnttCiot } from "./antt-ciot.mjs";
 import { certFiles } from "./certs.mjs";
 import { handleFocusCte } from "./focus-cte.mjs";
+import { handleFocusMdfe, resetFocusMdfe } from "./focus-mdfe.mjs";
 
 export const FOCUS_TOKENS = {
   homologacao: ["token-hml-valido", "token-hml-sem-mdfe"],
@@ -82,13 +83,17 @@ function answerFocus(req, res, raw) {
       anttControl(req, res, url, body);
       return;
     }
-    const handled = handleFocusCte(req, res, {
+    // Onda 6: emissao, consulta, aviso, cancelamento, encerramento e arquivos do MDF-e.
+    if (url.pathname === "/__control/reset") resetFocusMdfe();
+    const focusInput = {
       url,
       token,
       environment: cteEnvironment,
       accepted: !!area && FOCUS_TOKENS[cteEnvironment].includes(token),
       body,
-    });
+    };
+    if (handleFocusMdfe(req, res, focusInput)) return;
+    const handled = handleFocusCte(req, res, focusInput);
     if (handled) return;
     const match = /^\/(hml|prd)\/v2\/(cte|mdfe)\/([A-Za-z0-9]+)$/.exec(url.pathname);
     const environment = match?.[1] === "prd" ? "producao" : "homologacao";

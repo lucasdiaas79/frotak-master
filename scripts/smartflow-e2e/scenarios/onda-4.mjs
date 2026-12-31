@@ -42,7 +42,7 @@ const freightOf = (plate) =>
   `(select current_freight_id from public.vehicles where plate = '${plate}')`;
 
 // Partes das NF-e: as mesmas dos cadastros (fixtures/onda-1.sql, onda-3.sql e onda-4.sql).
-const MINERADORA = {
+export const MINERADORA = {
   taxId: "44555666000181",
   name: "Mineradora Vale do Sul Ltda",
   municipalityCode: "3552205",
@@ -54,7 +54,7 @@ const MINERADORA = {
   postalCode: "18087000",
   stateRegistration: "798765432110",
 };
-const CERAMICA = {
+export const CERAMICA = {
   taxId: "77888999000181",
   name: "Ceramica Horizonte S.A.",
   municipalityCode: "3170206",
@@ -66,14 +66,14 @@ const CERAMICA = {
   postalCode: "38408100",
   stateRegistration: "0623456780012",
 };
-const PILAR = {
+export const PILAR = {
   taxId: "32165498000139",
   name: "Construtora Pilar Ltda",
   municipalityCode: "4106902",
   municipalityName: "Curitiba",
   uf: "PR",
 };
-const LITORAL = {
+export const LITORAL = {
   taxId: "96385274000115",
   name: "Distribuidora Litoral Ltda",
   municipalityCode: "3548500",
@@ -176,7 +176,7 @@ commit;`);
 }
 
 /** NF-e em XML no armazenamento, vinculada ao frete e aprovada na conferencia (Onda 3). */
-async function attachApprovedNfe(tenantId, operator, item) {
+export async function attachApprovedNfe(tenantId, operator, item) {
   const freightId = sqlValue(`select ${freightOf(item.plate)};`);
   const xml = buildNfeXml({
     uf: item.uf,
@@ -300,14 +300,14 @@ async function cteApi(email, action, body) {
 }
 
 /** Segredo do aviso do cliente, como o servidor do TMS calcula (HMAC da chave do servidor). */
-function webhookSecret(tenantId) {
+export function webhookSecret(tenantId) {
   return crypto
     .createHmac("sha256", Buffer.from(secretsKey, "base64"))
     .update(`frotak:focus-webhook:v1:${tenantId}`)
     .digest("base64url");
 }
 
-function webhookPost(tenantId, body, secret) {
+export function webhookPost(tenantId, body, secret) {
   return tmsRequest("sf-teste", "POST", `/api/smartflow/focus/webhook/${tenantId}`, {
     headers: secret === undefined ? {} : { "x-frotak-focus-token": secret },
     body,
