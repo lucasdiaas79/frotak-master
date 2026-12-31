@@ -1,0 +1,151 @@
+# SmartFlow documental · contexto da missão
+
+Arquivo de retomada. Quem pegar o trabalho (pessoa ou IA) começa por aqui, depois lê o
+[plano](PLANO.md). Atualizar este arquivo a cada passo concluído.
+
+## A missão
+
+Pedido do dono do produto, com as palavras dele:
+
+> "temos uma demanda enorme, que foi dividida em todas essas tarefas pelo meu p.o, eu acho que dá
+> umas 50 tarefas, e voce, é quem vai implementar tudo uma a uma. Precisammos garantir que todas
+> as tarefas sejam entregues por completa. E, no final, eu preciso que voce envie o link do
+> relatorio QA comprovando o teste completo do que foi solicitado, com gravações de telas, prints,
+> testes e2e, não temos margem para erro, e também não temos pressa."
+
+Em 2026-12-31: "faça os commits numa branch apartada, pra garantir que a gente não perca nada,
+nessa branch também faça o arquivo de contexto (...) prossiga até o final, até finalizar todas as
+missões, e por fim, envie o link do relatório completo com tudo que foi feito e tudo que foi
+solicitado".
+
+- São 46 demandas, cujo texto original está em [backlog-po.md](backlog-po.md).
+- Entregar uma demanda é cumprir os três critérios a seguir:
+  - todos os critérios de aceite estão cobertos por teste (SQL, unidade e E2E com vídeo e prints);
+  - a demanda está publicada na VPS com o módulo desligado;
+  - a linha dela está na [matriz de QA](qa/MATRIZ.md).
+- A entrega final é o link do relatório de QA, com tudo o que foi pedido e tudo o que foi feito.
+
+## Branch e commits
+
+- Todo o trabalho do SmartFlow vai na branch **`feat/smartflow-documental`**, que também fica
+  guardada no GitHub. A `main` local parou em `9a82e88`, o fim da Onda 5.
+- A `main` do GitHub só recebe o trabalho quando o dono pedir.
+- Os commits seguem os Conventional Commits:
+  - sem linha de coautoria;
+  - assunto e corpo sem acento;
+  - corpo em um parágrafo.
+- Nunca usar force push, amend ou rebase de commit já enviado, porque o repositório é ligado ao
+  Lovable.
+- Nunca entram no commit: o `video-erro.mp4` da raiz, arquivos de segredo (`.env`, `.env.deploy`,
+  `kong.json`, chave do `smartflow.env`) e as evidências de QA.
+
+## Missões (ondas)
+
+| Onda | Missão | Demandas | Situação |
+|---|---|---|---|
+| 0 | Preparação: módulo, permissões, banco descartável, simuladores, roteiro E2E | — | ✅ |
+| 1 | Base documental: estrutura de documentos, microstatus, coluna Documentação, abas por frota | 01–04 | ✅ publicada |
+| 2 | Configuração fiscal, Focus NF e ANTT por cliente, prontidão | 05–07 | ✅ publicada |
+| 3 | NF-e: receber, vincular, aprovar, reprovar | 08–10 | ✅ publicada |
+| 4 | CT-e: conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, carta | 11–19 | ✅ publicada |
+| 5 | CIOT: ANTT, piso, declaração, consulta, retificação, cancelamento, encerramento, contingência, manual | 20–29 | ✅ publicada (`83d44b7`) |
+| 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | 🟨 em andamento |
+| 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | ⬜ |
+| 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | ⬜ |
+
+### Onda 6 · passo a passo
+
+| Passo | Situação |
+|---|---|
+| Migration `202612310001_smartflow_mdfe.sql` e teste `supabase/tests/smartflow_mdfe.sql` | ✅ passa no banco descartável |
+| Domínio: `mdfeMapping.ts`, `mdfeFocus.ts`, `mdfe.ts` e os campos novos do rascunho em `draftCatalog.ts` | ✅ |
+| Servidor e navegador: `mdfeServer.ts`, `supabaseMdfeServer.ts`, `focusNfeHttp.ts`, `mdfe.ts`, `supabaseSmartflowMdfe.ts`, `mdfeRows.ts`, `container.ts` | ✅ |
+| Rotas: `/api/smartflow/mdfe/{emit,consult,cancel,close}`, aviso da Focus separado entre CT-e e MDF-e, MDF-e no agendador | ⬜ próximo |
+| Tela: seção MDF-e, conferência, cancelamento, encerramento, aviso ao arquivar o frete | ⬜ |
+| Testes de unidade (`test-smartflow-mdfe-module.ts`) | ⬜ |
+| E2E: simulador do MDF-e da Focus, `fixtures/onda-6.sql`, `scenarios/onda-6.mjs` | ⬜ |
+| Decisões D66 em diante, plano, matriz | ⬜ |
+| Regressão das Ondas 0 a 5, `verify-all --build`, commits, publicação na VPS | ⬜ |
+
+## Onde estão as coisas
+
+| O quê | Onde |
+|---|---|
+| Repositório | `C:\Users\vinic\Desktop\codes\frotak\frotak-master` (a pasta antiga `Desktop\frotak` não existe mais) |
+| Código do TMS | `frotak-tms/src/modules/smartflow-docs/{domain,application,infrastructure,api,ui}` |
+| Código do Central | `frotak-central/src/modules/smartflow-fiscal` |
+| Banco | `supabase/migrations/2026122800*` a `202612310001`, testes em `supabase/tests/smartflow_*.sql` |
+| Roteiro E2E | `scripts/smartflow-e2e/` (`stack.sh`, `serve.mjs`, `run.mjs`, simuladores, `fixtures/`, `scenarios/`) |
+| Evidências (fora do Git) | `C:\Users\vinic\Desktop\codes\frotak\smartflow-qa\onda-N\` (vídeos, prints, saídas) |
+| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5 |
+| Pesquisa | [Focus NF](pesquisa/focus-nfe.md), [ANTT/CIOT](pesquisa/antt-ciot.md), [MDF-e](pesquisa/mdfe-regras.md) |
+
+## Comandos
+
+```bash
+# testes de unidade do TMS (a partir de frotak-tms); arquivo novo entra no script test:modules
+npm run -s test:modules
+node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-smartflow-XXX.ts
+
+# lint e tipos (a partir de frotak-tms)
+node ./node_modules/prettier/bin/prettier.cjs --write <arquivos>
+node ./node_modules/eslint/bin/eslint.js --fix --rule 'prettier/prettier: ["error", {"endOfLine": "auto"}]' <arquivos>
+npx tsc --noEmit -p .
+
+# banco descartável frotak-sf (a partir da raiz)
+export SUPABASE_CLI="C:/Users/vinic/Desktop/codes/kinnor/node_modules/.bin/supabase.cmd"
+bash scripts/smartflow-e2e/stack.sh reset      # recria com todas as migrations
+bash scripts/smartflow-e2e/stack.sh sql ARQ    # aplica um arquivo
+bash scripts/smartflow-e2e/stack.sh test-sql   # roda supabase/tests
+
+# E2E (a partir da raiz): subir o servidor, esperar "[serve] pronto", rodar a onda
+node scripts/smartflow-e2e/serve.mjs --build
+node scripts/smartflow-e2e/run.mjs onda-N
+
+# verificação completa (sobrescreve frotak-tms/.output: parar o serve.mjs antes)
+node scripts/verify-all.mjs --build
+
+# publicação (depois do commit; usa git archive HEAD)
+powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -AllowDirty
+```
+
+## Regras que não podem ser quebradas
+
+- O módulo `smartflow_docs` fica **desligado em todos os clientes reais**. Ligar ou desligar só
+  com o dono pedindo.
+- Migration aplicada não se edita. Até a Onda 5 isso vale para `202612280001`, `0002`,
+  `202612290001` a `0003`, `202612300001` e `0002`.
+- O banco local `frota-master` nunca é resetado. Só o `frotak-sf` é descartável.
+- O cliente `teste` é do dono: não serve para teste de falha. A homologação vai no cliente
+  `homologacao`.
+- Não usar as contas do operador nem a do Samuel, e não cadastrar segundo fator nelas.
+- Senhas, tokens e certificados nunca vão para o repositório, os documentos ou a memória.
+- Não editar código por `node -e` ou heredoc com barra invertida.
+- Não mexer no AppArmor nem no kernel das VPS sem aprovação.
+- A `SMARTFLOW_SECRETS_KEY` não é trocada.
+- Visual do TMS: componentes de `src/components/frotak` e `src/components/ui`, verdes
+  `#44AD60`/`#237B3B`, cards de 25px, botões em pílula, claro, escuro e celular.
+- Clean architecture no TMS:
+  - `domain` é puro;
+  - `application` não importa supabase, infraestrutura nem tela;
+  - `ui` não importa supabase nem infraestrutura.
+
+## Depende do dono ou da empresa piloto
+
+| Item | Para quê |
+|---|---|
+| Empresa piloto com token de homologação da Focus NF e certificado A1 | CT-e e MDF-e reais (45) |
+| Acesso à homologação da ANTT, cadastro do certificado, liberação do IP da VPS de serviço, gerador oficial do identificador | CIOT real (45) |
+| Cliente `homologacao` no Central (precisa de conta da plataforma com segundo fator) | testes no servidor (U3) |
+| Tabela oficial do piso mínimo da ANTT | piso em produção (D57) |
+| Aprovação da correção definitiva do WireGuard com o kernel 7.3.0-23 | estabilidade das VPS |
+| Escolha do primeiro cliente a ligar | ativação controlada (46) |
+
+## Como retomar
+
+1. Fazer `git switch feat/smartflow-documental` e `git status`.
+2. Ler a tabela "Onda N · passo a passo" acima e pegar o primeiro ⬜.
+3. Seguir o roteiro "Como cada onda é entregue" do [plano](PLANO.md).
+4. Ao fim de cada passo:
+   - atualizar a tabela;
+   - fazer o commit na branch e enviar ao GitHub (`git push`).
