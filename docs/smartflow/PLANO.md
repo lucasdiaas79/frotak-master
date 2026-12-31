@@ -75,14 +75,14 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 34 | Armazenar e visualizar MDF-e | 6 | 33 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-emissao-aviso` |
 | 35 | Cancelar MDF-e | 6 | 34 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-cancelamento` (D72) |
 | 36 | Encerrar MDF-e | 6 | 34 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-encerramento`, `tms-mdfe-arquivar` (D73) |
-| 37 | Pacote documental da viagem | 7 | 17, 24, 34 | ⬜ | |
-| 38 | App Motorista: entrega e confirmação | 7 | 37 | ⬜ | |
-| 39 | Regra de liberação da viagem | 7 | 03, 17, 24, 34 | ⬜ | |
-| 40 | Conciliação manual | 7 | 03, 43 | ⬜ | |
+| 37 | Pacote documental da viagem | 7 | 17, 24, 34 | ✅ | `08dcef3`, `525a323` · `onda-7/tms-pacote-envio`, `tms-entrega-sem-app` (D74) |
+| 38 | App Motorista: entrega e confirmação | 7 | 37 | ✅ | `08dcef3`, `525a323` · `onda-7/app-motorista-pacote`, `tms-entrega-sem-app` (D75, D16) |
+| 39 | Regra de liberação da viagem | 7 | 03, 17, 24, 34 | ✅ | `08dcef3`, `373fe26` · `onda-7/tms-liberacao-bloqueio`, `app-motorista-pacote`, `tms-entrega-sem-app` (D76, D14) |
+| 40 | Conciliação manual | 7 | 03, 43 | ✅ | `08dcef3` · `onda-7/tms-conciliacao` (D77, D15) |
 | 41 | Frete em grupo | 8 | 01–40 | ⬜ | |
 | 42 | Tiro longo | 8 | 01–40 | ⬜ | |
-| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; na Onda 4 (`12b469a`), envio, aviso, consulta, autorização, arquivos guardados, rejeição, cancelamento (pedido, recusado, sem resposta) e carta de correção (pedida, autorizada, recusada) do CT-e; na Onda 5 (`bde09ec`), validação na ANTT, declaração, aviso ao transportador, ANTT indisponível, contingência, consulta pedida, retificação, cancelamento e encerramento do CIOT, e o CIOT registrado à mão; MDF-e na Onda 6 |
-| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; na Onda 4 (`12b469a`), cada chamada do CT-e à Focus (aviso, emissão, consulta, cancelamento, carta) com correlação, HTTP, tempo, resultado e o que foi e voltou, sem token nem segredo; na Onda 5 (`bde09ec`), cada chamada à ANTT (validação, declaração, consulta, retificação, cancelamento, encerramento) com correlação, HTTP, tempo e o que foi e voltou, com a conta bancária mascarada; MDF-e, métricas e alertas nas Ondas 6 a 8 |
+| 43 | Timeline documental completa | 1 → 8 | 04 | 🟨 | base na Onda 1 (`0b0d3e5`): eventos imutáveis, autor, antes e depois; na Onda 3 (`e3a4d88`), NF-e anexada, aprovada com os avisos confirmados, reprovada com motivo, removida, chave informada e cada troca nos dados dos documentos; na Onda 4 (`12b469a`), envio, aviso, consulta, autorização, arquivos guardados, rejeição, cancelamento (pedido, recusado, sem resposta) e carta de correção (pedida, autorizada, recusada) do CT-e; na Onda 5 (`bde09ec`), validação na ANTT, declaração, aviso ao transportador, ANTT indisponível, contingência, consulta pedida, retificação, cancelamento e encerramento do CIOT, e o CIOT registrado à mão; na Onda 6 (`dc342a2`), envio, aviso, consulta, rejeição, arquivos, cancelamento e encerramento do MDF-e; na Onda 7 (`08dcef3`), pacote enviado, substituído, visto e entregue, confirmação do motorista, viagem liberada, exceção autorizada e usada, e conciliação manual |
+| 44 | Logs e monitoramento das integrações | 2 → 8 | 05, 06 | 🟨 | base na Onda 1 (`0b0d3e5`): tentativa com correlation id, erro de negócio separado do técnico; na Onda 2 (`41c7e79`), tokens e certificados fora dos logs e da auditoria, e cada teste de conexão auditado; na Onda 4 (`12b469a`), cada chamada do CT-e à Focus (aviso, emissão, consulta, cancelamento, carta) com correlação, HTTP, tempo, resultado e o que foi e voltou, sem token nem segredo; na Onda 5 (`bde09ec`), cada chamada à ANTT (validação, declaração, consulta, retificação, cancelamento, encerramento) com correlação, HTTP, tempo e o que foi e voltou, com a conta bancária mascarada; na Onda 6 (`dc342a2`), cada chamada do MDF-e à Focus com correlação, HTTP, tempo e resultado; métricas e alertas na Onda 8 |
 | 45 | Homologação ponta a ponta | 8 | 01–44 | ⬜ | |
 | 46 | Ativação controlada em produção | 8 | 45 | ⬜ | |
 
@@ -193,6 +193,23 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Commits | ✅ `dc342a2` (banco, domínio e servidor), `02d64f6` (rotas, telas e testes de unidade), `bf0a1b7` (banco do pagamento, D67), `b0e6d98` (E2E) |
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-31, versão `20261231-125147-5cb07bc`: migration 202612310001 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, zero MDF-e ou documento vencido; rotas `mdfe/{emit,consult,cancel,close}` recusando sem sessão (401) · `onda-6/vps.txt` |
 | A confirmar na homologação real da Focus NF (falta o token da empresa piloto) | veículo e motorista de terceiro (D69); tipo do emitente pelo CT-e (D66); componente 04 do pagamento (D68); textos e códigos reais da SEFAZ nas rejeições |
+
+## Onda 7 · liberação da viagem
+
+| Item | Situação |
+|---|---|
+| Banco: pacote documental montado pelo banco em versões, com a impressão dos itens (D74); canal App Motorista ou expedição; confirmação na versão vigente, recusada em pacote substituído ou desatualizado (D75); entrega registrada pela expedição (D16); regra de liberação no gatilho do veículo para o quadro, o app, o link do terceiro e a troca de status, com a exceção de dona e administrador por 4 horas e uma vez (D76); conciliação manual imutável, sem fabricar documento oficial (D77); leitura para a tela e para o app | ✅ `202612310002`, `supabase/tests/smartflow_release.sql` (§1 a §10) |
+| Domínio: pacote, liberação, exceção, entrega, conciliação, mensagens de cada pendência e eventos da timeline (`release.ts`, `errors.ts`, `events.ts`) | ✅ `frotak-tms/src/modules/smartflow-docs/domain` |
+| TMS: seção "Liberação da viagem" no detalhe do frete (situação, pendências, pacote com versões e arquivos, envio, entrega, exceção, conciliação manual), bloqueio explicado no quadro de fretes, movimentação manual aceitando o CT-e do SmartFlow, link do terceiro com o motivo | ✅ `frotak-tms/src/modules/smartflow-docs/{application,infrastructure,ui}`, `fleet-core`, `server/lib/driver-link.ts` |
+| App Motorista: pacote na etapa CT-e / MDF-e, abrir os PDFs sem sair do app, aviso de pacote desatualizado, confirmar o recebimento e seguir viagem | ✅ `frotak-motorista/src/{components/app,hooks,lib}` |
+| Testes SQL das Ondas 5 e 6 que levam o caminhão para a Descarga: passam pela exceção, que é o caminho oficial fora do escopo deles | ✅ `smartflow_ciot.sql`, `smartflow_mdfe.sql` |
+| Testes de unidade | ✅ 297 de 297, com os 17 de `test-smartflow-release-module.ts` |
+| E2E com vídeo e prints (pacote e versões, App Motorista, pacote desatualizado, bloqueio e exceção, link do terceiro, entrega sem o app, conciliação, permissões, isolamento do motorista, módulo desligado, celular e tema escuro) | ✅ 7 cenários, 303 verificações, `smartflow-qa/onda-7` |
+| Regressão das Ondas 0 a 6 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11, Onda 6 11 de 11 · os cenários das Ondas 1, 5 e 6 que levam o caminhão para a Descarga passam pela exceção (D76, `373fe26`) · `onda-7/regressao-onda-0.txt` a `regressao-onda-6.txt` |
+| `verify-all --build` | ✅ 19 de 19 (`onda-7/verify-all.txt`) |
+| Commits | `08dcef3` (banco, domínio, telas, app e testes), `373fe26` (movimentação manual e E2E das ondas anteriores), `525a323` (pacote desatualizado e abertura dos PDFs no app), `c946761` (E2E) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-31, versão `20261231-153630-c946761`: migration 202612310002 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, o gatilho da liberação e as 8 funções novas presentes, zero documento; rotas do SmartFlow recusando sem sessão (401), TMS, App Motorista e link do terceiro respondendo (200) · `onda-7/vps.txt` |
+| Para a ativação (46) | fretes que já estão em Documentação com o CT-e do fluxo antigo ficam segurados até o pacote sair ou a exceção ser autorizada; o roteiro da ativação precisa tratar esses fretes |
 
 ## Depende do cliente
 

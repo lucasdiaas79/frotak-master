@@ -53,7 +53,7 @@ evidências, os caminhos partem de `onda-1/`.
 | 02 | Cards existentes continuam corretamente posicionados | unit "perfil Documentação: cada destino manual cai em uma coluna só", "quadro clássico continua igual sem o SmartFlow"; e2e `coluna-documentacao` | unit, e2e-sim | ✅ 2026-12-28 | `coluna-documentacao/01-desligado-quadro.png`, `04-ligado-quadro.png` |
 | 02 | Microstatus no card e no detalhe | e2e `coluna-documentacao`, `documentos-fiscais-e-erros` | e2e-sim | ✅ 2026-12-28 | `coluna-documentacao/05-ligado-card.png`, `06-ligado-detalhe.png` |
 | 02 | Histórico anterior preservado (a nota já enviada entra como NF-e) | sql §2, §9, §13; e2e `coluna-documentacao` | sql, e2e-sim | ✅ 2026-12-28 | `coluna-documentacao/06-ligado-detalhe.png` |
-| 02 | Passo 4 do fluxo: liberar o avanço depois dos documentos obrigatórios | demanda 39 (D14) | — | ⬜ Onda 7 | — |
+| 02 | Passo 4 do fluxo: liberar o avanço depois dos documentos obrigatórios | demanda 39 (D14, D76): unit "quadro de fretes: o bloqueio da liberacao vira texto para a expedicao"; sql `smartflow_release.sql` §2, §5, §6; e2e `onda-7/tms-liberacao-bloqueio` | unit, sql, e2e-sim | ✅ 2026-12-31 (Onda 7) | `../onda-7/tms-liberacao-bloqueio/01-arrastar-bloqueado.png` |
 | 03 | Cada ação atualiza o microstatus correto (os 17 do backlog, mais "Aguardando NF-e" e "CIOT processando", D20) | unit "microstatus: catalogo igual ao check da migration 202612280002", "microstatus: todo codigo que o banco calcula tem rotulo, tom e dica"; sql §4, §6, §7; e2e `microstatus-nfe-pela-tela`, `documentos-fiscais-e-erros` | unit, sql, e2e-sim | ✅ 2026-12-28 | `microstatus-nfe-pela-tela/01` a `07`, `documentos-fiscais-e-erros/01` a `11` |
 | 03 | Erros não movem o card para a próxima macroetapa | sql §7; e2e `microstatus-nfe-pela-tela`, `documentos-fiscais-e-erros` | sql, e2e-sim | ✅ 2026-12-28 | `microstatus-nfe-pela-tela/04-card-nfe-reprovada.png`, `documentos-fiscais-e-erros/03-card-cte-rejeitado.png` |
 | 03 | Histórico registra as mudanças, com antes, depois e autor | sql §8; e2e `microstatus-nfe-pela-tela` | sql, e2e-sim | ✅ 2026-12-28 | `microstatus-nfe-pela-tela/05-nfe-substituida.png`, `06-nfe-aprovada-cte-pendente.png` |
@@ -453,3 +453,66 @@ Rodada final de 2026-12-31, no código dos commits `dc342a2`, `02d64f6`, `bf0a1b
 - O roteiro E2E esperava o CEP como pendência, um espaço depois de "Número:" no cartão e a
   consulta adiantada antes da SEFAZ do simulador responder; eram erros do teste, corrigidos sem
   mudar o produto.
+
+## Onda 7 · liberação da viagem (demandas 37 a 40, parte de 43 e 44)
+
+Rodada final de 2026-12-31, no código dos commits `08dcef3`, `373fe26`, `525a323` e
+`c946761`:
+
+- TMS, `npm run test:modules`: 297 de 297, com os 17 de `test-smartflow-release-module.ts`
+  (`onda-7/unit.txt`).
+- `stack.sh test-sql`: `smartflow_release.sql` inteiro (§1 a §10), e os testes do CIOT e do MDF-e
+  passando pela exceção antes da Descarga; a única falha continua a de
+  `financial_foundation_phase1.sql`, alheia ao SmartFlow (`onda-7/sql.txt`).
+- E2E: 7 de 7 cenários, 303 verificações e nenhuma falha (`onda-7/summary.json`, `run.txt`), com o
+  TMS, o App Motorista e o link do terceiro abertos ao mesmo tempo, cada um com o seu vídeo.
+
+Os caminhos das evidências partem de `onda-7/`. Os critérios de aceite escritos no backlog
+aparecem em negrito; as outras linhas são as regras de negócio e as decisões de cada demanda.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 37 | O pacote só sai com a NF-e aprovada e o CT-e, o CIOT e o MDF-e exigidos concluídos, com o DACTE e o DAMDFE guardados; antes disso a tela diz o que falta | unit "packageView: sem documentos, pronto, enviado, visto, confirmado e desatualizado"; sql §2, §3; e2e `tms-pacote-envio` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-pacote-envio/01-pacote-aguarda-mdfe.png` |
+| 37 | **Apenas documentos da viagem correta são incluídos**: só os vigentes do próprio frete, na ordem DACTE, DAMDFE, CIOT (com o aviso da ANTT), NF-e aprovadas e anexos da operação; canhoto, comprovante e recibo ficam de fora | sql §3; e2e `tms-pacote-envio` | sql, e2e-sim | ✅ 2026-12-31 | `tms-pacote-envio/02-pacote-pronto.png` |
+| 37 | **Pacote acessível no detalhe do frete**: seção "Liberação da viagem" com cada item abrindo o PDF por link assinado; o CIOT da IPEF mostra a instituição | e2e `tms-pacote-envio`, `tms-entrega-sem-app` | e2e-sim | ✅ 2026-12-31 | `tms-pacote-envio/04-pacote-enviado-v1.png`, `tms-entrega-sem-app/01-terceiro-pacote-pronto.png` |
+| 37 | **Envio fica registrado**: versão, quem enviou, quando, canal (App Motorista ou expedição) e itens; evento na timeline; o frete passa para "CT-e enviado, aguardando motorista" | unit "enviar pacote: observacao longa nao chega ao banco e erro do banco vira texto", "timeline: eventos do pacote, da liberacao e da conciliacao"; sql §3; e2e `tms-pacote-envio`, `tms-entrega-sem-app` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-pacote-envio/03-pacote-enviar.png`, `04-pacote-enviado-v1.png` |
+| 37 (D74) | Documento que entra, sai ou troca de arquivo deixa o pacote desatualizado; reenviar sem mudança é recusado; a versão nova substitui a anterior, que fica guardada | unit "packageView: ..."; sql §3, §4; e2e `tms-pacote-envio`, `app-motorista-pacote` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-pacote-envio/05-pacote-desatualizado.png`, `06-pacote-v2-e-anterior.png` |
+| 38 | **Motorista consegue visualizar arquivos**: o App Motorista mostra o pacote na etapa CT-e / MDF-e, com a observação e o aviso da ANTT, e abre o DACTE e o DAMDFE em PDF sem sair do app | sql §4; e2e `app-motorista-pacote` | sql, e2e-sim | ✅ 2026-12-31 | `app-motorista-pacote/01-app-pacote-v2.png`, `02-app-documentos-abertos.png` |
+| 38 | Somente documentos da operação ativa, com autenticação: outro motorista não lê o pacote nem os arquivos (a leitura do armazenamento é por pasta do frete) | sql §4; e2e `permissoes-e-desligado` | sql, e2e-sim | ✅ 2026-12-31 | `permissoes-e-desligado/03-app-aguardando-pacote.png` |
+| 38 | **Expedição consegue saber que foram disponibilizados**: "Pacote visto", quantos arquivos o motorista abriu e o horário de cada abertura (timestamp) | unit "packageView: ..."; sql §4; e2e `app-motorista-pacote` | unit, sql, e2e-sim | ✅ 2026-12-31 | `app-motorista-pacote/03-tms-pacote-visto.png` |
+| 38 | **Confirmação atualiza o SmartFlow quando exigida**: grava o horário e a versão, leva a viagem para Em rota e libera pela regra, com a origem App Motorista | sql §4; e2e `app-motorista-pacote` | sql, e2e-sim | ✅ 2026-12-31 | `app-motorista-pacote/06-app-em-rota.png`, `07-tms-viagem-liberada.png` |
+| 38 (D75) | Pacote desatualizado não aceita confirmação: o app avisa no topo, desliga o botão e o banco recusa (`SMARTFLOW_PACKAGE_OUTDATED`); a versão nova chega sozinha (consulta a cada 10 segundos) | unit "mensagens da Onda 7 e o bloqueio da liberacao"; sql §4; e2e `app-motorista-pacote` | unit, sql, e2e-sim | ✅ 2026-12-31 | `app-motorista-pacote/04-app-pacote-desatualizado.png`, `05-app-pacote-v3.png` |
+| 38 (D16) | Sem o App Motorista: a expedição registra a entrega com o canal, a data (nunca no futuro) e como o motorista confirmou; vale como confirmação e não se registra duas vezes | unit "deliveryProblem e overrideProblem conferem antes de chamar o banco", "registrar entrega e excecao conferem antes e mandam o que o banco espera"; sql §7; e2e `tms-entrega-sem-app` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-entrega-sem-app/03-registrar-entrega.png`, `04-entrega-registrada.png` |
+| 39 | **Card não avança indevidamente**: o gatilho do veículo segura Em rota para entrega, Chegou ao destinatário e Descarga concluída vindos do quadro, do App Motorista, do link do terceiro e da troca de status | sql §2, §5, §6; e2e `tms-liberacao-bloqueio`, `app-motorista-pacote`, `tms-entrega-sem-app` | sql, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/01-arrastar-bloqueado.png`, `tms-entrega-sem-app/02-link-terceiro-recusado.png` |
+| 39 | **Usuário visualiza exatamente o motivo**: cada pendência com a sua mensagem; o quadro avisa "Viagem não liberada pelo SmartFlow. ..."; o App Motorista e o link do terceiro mostram o mesmo motivo | unit "quadro de fretes: o bloqueio da liberacao vira texto para a expedicao", "releaseView: bloqueada, pronta, liberada e liberada por excecao"; e2e `tms-liberacao-bloqueio`, `app-motorista-pacote`, `tms-entrega-sem-app` | unit, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/01-arrastar-bloqueado.png`, `tms-entrega-sem-app/02-link-terceiro-recusado.png` |
+| 39 | Regras: CT-e, CIOT ou MDF-e ausente, em processamento ou rejeitado bloqueia; MDF-e encerrado bloqueia; NF-e pendente, em conferência ou reprovada bloqueia; pacote não enviado, desatualizado ou sem confirmação bloqueia; CIOT em contingência é só aviso | unit "releaseView: ..."; sql §2, §4, §6 | unit, sql | ✅ 2026-12-31 | `sql.txt`, `unit.txt` |
+| 39 | **Exceção exige permissão e motivo**: só dona e administrador, com motivo de 15 a 500 caracteres e a ciência; operador e gestor não veem o botão e o banco recusa | unit "deliveryProblem e overrideProblem conferem antes de chamar o banco", "tripActions: enviar, reenviar, registrar entrega, excecao e conciliacao"; sql §6; e2e `tms-liberacao-bloqueio` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/02-operador-sem-excecao.png`, `03-dona-autoriza-excecao.png` |
+| 39 (D76) | A exceção vale 4 horas, uma vez, e só para as pendências daquele momento; a saída fica "liberada com exceção", com quem autorizou e a origem na timeline | unit "excecao cobre so as pendencias da autorizacao"; sql §6; e2e `tms-liberacao-bloqueio` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/04-excecao-autorizada.png`, `05-liberada-com-excecao.png` |
+| 39 | Voltar da Descarga para uma etapa da viagem tira a liberação, e a nova saída passa de novo pela regra | sql §5; e2e `tms-liberacao-bloqueio` | sql, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/06-bloqueada-de-novo.png` |
+| 39 (D14) | Movimentação manual com o SmartFlow ligado: o CT-e emitido ou dispensado pelo SmartFlow vale como o anexo do CT-e | unit "movimentacao manual com o SmartFlow: o CT-e emitido ou dispensado vale como o anexo"; e2e `tms-entrega-sem-app` | unit, e2e-sim | ✅ 2026-12-31 | `tms-entrega-sem-app/05-terceiro-liberado.png` |
+| 40 | Usuário abre a conciliação, escolhe a microetapa e informa a fonte, a data e a hora (nunca no futuro nem antes do frete) e o motivo; a tela só oferece as microetapas possíveis | unit "reconcileProblem: fonte, data, motivo, mudanca real e anexo para dispensar documento oficial"; sql §8; e2e `tms-conciliacao` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-conciliacao/01-conciliar-dispensa-mdfe.png` |
+| 40 | Anexa documentos quando necessário: dispensar CT-e, CIOT ou MDF-e pede o comprovante, guardado na pasta do frete; o anexo some se o banco recusar | unit "conciliacao: sobe o anexo, chama o banco e apaga o anexo se o banco recusar", "reconciliationChange e o caminho do anexo da conciliacao"; sql §8; e2e `tms-conciliacao` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tms-conciliacao/02-conciliacao-registrada.png` |
+| 40 | **Alteração fica auditada** e **o histórico mostra o estado anterior e o novo**, com a fonte, o motivo, quem registrou e quando; o registro não pode ser alterado nem apagado | sql §8; e2e `tms-conciliacao` | sql, e2e-sim | ✅ 2026-12-31 | `tms-conciliacao/02-conciliacao-registrada.png`, `03-motorista-confirmou-por-telefone.png` |
+| 40 | **Documentos oficiais continuam dependendo das integrações**: conciliar CT-e, CIOT, MDF-e ou NF-e é recusado pelo banco; a divergência pede uma consulta à integração e o status não muda | sql §8; e2e `tms-conciliacao` | sql, e2e-sim | ✅ 2026-12-31 | `tms-conciliacao/04-conciliar-consulta-cte.png`, `05-divergencia-consultada.png` |
+| 40 | A confirmação do motorista por telefone entra como conciliação e vale para a liberação | sql §8; e2e `tms-conciliacao` | sql, e2e-sim | ✅ 2026-12-31 | `tms-conciliacao/03-motorista-confirmou-por-telefone.png` |
+| 37 a 40 | Permissões na tela e no banco: leitura acompanha sem agir; operador envia, registra a entrega e não autoriza exceção nem concilia; gestor concilia e não autoriza exceção | sql §1, §6, §8; e2e `permissoes-e-desligado`, `tms-liberacao-bloqueio` | sql, e2e-sim | ✅ 2026-12-31 | `permissoes-e-desligado/01-leitura-sem-acoes.png`, `02-operador-acoes.png` |
+| D2 | Com o módulo desligado: a seção some, o App Motorista volta ao fluxo antigo, a regra não age e as funções recusam | sql §1; e2e `permissoes-e-desligado` | sql, e2e-sim | ✅ 2026-12-31 | `permissoes-e-desligado/04-tms-desligado.png`, `05-app-desligado.png` |
+| Visual | Liberação, pacote, exceção e conciliações no celular de 390px e no tema escuro, sem rolagem lateral; App Motorista no tema escuro | e2e `celular-e-tema-escuro` | e2e-sim | ✅ 2026-12-31 | `celular-e-tema-escuro/01-celular-liberacao.png` a `05-app-escuro-pacote.png` |
+| 43 (parte) | Linha do tempo: pacote enviado, substituído, visto, entregue; motorista confirmou; viagem liberada, exceção autorizada, liberada com exceção; conciliação registrada | unit "timeline: eventos do pacote, da liberacao e da conciliacao"; e2e `tms-pacote-envio`, `app-motorista-pacote`, `tms-liberacao-bloqueio`, `tms-entrega-sem-app` | unit, e2e-sim | ✅ 2026-12-31 | `tms-liberacao-bloqueio/05-liberada-com-excecao.png` |
+| Base | O resto do banco e do TMS continua igual; as Ondas 0 a 6 passam de novo com a regra de liberação | `stack.sh test-sql`; regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-31 (Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11, Onda 6 11 de 11; os cenários das Ondas 1, 5 e 6 que levam o caminhão para a Descarga passam pela exceção, D76; `verify-all --build` 19 de 19) | `sql.txt`, `regressao-onda-0.txt` a `regressao-onda-6.txt`, `verify-all.txt` |
+| U1 | Onda 7 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-31 (`20261231-153630-c946761`) | `vps.txt` |
+
+### Observações do QA da Onda 7
+
+- A revisão das telas gravadas achou e corrigiu dois defeitos antes da publicação:
+  - o app aceitava confirmar a versão 2 já desatualizada e mostrava "Recebido" enquanto a viagem
+    continuava segurada. Agora o banco recusa (`SMARTFLOW_PACKAGE_OUTDATED`), e o app avisa no
+    topo do pacote e desliga o botão (D75);
+  - ao abrir um documento no App Motorista o próprio app saía para o PDF, porque `window.open`
+    com `noopener` sempre devolve vazio. Agora a aba nova abre sem vínculo com o app.
+- O mesmo defeito do `noopener` existe nas telas antigas do App Motorista, fora do SmartFlow
+  (`DocsScreen.tsx` e `TripScreen.tsx`, na abertura de documentos do motorista). Não foi mexido;
+  fica para o dono decidir.
+- Com o SmartFlow ligado, fretes que já estão em Documentação com o CT-e do fluxo antigo ficam
+  segurados pela regra até o pacote sair ou a exceção ser autorizada. Isso precisa entrar no
+  roteiro da ativação controlada (demanda 46).

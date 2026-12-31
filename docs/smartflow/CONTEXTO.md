@@ -50,7 +50,7 @@ solicitado".
 | 4 | CT-e: conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, carta | 11–19 | ✅ publicada |
 | 5 | CIOT: ANTT, piso, declaração, consulta, retificação, cancelamento, encerramento, contingência, manual | 20–29 | ✅ publicada (`83d44b7`) |
 | 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | ✅ publicada (`5cb07bc`) |
-| 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | 🟨 em andamento |
+| 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | ✅ publicada (`c946761`) |
 | 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | ⬜ |
 
 ### Onda 6 · passo a passo
@@ -74,12 +74,19 @@ solicitado".
 | Passo | Situação |
 |---|---|
 | Migration `202612310002_smartflow_release.sql` e teste `supabase/tests/smartflow_release.sql` | ✅ passa no banco descartável recriado do zero |
-| Testes SQL das Ondas 5 e 6 que levam o caminhão direto para a Descarga: liberar a viagem por exceção, que é o caminho oficial fora do escopo deles | 🟨 em andamento |
-| TMS: domínio `release.ts`, `releaseRows.ts`, `supabaseSmartflowRelease.ts`, `application/release.ts`, porta, mensagens de erro, eventos da timeline, seção "Liberação da viagem" e diálogos | 🟨 arquivos no repositório; falta ligar no painel, no `container.ts` e nos eventos |
-| fleet-core e link do terceiro: texto do bloqueio quando a etapa não pode avançar | ⬜ |
-| App Motorista: pacote na etapa CT-e / MDF-e, abrir, confirmar e avançar | 🟨 escrito no rascunho, falta trazer |
-| Testes de unidade, E2E (`fixtures/onda-7.sql`, `scenarios/onda-7.mjs`) | ⬜ |
-| Decisões D74 a D77, plano, matriz, regressão, `verify-all --build`, commits, publicação | ⬜ |
+| Testes SQL das Ondas 5 e 6 que levam o caminhão direto para a Descarga: liberar a viagem por exceção, que é o caminho oficial fora do escopo deles | ✅ |
+| TMS: domínio `release.ts`, `releaseRows.ts`, `supabaseSmartflowRelease.ts`, `application/release.ts`, porta, mensagens de erro, eventos da timeline, seção "Liberação da viagem" e diálogos | ✅ `08dcef3` |
+| fleet-core e link do terceiro: texto do bloqueio quando a etapa não pode avançar; movimentação manual aceita o CT-e do SmartFlow | ✅ `08dcef3`, `373fe26` |
+| App Motorista: pacote na etapa CT-e / MDF-e, abrir, confirmar e avançar; pacote desatualizado não confirma | ✅ `08dcef3`, `525a323` |
+| Testes de unidade (17 novos, 297 no total) e E2E (`scenarios/onda-7.mjs`, sem fixture própria: o setup grava os PDFs e liga o App Motorista) | ✅ E2E 7 de 7, 303 verificações (`c946761`) |
+| Decisões D74 a D77, plano e matriz | ✅ |
+| Regressão das Ondas 0 a 6 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11, Onda 6 11 de 11 |
+| `verify-all --build`, commit do E2E, publicação na VPS com o módulo desligado | ✅ 19 de 19; `c946761`; versão `20261231-153630-c946761` (`onda-7/vps.txt`) |
+
+O computador desligou sozinho duas vezes em 2026-12-31 (14:09 e 14:57, evento 41 do Windows,
+sem tela azul) no meio da regressão, e o Docker voltou vazio. Se a regressão parar com
+"failed to connect to the docker API", abrir o Docker Desktop, subir o `serve.mjs` de novo e rodar
+a onda que faltou: o setup de cada onda recria o banco descartável.
 
 ## Onde estão as coisas
 
@@ -88,10 +95,10 @@ solicitado".
 | Repositório | `C:\Users\vinic\Desktop\codes\frotak\frotak-master` (a pasta antiga `Desktop\frotak` não existe mais) |
 | Código do TMS | `frotak-tms/src/modules/smartflow-docs/{domain,application,infrastructure,api,ui}` |
 | Código do Central | `frotak-central/src/modules/smartflow-fiscal` |
-| Banco | `supabase/migrations/2026122800*` a `202612310001`, testes em `supabase/tests/smartflow_*.sql` |
+| Banco | `supabase/migrations/2026122800*` a `202612310002`, testes em `supabase/tests/smartflow_*.sql` |
 | Roteiro E2E | `scripts/smartflow-e2e/` (`stack.sh`, `serve.mjs`, `run.mjs`, simuladores, `fixtures/`, `scenarios/`) |
 | Evidências (fora do Git) | `C:\Users\vinic\Desktop\codes\frotak\smartflow-qa\onda-N\` (vídeos, prints, saídas) |
-| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6 |
+| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6, D74 a D77 na Onda 7 |
 | Pesquisa | [Focus NF](pesquisa/focus-nfe.md), [ANTT/CIOT](pesquisa/antt-ciot.md), [MDF-e](pesquisa/mdfe-regras.md) |
 
 ## Comandos
@@ -127,8 +134,8 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -All
 
 - O módulo `smartflow_docs` fica **desligado em todos os clientes reais**. Ligar ou desligar só
   com o dono pedindo.
-- Migration aplicada não se edita. Até a Onda 6 isso vale para `202612280001`, `0002`,
-  `202612290001` a `0003`, `202612300001`, `0002` e `202612310001`.
+- Migration aplicada não se edita. Até a Onda 7 isso vale para `202612280001`, `0002`,
+  `202612290001` a `0003`, `202612300001`, `0002`, `202612310001` e `0002`.
 - O banco local `frota-master` nunca é resetado. Só o `frotak-sf` é descartável.
 - O cliente `teste` é do dono: não serve para teste de falha. A homologação vai no cliente
   `homologacao`.
