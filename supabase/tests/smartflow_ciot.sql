@@ -6,6 +6,25 @@
 -- transacao e desfaz tudo.
 begin;
 
+-- Onda 7 (D76): a ida para a Descarga passa pela regra de liberação. Este teste cuida do fim da
+-- viagem, não da liberação (coberta em smartflow_release.sql): a viagem sai por exceção, que é o
+-- caminho oficial com pendência, cobrindo as pendências do momento.
+create function pg_temp.sf_release(p_freight uuid) returns void
+language sql as $$
+  update public.freight_smartflow
+  set release_override = jsonb_build_object(
+    'at', now(),
+    'by', null,
+    'byLabel', 'Teste SQL',
+    'reason', 'Liberação fora do escopo deste teste',
+    'codes', coalesce((
+      select jsonb_agg(b ->> 'code') from jsonb_array_elements(private.smartflow_release_blockers(p_freight)) b
+    ), '[]'::jsonb),
+    'expiresAt', now() + interval '1 hour'
+  )
+  where freight_id = p_freight;
+$$;
+
 create function pg_temp.sf_login(p_user uuid, p_role text default 'authenticated') returns void
 language plpgsql as $$
 begin
@@ -593,6 +612,7 @@ begin
   -- 12. Encerramento ao fim da viagem (28) --------------------------------------------------------
   perform pg_temp.sf_raises(format('select public.smartflow_ciot_begin_close(%L, %L)', v_ciot2, v_operator),
     'SMARTFLOW_CIOT_CLOSE_TOO_EARLY', '12 encerrar antes do fim da viagem');
+  perform pg_temp.sf_release(v_f1);
   update public.vehicles set freight_stage = 'ENTREGA_FINALIZADA' where id = v_vehicle1;
   select * into v_row from public.freight_fiscal_documents where id = v_ciot2;
   if v_row.metadata -> 'encerramento' ->> 'situacao' <> 'agendado' or v_row.sync_due_at < now() + interval '4 minutes'
@@ -787,6 +807,7 @@ begin
   perform pg_temp.sf_raises(format('select public.smartflow_ciot_close_manual(%L)', v_manual2),
     'SMARTFLOW_CIOT_CLOSE_TOO_EARLY', '14 encerrar manual antes do fim', 'authenticated');
   perform pg_temp.sf_login(null);
+  perform pg_temp.sf_release(v_f2);
   update public.vehicles set freight_stage = 'ENTREGA_FINALIZADA' where id = v_vehicle2;
   if not exists (select 1 from public.freight_document_events where document_id = v_manual2 and event_type = 'ciot.encerramento_pendente') then
     raise exception 'FALHA 14: lembrete de encerrar na instituicao';

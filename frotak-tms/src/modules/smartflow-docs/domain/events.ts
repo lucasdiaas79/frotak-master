@@ -6,6 +6,15 @@ import {
 } from "@/modules/smartflow-docs/domain/microstatus";
 import { formatAccessKey } from "@/modules/smartflow-docs/domain/documents";
 import { FLEET_TYPE_LABEL, isFleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import {
+  DELIVERY_CHANNEL_LABEL,
+  RECONCILE_SOURCE_LABEL,
+  RECONCILE_STEP_LABEL,
+  reconciliationChange,
+  type DeliveryChannel,
+  type ReconcileSource,
+  type ReconcileStep,
+} from "@/modules/smartflow-docs/domain/release";
 import type { DocEvent } from "@/modules/smartflow-docs/domain/types";
 
 // Texto de cada evento da timeline documental (demanda 43). O banco grava o tipo do evento,
@@ -185,6 +194,57 @@ export interface DocEventView {
   description: string | null;
   tone: DocTone;
   actor: string;
+}
+
+const PACKAGE_CHANNEL_TEXT: Record<string, string> = {
+  app: "Pelo app do motorista.",
+  expedicao: "Entregue pela expedição: o motorista não usa o app.",
+};
+
+const RELEASE_STAGE_LABEL: Record<string, string> = {
+  EM_ROTA_ENTREGA: "a entrega",
+  ENTREGUE_AG_FINALIZACAO: "a descarga",
+  ENTREGA_FINALIZADA: "a entrega finalizada",
+};
+
+const RELEASE_ORIGIN_LABEL: Record<string, string> = {
+  driver_app: "app do motorista",
+  Motorista: "app do motorista",
+  driver_link: "link do terceiro",
+  manual_override: "movimentação manual no quadro",
+  Operador: "quadro de fretes",
+  gestao_central: "Central de Fretes",
+  Sistema: "sistema",
+  system: "sistema",
+};
+
+function versionSuffix(value: unknown) {
+  const version = text(value);
+  return version ? ` (versão ${version})` : "";
+}
+
+function stageLabel(value: unknown) {
+  const stage = text(value);
+  return stage ? (RELEASE_STAGE_LABEL[stage] ?? stage) : "a Descarga";
+}
+
+function originText(value: unknown) {
+  const origin = text(value);
+  return origin ? `Origem: ${RELEASE_ORIGIN_LABEL[origin] ?? origin}.` : null;
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Motivos das pendencias gravadas na liberacao ({code, message}). */
+function issueMessages(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => sentence(recordOf(item).message))
+    .filter((item): item is string => item !== null);
 }
 
 export function docEventActor(event: Pick<DocEvent, "actorKind" | "actorLabel" | "integration">) {
@@ -736,6 +796,131 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         tone: "warning",
         actor,
       };
+    // Pacote documental, liberacao e conciliacao (Onda 7, demandas 37 a 40)
+    case "pacote.enviado": {
+      const docs = Array.isArray(details.documentos)
+        ? details.documentos.map(text).filter((value): value is string => value !== null)
+        : [];
+      return {
+        title: `Pacote documental enviado${versionSuffix(details.versao)}`,
+        description: [
+          PACKAGE_CHANNEL_TEXT[text(details.canal) ?? ""] ?? null,
+          docs.length ? `Documentos: ${docs.join(", ")}.` : null,
+          text(event.message) ? `Observação: ${sentence(event.message)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "info",
+        actor,
+      };
+    }
+    case "pacote.substituido":
+      return {
+        title: `Pacote substituído${versionSuffix(details.versao)}`,
+        description: "Os documentos mudaram e o motorista recebeu um pacote novo.",
+        tone: "muted",
+        actor,
+      };
+    case "pacote.entregue": {
+      const channel = text(details.canal);
+      return {
+        title: `Entrega do pacote registrada${versionSuffix(details.versao)}`,
+        description: [
+          channel
+            ? `Canal: ${DELIVERY_CHANNEL_LABEL[channel as DeliveryChannel] ?? channel}.`
+            : null,
+          text(event.message) ? `Como foi: ${sentence(event.message)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "success",
+        actor,
+      };
+    }
+    case "pacote.visualizado":
+      return {
+        title: "Motorista abriu o pacote",
+        description: [
+          text(details.documento) ? `Primeiro documento aberto: ${text(details.documento)}.` : null,
+          text(details.versao) ? `Versão ${text(details.versao)} do pacote.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    case "motorista.confirmou":
+      return {
+        title: "Motorista confirmou o recebimento",
+        description: `Pacote${versionSuffix(details.versao)} confirmado pelo app.`,
+        tone: "success",
+        actor,
+      };
+    case "liberacao.liberada":
+      return {
+        title: "Viagem liberada",
+        description: [
+          `Saída para ${stageLabel(details.etapa)} com a documentação em dia.`,
+          originText(details.origem),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "success",
+        actor,
+      };
+    case "liberacao.liberada_excecao": {
+      const issues = issueMessages(details.pendencias);
+      return {
+        title: "Viagem liberada por exceção",
+        description: [
+          `Saída para ${stageLabel(details.etapa)} com pendência.`,
+          text(details.autorizada_por) ? `Autorizada por ${text(details.autorizada_por)}.` : null,
+          text(event.message) ? `Motivo: ${sentence(event.message)}` : null,
+          issues.length ? `Pendências: ${issues.join(" ")}` : null,
+          originText(details.origem),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "warning",
+        actor,
+      };
+    }
+    case "liberacao.excecao_autorizada": {
+      const issues = issueMessages(details.pendencias);
+      return {
+        title: "Exceção da liberação autorizada",
+        description: [
+          text(event.message) ? `Motivo: ${sentence(event.message)}` : null,
+          issues.length ? `Pendências cobertas: ${issues.join(" ")}` : null,
+          "Vale por 4 horas, para a próxima saída para a Descarga.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "warning",
+        actor,
+      };
+    }
+    case "conciliacao.registrada": {
+      const step = text(details.microetapa);
+      const source = text(details.fonte);
+      const change = reconciliationChange({
+        before: recordOf(details.antes),
+        after: recordOf(details.depois),
+      });
+      return {
+        title: `Conciliação: ${step ? (RECONCILE_STEP_LABEL[step as ReconcileStep] ?? step) : "registrada"}`,
+        description: [
+          change ? `${change}.` : null,
+          source ? `Fonte: ${RECONCILE_SOURCE_LABEL[source as ReconcileSource] ?? source}.` : null,
+          text(event.message) ? `Motivo: ${sentence(event.message)}` : null,
+          text(details.anexo) ? `Comprovante: ${text(details.anexo)}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "info",
+        actor,
+      };
+    }
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

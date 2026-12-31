@@ -26,12 +26,16 @@ import {
   type DriverDocument,
   type DriverTrip,
 } from "@/lib/driverApi";
+import { SMARTFLOW_OFF, type SmartflowPackageState } from "@/lib/smartflowPackage";
 import { cn } from "@/lib/utils";
+import { SmartflowPackagePanel } from "./SmartflowPackagePanel";
 
 export function TripScreen({
   stage,
   trip,
   documents,
+  smartflow = SMARTFLOW_OFF,
+  onSmartflowViewed,
   onAdvance,
   onDocument,
   onFuel,
@@ -39,6 +43,9 @@ export function TripScreen({
   stage: DriverAppStage;
   trip: DriverTrip;
   documents: DriverDocument[];
+  /** Pacote documental do SmartFlow (Onda 7); desligado, a etapa segue com o CT-e anexado. */
+  smartflow?: SmartflowPackageState;
+  onSmartflowViewed?: () => void;
   onAdvance: (unloadedTons?: number) => void;
   onDocument: (kind: string, fileName: string, file?: File) => Promise<void>;
   onFuel: () => void;
@@ -72,6 +79,8 @@ export function TripScreen({
     [documents],
   );
   const hasCteDocument = Boolean(cteDocument);
+  const smartflowOn = smartflow.enabled;
+  const hasSmartflowPackage = Boolean(smartflow.package);
 
   const openCteDocument = async () => {
     if (!cteDocument) return;
@@ -115,7 +124,9 @@ export function TripScreen({
     : stage.id === "carregamento"
       ? noteSent
       : stage.id === "documentos"
-        ? hasCteDocument
+        ? smartflowOn
+          ? hasSmartflowPackage
+          : hasCteDocument
         : stage.id === "descarga"
           ? receipt && hasUnloadedTons
           : true;
@@ -221,7 +232,13 @@ export function TripScreen({
                 />
                 <ActionButton
                   tone="outline"
-                  icon={sendingNote ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                  icon={
+                    sendingNote ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileText className="h-4 w-4" />
+                    )
+                  }
                   disabled={sendingNote}
                   onClick={async () => {
                     setSendingNote(true);
@@ -231,7 +248,9 @@ export function TripScreen({
                       toast.success("Nota marcada como enviada por email");
                     } catch (error) {
                       toast.error(
-                        error instanceof Error ? error.message : "Nao foi possivel informar o envio",
+                        error instanceof Error
+                          ? error.message
+                          : "Nao foi possivel informar o envio",
                       );
                     } finally {
                       setSendingNote(false);
@@ -251,7 +270,11 @@ export function TripScreen({
               />
             )}
 
-            {stage.id === "documentos" && (
+            {stage.id === "documentos" && smartflowOn && (
+              <SmartflowPackagePanel state={smartflow} onViewed={() => onSmartflowViewed?.()} />
+            )}
+
+            {stage.id === "documentos" && !smartflowOn && (
               <div className="mt-2 rounded-3xl border border-border bg-surface-2/40 p-4">
                 {!hasCteDocument ? (
                   <div className="flex w-full flex-col items-center gap-2 py-2 text-center">
@@ -346,11 +369,17 @@ export function TripScreen({
                     event.currentTarget.value = "";
                     if (!file) return;
                     try {
-                      await onDocument("comprovante_entrega", file.name || "comprovante-entrega.jpg", file);
+                      await onDocument(
+                        "comprovante_entrega",
+                        file.name || "comprovante-entrega.jpg",
+                        file,
+                      );
                       setReceipt(true);
                       toast.success("Comprovante anexado");
                     } catch (error) {
-                      toast.error(error instanceof Error ? error.message : "Nao foi possivel anexar");
+                      toast.error(
+                        error instanceof Error ? error.message : "Nao foi possivel anexar",
+                      );
                     }
                   }}
                 />
@@ -411,7 +440,13 @@ export function TripScreen({
               <CheckCircle2 className="h-5.5 w-5.5" />
             )
           }
-          hint={canAdvance ? undefined : "Conclua os itens acima para liberar"}
+          hint={
+            canAdvance
+              ? undefined
+              : stage.id === "documentos" && smartflowOn
+                ? "Aguarde a expedição enviar os documentos"
+                : "Conclua os itens acima para liberar"
+          }
         >
           {stage.action}
         </ActionButton>

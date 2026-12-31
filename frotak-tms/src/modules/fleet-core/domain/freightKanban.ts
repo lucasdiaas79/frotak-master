@@ -304,7 +304,27 @@ const MANUAL_MOVE_ERRORS: Record<string, string> = {
   FREIGHT_TON_PRICE_REQUIRED: "O frete por tonelada está sem o valor da tonelada.",
 };
 
+const RELEASE_BLOCKED = "SMARTFLOW_RELEASE_BLOCKED";
+
+/**
+ * Regra de liberacao do SmartFlow (Onda 7, demanda 39): com o modulo ligado, o banco segura a ida
+ * para a Descarga e devolve os motivos em portugues depois do codigo. Null se nao e esse erro.
+ */
+export function releaseBlockedMessage(message: string): string | null {
+  const at = message.indexOf(RELEASE_BLOCKED);
+  if (at < 0) return null;
+  const reasons = message
+    .slice(at + RELEASE_BLOCKED.length)
+    .replace(/^[:\s]+/, "")
+    .trim();
+  return reasons
+    ? `Viagem não liberada pelo SmartFlow. ${reasons}`
+    : "Viagem não liberada pelo SmartFlow: há pendências documentais no frete.";
+}
+
 export function manualMoveErrorMessage(message: string) {
+  const blocked = releaseBlockedMessage(message);
+  if (blocked) return blocked;
   const code = Object.keys(MANUAL_MOVE_ERRORS).find((key) => message.includes(key));
   return code ? MANUAL_MOVE_ERRORS[code] : message;
 }

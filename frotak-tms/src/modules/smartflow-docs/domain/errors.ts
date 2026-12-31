@@ -387,7 +387,78 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
     "A resposta da Focus NF não pôde ser registrada. Consulte de novo.",
   ],
   ["SMARTFLOW_CTE_WEBHOOK_INVALID", "Aviso da Focus NF recusado: conteúdo inválido."],
+  // Pacote documental, liberacao e conciliacao (Onda 7, demandas 37 a 40)
+  [
+    "SMARTFLOW_PACKAGE_NOT_READY",
+    "O pacote sai quando o CT-e, o CIOT e o MDF-e obrigatórios estiverem prontos.",
+  ],
+  [
+    "SMARTFLOW_PACKAGE_UNCHANGED",
+    "O motorista já tem este pacote: nada mudou desde o último envio.",
+  ],
+  ["SMARTFLOW_PACKAGE_NOTE_TOO_LONG", "A observação do pacote passa de 500 caracteres."],
+  ["SMARTFLOW_PACKAGE_CHANNEL_INVALID", "Escolha como o motorista recebeu o pacote."],
+  [
+    "SMARTFLOW_PACKAGE_REASON_REQUIRED",
+    "Conte como o pacote chegou ao motorista, com pelo menos 10 caracteres.",
+  ],
+  ["SMARTFLOW_PACKAGE_NOT_SENT", "Envie o pacote documental antes de registrar a entrega."],
+  ["SMARTFLOW_PACKAGE_ALREADY_CONFIRMED", "O motorista já confirmou o recebimento deste pacote."],
+  [
+    "SMARTFLOW_PACKAGE_DATE_INVALID",
+    "A data da entrega não pode ser no futuro nem antes do envio.",
+  ],
+  ["SMARTFLOW_PACKAGE_NOT_FOUND", "Pacote não encontrado. Atualize a página e tente de novo."],
+  ["SMARTFLOW_PACKAGE_SUPERSEDED", "Este pacote foi substituído por uma versão mais nova."],
+  ["SMARTFLOW_PACKAGE_ITEM_NOT_FOUND", "Este documento não está no pacote."],
+  ["SMARTFLOW_RELEASE_NOT_BLOCKED", "A viagem não tem pendências: não precisa de exceção."],
+  [
+    "SMARTFLOW_RELEASE_REASON_REQUIRED",
+    "Explique a exceção com pelo menos 15 caracteres: ela fica na auditoria.",
+  ],
+  [
+    "SMARTFLOW_RECONCILE_OFFICIAL",
+    "CT-e, CIOT e MDF-e não se conciliam à mão: o status vem da SEFAZ ou da ANTT. Use Consultar documento.",
+  ],
+  ["SMARTFLOW_RECONCILE_STEP_INVALID", "Escolha o que está sendo conciliado."],
+  ["SMARTFLOW_RECONCILE_SOURCE_INVALID", "Escolha a fonte da informação."],
+  [
+    "SMARTFLOW_RECONCILE_DATE_INVALID",
+    "Informe quando o fato aconteceu: a data não pode ser no futuro nem antes do frete.",
+  ],
+  [
+    "SMARTFLOW_RECONCILE_REASON_REQUIRED",
+    "Explique a conciliação com pelo menos 15 caracteres: ela fica na auditoria.",
+  ],
+  ["SMARTFLOW_RECONCILE_FILE_INVALID", "O comprovante não foi aceito. Anexe de novo."],
+  ["SMARTFLOW_RECONCILE_FILE_MISSING", "O comprovante não chegou ao armazenamento. Anexe de novo."],
+  ["SMARTFLOW_RECONCILE_UNCHANGED", "Nada muda com esta conciliação: o frete já está assim."],
+  ["SMARTFLOW_RECONCILE_STREAM_INVALID", "Escolha uma exigência documental deste frete."],
+  [
+    "SMARTFLOW_RECONCILE_ATTACHMENT_REQUIRED",
+    "Dispensar CT-e, CIOT ou MDF-e exige o comprovante anexado.",
+  ],
+  [
+    "SMARTFLOW_RECONCILE_DOCUMENT_IN_FLIGHT",
+    "Há um documento deste tipo em processamento. Aguarde a resposta antes de dispensar a exigência.",
+  ],
+  ["SMARTFLOW_RECONCILE_DOCUMENT_INVALID", "Escolha um CT-e, CIOT ou MDF-e deste frete."],
 ];
+
+const RELEASE_BLOCKED = "SMARTFLOW_RELEASE_BLOCKED";
+
+/**
+ * Bloqueio da liberacao (Onda 7, demanda 39): o banco devolve SMARTFLOW_RELEASE_BLOCKED: seguido
+ * dos motivos ja em portugues. Devolve os motivos, "" sem motivo, ou null se nao e esse erro.
+ */
+export function releaseBlockedReasons(message: string): string | null {
+  const at = message.indexOf(RELEASE_BLOCKED);
+  if (at < 0) return null;
+  return message
+    .slice(at + RELEASE_BLOCKED.length)
+    .replace(/^[:\s]+/, "")
+    .trim();
+}
 
 const NFE_XML_INVALID: Record<string, string> = {
   vazio: "O XML está vazio.",
@@ -463,6 +534,12 @@ export function smartflowErrorMessage(message: string): string {
   if (field) return `Confira ${FISCAL_FIELD_LABEL[field] ?? field}: o valor não foi aceito.`;
   const nfe = nfeDetailMessage(message);
   if (nfe) return nfe;
+  const blocked = releaseBlockedReasons(message);
+  if (blocked !== null) {
+    return blocked
+      ? `Viagem não liberada: ${blocked}`
+      : "Viagem não liberada: há pendências documentais.";
+  }
   const match = SMARTFLOW_ERRORS.find(([code]) => message.includes(code));
   return match ? match[1] : message;
 }

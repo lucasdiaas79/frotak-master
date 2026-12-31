@@ -17,6 +17,13 @@ import type {
   UnitSnapshot,
 } from "@/modules/smartflow-docs/domain/readiness";
 import type {
+  DeliveryChannel,
+  PackageChannel,
+  ReconcileStep,
+  ReleaseOverride,
+  TripSnapshot,
+} from "@/modules/smartflow-docs/domain/release";
+import type {
   DocEvent,
   FiscalDocument,
   FreightSmartflowState,
@@ -341,4 +348,42 @@ export interface SmartflowReadinessFeed {
 export interface SmartflowSession {
   workspaceId(): Promise<string | null>;
   moduleEnabled(workspaceId: string): Promise<boolean>;
+}
+
+export interface PackageSendReply {
+  packageId: string;
+  version: number;
+  channel: PackageChannel;
+  items: number;
+}
+
+export interface PackageDeliveryReply {
+  packageId: string;
+  version: number;
+  confirmedAt: string;
+}
+
+/**
+ * Liberacao da viagem (Onda 7, demandas 37 a 40): pacote documental, entrega registrada pela
+ * expedicao, excecao e conciliacao. Tudo pelas funcoes do banco com a sessao do usuario: o banco
+ * confere a permissao, monta o pacote e decide a liberacao.
+ */
+export interface SmartflowReleaseRepository {
+  getTrip(freightId: string): Promise<TripSnapshot>;
+  sendPackage(input: { freightId: string; note: string | null }): Promise<PackageSendReply>;
+  registerDelivery(input: {
+    freightId: string;
+    channel: DeliveryChannel;
+    reason: string;
+    occurredAt: string | null;
+  }): Promise<PackageDeliveryReply>;
+  authorizeOverride(input: { freightId: string; reason: string }): Promise<ReleaseOverride>;
+  reconcile(input: {
+    freightId: string;
+    step: ReconcileStep;
+    input: Record<string, unknown>;
+  }): Promise<{ id: string }>;
+  uploadFile(input: { path: string; file: Blob; contentType: string }): Promise<void>;
+  removeFile(path: string): Promise<void>;
+  fileUrl(bucket: string, path: string): Promise<string>;
 }

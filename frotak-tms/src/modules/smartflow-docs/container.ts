@@ -56,6 +56,7 @@ import type {
   SmartflowMdfeRepository,
   SmartflowNfeRepository,
   SmartflowReadinessFeed,
+  SmartflowReleaseRepository,
   SmartflowRepository,
   SmartflowSession,
 } from "@/modules/smartflow-docs/application/ports";
@@ -65,10 +66,20 @@ import {
   saveCadastroCorrection,
 } from "@/modules/smartflow-docs/application/readiness";
 import {
+  authorizeReleaseOverride,
+  loadTrip,
+  openPackageItem,
+  openReconcileAttachment,
+  reconcileTrip,
+  registerPackageDelivery,
+  sendDriverPackage,
+} from "@/modules/smartflow-docs/application/release";
+import {
   loadSmartflowAccess,
   reclassifyFreight,
 } from "@/modules/smartflow-docs/application/smartflowDocs";
 import type { FleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import type { TripSnapshot } from "@/modules/smartflow-docs/domain/release";
 import {
   SupabaseSmartflowChangeFeed,
   SupabaseSmartflowRepository,
@@ -80,6 +91,7 @@ import {
 import { SupabaseSmartflowCiotRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCiot";
 import { SupabaseSmartflowCteRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCte";
 import { SupabaseSmartflowMdfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowMdfe";
+import { SupabaseSmartflowReleaseRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowRelease";
 import { SupabaseSmartflowNfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowNfe";
 
 export const smartflowRepository: SmartflowRepository = new SupabaseSmartflowRepository(supabase);
@@ -196,6 +208,46 @@ export function closeSmartflowMdfe(input: Parameters<typeof closeMdfe>[1]) {
 
 export function openSmartflowMdfeFile(path: string) {
   return openMdfeFile(smartflowMdfe, path);
+}
+
+// Liberacao da viagem (Onda 7, demandas 37 a 40): pacote, excecao e conciliacao pela sessao.
+export const smartflowRelease: SmartflowReleaseRepository = new SupabaseSmartflowReleaseRepository(
+  supabase,
+);
+
+export function getSmartflowTrip(freightId: string) {
+  return loadTrip(smartflowRelease, freightId);
+}
+
+export function sendSmartflowPackage(input: Parameters<typeof sendDriverPackage>[1]) {
+  return sendDriverPackage(smartflowRelease, input);
+}
+
+export function registerSmartflowPackageDelivery(
+  input: Parameters<typeof registerPackageDelivery>[1],
+) {
+  return registerPackageDelivery(smartflowRelease, input);
+}
+
+export function authorizeSmartflowReleaseOverride(
+  input: Parameters<typeof authorizeReleaseOverride>[1],
+) {
+  return authorizeReleaseOverride(smartflowRelease, input);
+}
+
+export function reconcileSmartflowTrip(
+  trip: TripSnapshot,
+  input: Parameters<typeof reconcileTrip>[2],
+) {
+  return reconcileTrip(smartflowRelease, trip, input);
+}
+
+export function openSmartflowPackageItem(item: Parameters<typeof openPackageItem>[1]) {
+  return openPackageItem(smartflowRelease, item);
+}
+
+export function openSmartflowReconcileAttachment(path: string) {
+  return openReconcileAttachment(smartflowRelease, path);
 }
 
 // CIOT (Onda 5, demandas 20 a 29): leitura e registro a mao pela sessao, ANTT pelo servidor do TMS.

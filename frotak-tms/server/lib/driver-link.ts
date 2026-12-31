@@ -484,6 +484,17 @@ async function advanceKanbanStage(link: Row, status: string): Promise<StageResul
   });
   if (error) {
     if (error.code === "PGRST202" || error.code === "42883") return { moved: false };
+    // SmartFlow ligado (Onda 7, demanda 39): a viagem so sai para a entrega depois de liberada.
+    const blocked = /SMARTFLOW_RELEASE_BLOCKED[:\s]*(.*)$/s.exec(error.message ?? "");
+    if (blocked) {
+      const reasons = blocked[1].trim();
+      throw new DriverLinkError(
+        "forbidden",
+        reasons
+          ? `A viagem ainda não foi liberada pela expedição. ${reasons}`
+          : "A viagem ainda não foi liberada pela expedição. Fale com a central.",
+      );
+    }
     throw error;
   }
   const result = (data ?? {}) as Row;

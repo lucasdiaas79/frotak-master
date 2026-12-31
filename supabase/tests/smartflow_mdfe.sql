@@ -5,6 +5,25 @@
 -- viagem com municipio do IBGE (36) e os gatilhos da viagem. Roda numa transacao e desfaz tudo.
 begin;
 
+-- Onda 7 (D76): a ida para a Descarga passa pela regra de liberação. Este teste cuida do fim da
+-- viagem, não da liberação (coberta em smartflow_release.sql): a viagem sai por exceção, que é o
+-- caminho oficial com pendência, cobrindo as pendências do momento.
+create function pg_temp.sf_release(p_freight uuid) returns void
+language sql as $$
+  update public.freight_smartflow
+  set release_override = jsonb_build_object(
+    'at', now(),
+    'by', null,
+    'byLabel', 'Teste SQL',
+    'reason', 'Liberação fora do escopo deste teste',
+    'codes', coalesce((
+      select jsonb_agg(b ->> 'code') from jsonb_array_elements(private.smartflow_release_blockers(p_freight)) b
+    ), '[]'::jsonb),
+    'expiresAt', now() + interval '1 hour'
+  )
+  where freight_id = p_freight;
+$$;
+
 create function pg_temp.sf_login(p_user uuid, p_role text default 'authenticated') returns void
 language plpgsql as $$
 begin
@@ -458,6 +477,7 @@ begin
   -- 9. Encerramento (36): so depois da viagem, municipio do IBGE na UF, data valida ----------------
   perform pg_temp.sf_raises(format('select public.smartflow_mdfe_begin_close(%L, %L, %L)', v_mdfe, v_operator,
     '{"codigo": "4106902", "uf": "PR"}'), 'SMARTFLOW_MDFE_TRIP_NOT_FINISHED', '9 viagem em andamento');
+  perform pg_temp.sf_release(v_freight);
   update public.vehicles set freight_stage = 'ENTREGA_FINALIZADA' where id = v_vehicle;
   select * into v_row from public.freight_fiscal_documents where id = v_mdfe;
   if v_row.metadata -> 'encerramento' ->> 'situacao' <> 'aguardando'

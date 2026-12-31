@@ -35,6 +35,7 @@ import {
 } from "@/modules/smartflow-docs/ui/SmartflowDraftSection";
 import { SmartflowMdfeSection } from "@/modules/smartflow-docs/ui/SmartflowMdfeSection";
 import { SmartflowNfeSection } from "@/modules/smartflow-docs/ui/SmartflowNfeSection";
+import { SmartflowReleaseSection } from "@/modules/smartflow-docs/ui/SmartflowReleaseSection";
 import { DOC_TONE_CLASS, DOC_TONE_DOT } from "@/modules/smartflow-docs/ui/tone";
 import { useSmartflowFreight } from "@/modules/smartflow-docs/ui/useSmartflowFreight";
 
@@ -212,6 +213,10 @@ export function SmartflowFreightPanel({
             }))
           }
         />
+      )}
+
+      {canRead && documentationStarted && access?.tenantId && (
+        <SmartflowReleaseSection freightId={freightId} tenantId={access.tenantId} />
       )}
 
       {canRead && documentationStarted && access?.tenantId && (

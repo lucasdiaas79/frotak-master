@@ -236,6 +236,27 @@ export class SupabaseSmartflowReadinessFeed implements SmartflowReadinessFeed {
         { event: "*", schema: "public", table: "freight_fiscal_corrections", filter: byFreight },
         () => onChange(),
       )
+      // Onda 7: anexos do frete mudam o pacote; o motorista abre e confirma; a expedicao concilia.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "freight_documents", filter: byFreight },
+        () => onChange(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "freight_driver_packages", filter: byFreight },
+        () => onChange(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "freight_smartflow_reconciliations",
+          filter: byFreight,
+        },
+        () => onChange(),
+      )
       .on(
         "postgres_changes",
         {

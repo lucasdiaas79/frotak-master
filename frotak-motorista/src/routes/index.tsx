@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { OpsApp } from "@/demo/ui/OpsApp";
 import { fetchOpsContext } from "@/demo/live";
 import { readCachedLive } from "@/demo/store";
+import { useSmartflowPackage } from "@/hooks/use-smartflow-package";
+import { confirmSmartflowPackage, smartflowDriverMessage } from "@/lib/smartflowPackage";
 import { useTheme } from "@/lib/theme";
 import {
   advanceDriverStage,
@@ -114,6 +116,10 @@ function App() {
   const trip = useMemo(() => tripFromContext(context), [context]);
   const finance = useMemo(() => financeFromContext(context), [context]);
   const longTripMode = context?.config.driverAppMode === "long_trip_multi_freight";
+  const smartflow = useSmartflowPackage(
+    authenticated && stage.id === "documentos",
+    context?.vehicle?.current_freight_id ?? null,
+  );
 
   useEffect(() => {
     if (!expenseOpen || context?.config.expenseScope !== "trip") return;
@@ -286,7 +292,18 @@ function App() {
       return;
     }
 
+    // SmartFlow ligado (Onda 7): "Confirmar recebimento" grava a confirmacao do pacote e depois
+    // pede a saida; o banco so libera a viagem com tudo em dia.
+    const smartflowDocs = stage.id === "documentos" && smartflow.state.enabled;
     try {
+      if (smartflowDocs) {
+        const pkg = smartflow.state.package;
+        if (!pkg) {
+          toast.error("Aguarde a expedição enviar os documentos da viagem.");
+          return;
+        }
+        if (!pkg.confirmedAt) await confirmSmartflowPackage(pkg.id);
+      }
       const next =
         stage.id === "retorno"
           ? await completeDriverReturn(trip.vehicleId, odometer)
@@ -300,6 +317,11 @@ function App() {
       if (stage.id === "retorno") setTab("home");
       toast.success(`${stage.title} confirmado`);
     } catch (error) {
+      if (smartflowDocs) {
+        toast.error(smartflowDriverMessage(error), { duration: 12_000 });
+        void smartflow.refresh().catch(() => undefined);
+        return;
+      }
       toast.error(error instanceof Error ? error.message : "Nao foi possivel avancar");
     }
   };
@@ -400,6 +422,8 @@ function App() {
                 stage={stage}
                 trip={trip}
                 documents={context?.documents ?? []}
+                smartflow={smartflow.state}
+                onSmartflowViewed={() => void smartflow.refresh().catch(() => undefined)}
                 onAdvance={(unloadedTons) => void advance(unloadedTons)}
                 onDocument={async (kind, fileName, file) => {
                   const next = await registerDriverDocument({ kind, fileName, file });

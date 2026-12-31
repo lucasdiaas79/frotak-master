@@ -7,6 +7,7 @@ import type {
   VehicleFreightStage,
   VehicleStatus,
 } from "@/lib/types";
+import { releaseBlockedMessage } from "@/modules/fleet-core/domain/freightKanban";
 import { vehicleFromRow, vehicleToRow } from "./mappers";
 
 export async function listVehicles(): Promise<Vehicle[]> {
@@ -53,7 +54,11 @@ export async function updateVehicleStatus(
     p_description: description ?? null,
     p_freight_stage: freightStage ?? null,
   });
-  if (error) throw error;
+  if (error) {
+    const blocked = releaseBlockedMessage(error.message ?? "");
+    if (blocked) throw new Error(blocked);
+    throw error;
+  }
   return vehicleFromRow(Array.isArray(data) ? data[0] : data);
 }
 
