@@ -54,6 +54,9 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Onda 8: a Focus inteira fora do ar (503 em tudo, menos no controle), para os alertas (D81).
+let focusDown = false;
+
 function startFocus() {
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -78,13 +81,26 @@ function answerFocus(req, res, raw) {
     } catch {
       body = null;
     }
+    // Onda 8: POST /__control/focus {down} liga e desliga a queda; GET devolve o estado.
+    if (url.pathname === "/__control/focus") {
+      if (req.method === "POST" && typeof body?.down === "boolean") focusDown = body.down;
+      return json(res, 200, { down: focusDown });
+    }
+    if (focusDown && !url.pathname.startsWith("/__control/")) {
+      record(focusLog, { method: req.method, path: url.pathname, down: true, status: 503 });
+      res.writeHead(503, { "Content-Type": "text/html" });
+      return res.end("<html><body>503 Service Unavailable</body></html>");
+    }
     // Onda 5: controle do simulador da ANTT (o servidor da ANTT so atende com certificado).
     if (url.pathname === "/__control/antt" || url.pathname.startsWith("/__control/antt/")) {
       anttControl(req, res, url, body);
       return;
     }
     // Onda 6: emissao, consulta, aviso, cancelamento, encerramento e arquivos do MDF-e.
-    if (url.pathname === "/__control/reset") resetFocusMdfe();
+    if (url.pathname === "/__control/reset") {
+      resetFocusMdfe();
+      focusDown = false;
+    }
     const focusInput = {
       url,
       token,
