@@ -365,6 +365,46 @@ test("conferencia: seguro e banco vem do ultimo MDF-e autorizado; a averbacao nu
   );
 });
 
+test("conferencia: o banco vem do ultimo MDF-e com pagamento quando o ultimo e de carga propria (D67)", () => {
+  const ctx = mdfeContext();
+  ctx.drafts.mdfe = { "carga.ncm": manual("25210000"), "seguro.averbacao": manual("AV1") };
+  ctx.mdfeHistory = mdfeHistoryFromJson({
+    // Ultimo autorizado: carga propria (emitente 2), com seguro e sem pagamento.
+    last: {
+      documentId: "m7",
+      number: "7",
+      seguro: {
+        responsavel_seguro: "1",
+        cnpj_seguradora: "61198164000160",
+        nome_seguradora: "Seguradora Teste S.A.",
+        numero_apolice: "APOLICE-7",
+      },
+    },
+    lastPayment: {
+      documentId: "m6",
+      number: "6",
+      pagamento: { numero_banco: "237", numero_agencia: "4321" },
+    },
+    open: [],
+  });
+  const conference = buildMdfeConference(ctx, NOW);
+  const byKey = new Map(conference.fields.map((field) => [field.key, field]));
+  assert.equal(byKey.get("seguro.apolice")?.value, "APOLICE-7");
+  assert.match(byKey.get("seguro.apolice")?.source ?? "", /nº 7/);
+  assert.equal(byKey.get("pagamento.meio")?.value, "Banco e agência");
+  assert.match(byKey.get("pagamento.meio")?.source ?? "", /nº 6/);
+  assert.equal(byKey.get("pagamento.banco")?.value, "237");
+  assert.match(byKey.get("pagamento.banco")?.source ?? "", /nº 6/);
+  assert.deepEqual(conference.pendencias, []);
+  // Sem nenhum MDF-e com pagamento, o meio de pagamento fica para o operador.
+  ctx.mdfeHistory = mdfeHistoryFromJson({ last: { documentId: "m7", number: "7" }, open: [] });
+  assert.ok(
+    buildMdfeConference(ctx, NOW)
+      .pendencias.map((item) => item.id)
+      .includes("campo:pagamento.meio"),
+  );
+});
+
 // Focus NF (32 a 36) ------------------------------------------------------------------------------
 
 test("focus: emissao aceita, recusada na validacao, sem permissao, conflito e sem resposta", () => {
@@ -821,7 +861,7 @@ test("historico: le ultimo MDF-e e os abertos; ignora o que nao tem referencia",
   assert.equal(history.last?.number, "6");
   assert.equal(history.open.length, 1);
   assert.equal(history.open[0].plate, "SFA1A11");
-  assert.deepEqual(mdfeHistoryFromJson(null), { last: null, open: [] });
+  assert.deepEqual(mdfeHistoryFromJson(null), { lastPayment: null, last: null, open: [] });
 });
 
 test("fixture: chave de NF-e de teste continua valida para o MDF-e de carga propria", () => {

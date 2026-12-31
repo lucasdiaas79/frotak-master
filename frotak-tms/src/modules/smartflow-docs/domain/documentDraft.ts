@@ -114,6 +114,16 @@ export interface MdfeHistory {
     /** modal_rodoviario.pagamentos[0] do ultimo MDF-e autorizado. */
     pagamento: Record<string, unknown> | null;
   } | null;
+  /**
+   * Ultimo MDF-e autorizado com pagamento: a carga propria sai sem ele (D66), e o banco do frete
+   * com CT-e seguinte vem do anterior a ela (D67). Sem este campo, vale o `last`.
+   */
+  lastPayment?: {
+    documentId: string;
+    number: string | null;
+    authorizedAt: string | null;
+    pagamento: Record<string, unknown> | null;
+  } | null;
   open: OpenMdfe[];
 }
 

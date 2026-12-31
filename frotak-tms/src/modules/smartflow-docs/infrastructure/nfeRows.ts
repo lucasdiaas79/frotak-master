@@ -295,7 +295,18 @@ export function mdfeHistoryFromJson(value: unknown): MdfeHistory {
   const raw = record(value) ?? {};
   const last = record(raw.last);
   const documentId = str(last?.documentId);
+  const lastPayment = record(raw.lastPayment);
+  const paymentDocumentId = str(lastPayment?.documentId);
   return {
+    lastPayment:
+      lastPayment && paymentDocumentId
+        ? {
+            documentId: paymentDocumentId,
+            number: str(lastPayment.number),
+            authorizedAt: str(lastPayment.authorizedAt),
+            pagamento: record(lastPayment.pagamento),
+          }
+        : null,
     last:
       last && documentId
         ? {

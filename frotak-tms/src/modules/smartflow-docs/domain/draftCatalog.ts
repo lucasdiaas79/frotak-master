@@ -1464,6 +1464,16 @@ function historyText(record: Record<string, unknown> | null | undefined, key: st
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/**
+ * MDF-e de onde vem o seguro ou o pagamento (D67): o seguro do ultimo autorizado; o pagamento do
+ * ultimo autorizado que tem pagamento, porque a carga propria sai sem ele (D66).
+ */
+function lastMdfeFor(context: DocumentContext, part: "seguro" | "pagamento") {
+  const history = context.mdfeHistory;
+  if (part === "pagamento" && history?.lastPayment) return history.lastPayment;
+  return history?.last ?? null;
+}
+
 /** Valor do ultimo MDF-e autorizado do cliente (seguro e dados bancarios se repetem, D67). */
 function fromLastMdfe(
   part: "seguro" | "pagamento",
@@ -1471,8 +1481,11 @@ function fromLastMdfe(
   normalize: (value: string) => string | null = (value) => value,
 ) {
   return (context: DocumentContext): AutoValue | null => {
-    const last = context.mdfeHistory?.last;
-    const raw = historyText(last?.[part], key);
+    const last = lastMdfeFor(context, part);
+    const raw = historyText(
+      part === "seguro" ? context.mdfeHistory?.last?.seguro : last?.pagamento,
+      key,
+    );
     const value = raw ? normalize(raw) : null;
     if (!value) return null;
     return {
@@ -1485,7 +1498,7 @@ function fromLastMdfe(
 }
 
 function paymentMeansFromLast(context: DocumentContext): AutoValue | null {
-  const last = context.mdfeHistory?.last;
+  const last = lastMdfeFor(context, "pagamento");
   const payment = last?.pagamento;
   const value = historyText(payment, "numero_banco")
     ? "banco"

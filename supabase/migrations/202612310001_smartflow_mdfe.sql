@@ -1292,6 +1292,8 @@ begin
         where pv.vigencia_inicio <= v_today and (pv.vigencia_fim is null or pv.vigencia_fim >= v_today)
       ), '[]'::jsonb)
     ),
+    -- Seguro e banco se repetem (D67): cada um vem do ultimo MDF-e autorizado que o tem. A carga
+    -- propria sai sem pagamento, e nao apaga o banco que o proximo frete com CT-e reaproveita.
     'mdfeHistory', jsonb_build_object(
       'last', (
         select jsonb_strip_nulls(jsonb_build_object(
@@ -1306,6 +1308,21 @@ begin
           and d.doc_type = 'mdfe'
           and d.status in ('autorizado', 'encerrado')
           and d.sent_payload is not null
+        order by d.authorized_at desc nulls last, d.created_at desc
+        limit 1
+      ),
+      'lastPayment', (
+        select jsonb_strip_nulls(jsonb_build_object(
+          'documentId', d.id,
+          'number', d.number,
+          'authorizedAt', d.authorized_at,
+          'pagamento', d.sent_payload -> 'modal_rodoviario' -> 'pagamentos' -> 0
+        ))
+        from public.freight_fiscal_documents d
+        where d.tenant_id = v_freight.tenant_id
+          and d.doc_type = 'mdfe'
+          and d.status in ('autorizado', 'encerrado')
+          and jsonb_typeof(d.sent_payload -> 'modal_rodoviario' -> 'pagamentos' -> 0) = 'object'
         order by d.authorized_at desc nulls last, d.created_at desc
         limit 1
       ),

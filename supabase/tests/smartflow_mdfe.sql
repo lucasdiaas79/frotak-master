@@ -260,6 +260,7 @@ begin
     or (select count(*) from jsonb_array_elements(v_result -> 'documents') e
       where e ->> 'docType' = 'cte' and (e ->> 'value')::numeric = 3500) <> 1
     or v_result -> 'mdfeHistory' -> 'last' <> 'null'::jsonb
+    or v_result -> 'mdfeHistory' -> 'lastPayment' <> 'null'::jsonb
     or v_result -> 'mdfeHistory' -> 'open' <> '[]'::jsonb then
     raise exception 'FALHA 2: contexto do MDF-e %', v_result -> 'mdfeHistory';
   end if;
@@ -421,7 +422,9 @@ begin
     'SMARTFLOW_MDFE_PLATE_OPEN', '7 placa com MDF-e aberto');
   v_result := public.get_smartflow_document_context(v_freight2);
   if v_result -> 'mdfeHistory' -> 'open' -> 0 ->> 'plate' <> 'MDF1A23' or v_result -> 'mdfeHistory' -> 'open' -> 0 ->> 'ufFim' <> 'PR'
-    or (v_result -> 'mdfeHistory' -> 'last' ->> 'documentId')::uuid <> v_mdfe then
+    or (v_result -> 'mdfeHistory' -> 'last' ->> 'documentId')::uuid <> v_mdfe
+    -- O MDF-e de teste sai sem pagamento: o banco nao vem dele (D67).
+    or v_result -> 'mdfeHistory' -> 'lastPayment' <> 'null'::jsonb then
     raise exception 'FALHA 7: MDF-e aberto no contexto %', v_result -> 'mdfeHistory';
   end if;
   v_mdfe2 := (public.smartflow_mdfe_begin(v_freight2, v_operator, pg_temp.sf_payload(v_emitter_cnpj, 'MDF2B34', 'PR', '2'),
