@@ -1389,10 +1389,22 @@ const MDFE_GROUPS: readonly DraftGroupSpec[] = [
   { id: "condutor", label: "Condutor" },
   { id: "carga", label: "Carga" },
   { id: "seguro", label: "Seguro da carga" },
+  {
+    id: "contratante",
+    label: "Contratante",
+    description: "Quem contrata o frete: o tomador (CIF: remetente; FOB: destinatário).",
+  },
+  {
+    id: "pagamento",
+    label: "Pagamento do frete",
+    description: "A SEFAZ pede o pagamento no MDF-e de carga lotação da transportadora.",
+  },
   { id: "documentos", label: "Documentos e CIOT" },
+  // So na conferencia: o que o servidor acrescenta na hora do envio.
+  { id: "envio", label: "Envio" },
 ];
 
-const MDFE_CARGO_TYPE = [
+export const MDFE_CARGO_TYPE = [
   { value: "01", label: "01 · Granel sólido" },
   { value: "02", label: "02 · Granel líquido" },
   { value: "03", label: "03 · Frigorificada" },
@@ -1404,6 +1416,7 @@ const MDFE_CARGO_TYPE = [
   { value: "09", label: "09 · Perigosa (frigorificada)" },
   { value: "10", label: "10 · Perigosa (conteinerizada)" },
   { value: "11", label: "11 · Perigosa (carga geral)" },
+  { value: "12", label: "12 · Granel pressurizada" },
 ] as const;
 
 function liveDocument(
@@ -1415,6 +1428,142 @@ function liveDocument(
     (item) => item.docType === docType && statuses.includes(item.status),
   );
 }
+
+/**
+ * Tipo do emitente (D66): 1, prestador de servico de transporte, quando o frete tem CT-e (o MDF-e
+ * lista so CT-e, regra F14); 2, carga propria, quando o CT-e foi dispensado (lista as NF-e).
+ */
+export function mdfeIssuerType(context: DocumentContext): "1" | "2" {
+  return context.freight.requirements?.cte === false ? "2" : "1";
+}
+
+/** Chaves dos CT-e autorizados do frete (o MDF-e da transportadora lista so estes). */
+export function mdfeCteKeys(context: DocumentContext): string[] {
+  return liveDocument(context, "cte", ["autorizado"])
+    .map((item) => item.accessKey)
+    .filter((key): key is string => !!key);
+}
+
+/**
+ * Carga lotacao: um so documento no MDF-e (regras F55, F55a e F55b). O frete tem um CT-e, entao o
+ * MDF-e da transportadora e sempre lotacao; o de carga propria depende das NF-e aprovadas.
+ */
+export function mdfeLotacao(context: DocumentContext): boolean {
+  if (mdfeIssuerType(context) === "1") return true;
+  return approved(context).filter((item) => item.accessKey).length <= 1;
+}
+
+/** CIOT exigido no frete (o MDF-e leva o codigo no infCIOT). */
+function mdfeCiotRequired(context: DocumentContext) {
+  return context.freight.requirements?.ciot !== false;
+}
+
+function historyText(record: Record<string, unknown> | null | undefined, key: string) {
+  const value = record?.[key];
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Valor do ultimo MDF-e autorizado do cliente (seguro e dados bancarios se repetem, D67). */
+function fromLastMdfe(
+  part: "seguro" | "pagamento",
+  key: string,
+  normalize: (value: string) => string | null = (value) => value,
+) {
+  return (context: DocumentContext): AutoValue | null => {
+    const last = context.mdfeHistory?.last;
+    const raw = historyText(last?.[part], key);
+    const value = raw ? normalize(raw) : null;
+    if (!value) return null;
+    return {
+      value,
+      source: last?.number
+        ? `Último MDF-e autorizado (nº ${last.number})`
+        : "Último MDF-e autorizado",
+    };
+  };
+}
+
+function paymentMeansFromLast(context: DocumentContext): AutoValue | null {
+  const last = context.mdfeHistory?.last;
+  const payment = last?.pagamento;
+  const value = historyText(payment, "numero_banco")
+    ? "banco"
+    : historyText(payment, "cnpj_instituicao_pagamento")
+      ? "ipef"
+      : historyText(payment, "pix")
+        ? "pix"
+        : null;
+  return value
+    ? {
+        value,
+        source: last?.number
+          ? `Último MDF-e autorizado (nº ${last.number})`
+          : "Último MDF-e autorizado",
+      }
+    : null;
+}
+
+/** NCM do item principal (maior valor) das NF-e aprovadas. */
+function mainNcm(context: DocumentContext): AutoValue | null {
+  let best: { ncm: string; value: number; number: string | null } | null = null;
+  for (const item of approved(context)) {
+    const main = item.nfe?.items?.main;
+    const ncm = onlyDigits(main?.ncm ?? "");
+    if (/^\d{8}$/.test(ncm) && (!best || (main?.value ?? 0) > best.value)) {
+      best = { ncm, value: main?.value ?? 0, number: item.number };
+    }
+  }
+  return best
+    ? { value: best.ncm, source: `NF-e ${best.number ?? ""} · item principal`.trim() }
+    : null;
+}
+
+/** Tipo de carga ja escolhido no rascunho do CIOT (mesma tabela da ANTT, com dois digitos). */
+function cargoTypeFromCiot(context: DocumentContext): AutoValue | null {
+  const value = context.drafts.ciot?.["carga.tipo"]?.value;
+  const code = typeof value === "string" && /^\d{1,2}$/.test(value) ? value.padStart(2, "0") : null;
+  return code && MDFE_CARGO_TYPE.some((item) => item.value === code)
+    ? { value: code, source: "Rascunho do CIOT" }
+    : null;
+}
+
+/** Valor do contrato do frete: o valor da prestacao do CT-e autorizado, ou o valor do frete. */
+function contractValue(context: DocumentContext): AutoValue | null {
+  const cte = liveDocument(context, "cte", ["autorizado"]).find(
+    (item) => typeof item.value === "number" && item.value > 0,
+  );
+  if (cte?.value) {
+    return {
+      value: Math.round(cte.value * 100) / 100,
+      source: cte.number ? `CT-e nº ${cte.number}` : "CT-e autorizado",
+    };
+  }
+  return context.freight.freightValue && context.freight.freightValue > 0
+    ? { value: context.freight.freightValue, source: "Valor do frete" }
+    : null;
+}
+
+function tomadorParty(context: DocumentContext) {
+  const tomador = paymentTomador(context);
+  if (!tomador) return null;
+  return {
+    party: tomador.value === "remetente" ? context.sender : context.recipient,
+    source: tomador.value === "remetente" ? SOURCE.sender : SOURCE.recipient,
+  };
+}
+
+const OWNER_KIND_OPTIONS = [
+  { value: "0", label: "0 · TAC agregado" },
+  { value: "1", label: "1 · TAC independente" },
+  { value: "2", label: "2 · Outros (empresa)" },
+] as const;
+
+const OWNER_KIND_CODE: Record<string, string> = {
+  tac_agregado: "0",
+  tac_independente: "1",
+  outros: "2",
+};
 
 function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
   const trailers = context.trailers.flatMap((_, index) =>
@@ -1470,9 +1619,64 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
                 ? { value: rntrcForCte(c.vehicle.owner.rntrc), source: "Cadastro do proprietário" }
                 : null,
           },
+          {
+            key: "veiculo.proprietario.ie",
+            label: "Inscrição estadual do proprietário",
+            group: "veiculo",
+            kind: "stateRegistration",
+            editable: true,
+            required: false,
+            hint: 'Vazio ou "ISENTO" quando o proprietário não tem inscrição.',
+            auto: (c) => {
+              const ie = normalizeStateRegistration(c.vehicle?.owner?.stateRegistration);
+              return ie ? { value: ie, source: "Cadastro do proprietário" } : null;
+            },
+          },
+          {
+            key: "veiculo.proprietario.uf",
+            label: "UF do proprietário",
+            group: "veiculo",
+            kind: "uf",
+            editable: true,
+            required: true,
+            auto: (c) =>
+              c.vehicle?.owner?.uf
+                ? { value: c.vehicle.owner.uf.toUpperCase(), source: "Cadastro do proprietário" }
+                : null,
+          },
+          {
+            key: "veiculo.proprietario.tipo",
+            label: "Tipo do proprietário",
+            group: "veiculo",
+            kind: "select",
+            options: OWNER_KIND_OPTIONS,
+            editable: true,
+            required: true,
+            auto: (c) => {
+              const code = OWNER_KIND_CODE[c.vehicle?.owner?.ownerKind ?? ""];
+              return code ? { value: code, source: "Cadastro do proprietário" } : null;
+            },
+          },
         ]
       : [];
   return [
+    {
+      key: "tipo_emitente",
+      label: "Tipo do emitente",
+      group: "emitente",
+      kind: "select",
+      options: [
+        { value: "1", label: "1 · Prestador de serviço de transporte" },
+        { value: "2", label: "2 · Transporte de carga própria" },
+      ],
+      editable: false,
+      required: true,
+      hint: "Com CT-e, o MDF-e lista os CT-e; sem CT-e (carga própria), lista as NF-e.",
+      auto: (c) =>
+        mdfeIssuerType(c) === "1"
+          ? { value: "1", source: "Frete com CT-e" }
+          : { value: "2", source: "CT-e dispensado no frete" },
+    },
     {
       key: "municipio_carregamento",
       label: "Município de carregamento",
@@ -1557,7 +1761,7 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       options: MDFE_CARGO_TYPE,
       editable: true,
       required: true,
-      auto: () => null,
+      auto: cargoTypeFromCiot,
     },
     {
       key: "carga.produto_predominante",
@@ -1588,6 +1792,51 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       auto: cargoWeight,
     },
     {
+      key: "carga.ncm",
+      label: "NCM do produto predominante",
+      group: "carga",
+      kind: "text",
+      maxLength: 8,
+      pattern: { regex: /^\d{8}$/, message: "O NCM tem 8 números." },
+      editable: true,
+      required: true,
+      hint: "Obrigatório no MDF-e de carga lotação (um documento só).",
+      when: (_values, c) => mdfeLotacao(c),
+      auto: mainNcm,
+    },
+    {
+      key: "carga.cep_carregamento",
+      label: "CEP do local de carregamento",
+      group: "carga",
+      kind: "postalCode",
+      editable: true,
+      required: true,
+      when: (_values, c) => mdfeLotacao(c),
+      auto: (c) =>
+        partyAuto(
+          c,
+          "sender",
+          (p) => text(onlyDigits(p.postalCode)),
+          (p) => text(onlyDigits(p.postalCode)),
+        ),
+    },
+    {
+      key: "carga.cep_descarregamento",
+      label: "CEP do local de descarregamento",
+      group: "carga",
+      kind: "postalCode",
+      editable: true,
+      required: true,
+      when: (_values, c) => mdfeLotacao(c),
+      auto: (c) =>
+        partyAuto(
+          c,
+          "recipient",
+          (p) => text(onlyDigits(p.postalCode)),
+          (p) => text(onlyDigits(p.postalCode)),
+        ),
+    },
+    {
       key: "seguro.responsavel",
       label: "Responsável pelo seguro",
       group: "seguro",
@@ -1598,7 +1847,9 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       ],
       editable: true,
       required: true,
-      auto: () => null,
+      auto: fromLastMdfe("seguro", "responsavel_seguro", (value) =>
+        value === "1" || value === "2" ? value : null,
+      ),
     },
     {
       key: "seguro.seguradora_cnpj",
@@ -1607,7 +1858,7 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       kind: "cnpj",
       editable: true,
       required: true,
-      auto: () => null,
+      auto: fromLastMdfe("seguro", "cnpj_seguradora", (value) => normalizeTaxId(value) || null),
     },
     {
       key: "seguro.seguradora_nome",
@@ -1617,7 +1868,7 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       maxLength: 30,
       editable: true,
       required: true,
-      auto: () => null,
+      auto: fromLastMdfe("seguro", "nome_seguradora"),
     },
     {
       key: "seguro.apolice",
@@ -1627,7 +1878,7 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       maxLength: 20,
       editable: true,
       required: true,
-      auto: () => null,
+      auto: fromLastMdfe("seguro", "numero_apolice"),
     },
     {
       key: "seguro.averbacao",
@@ -1637,26 +1888,152 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       maxLength: 40,
       editable: true,
       required: true,
+      hint: "Cada viagem tem a sua averbação, informada pela seguradora.",
       auto: () => null,
     },
     {
       key: "contratante.documento",
       label: "CNPJ ou CPF do contratante",
-      group: "documentos",
+      group: "contratante",
       kind: "taxId",
       editable: true,
       required: true,
       auto: (c) => {
-        const tomador = paymentTomador(c);
-        if (!tomador) return null;
-        const party = tomador.value === "remetente" ? c.sender : c.recipient;
-        return party?.taxId
-          ? {
-              value: normalizeTaxId(party.taxId),
-              source: tomador.value === "remetente" ? SOURCE.sender : SOURCE.recipient,
-            }
+        const found = tomadorParty(c);
+        return found?.party?.taxId
+          ? { value: normalizeTaxId(found.party.taxId), source: found.source }
           : null;
       },
+    },
+    {
+      key: "contratante.nome",
+      label: "Nome do contratante",
+      group: "contratante",
+      kind: "text",
+      maxLength: 60,
+      editable: true,
+      required: true,
+      auto: (c) => {
+        const found = tomadorParty(c);
+        const name = text(found?.party?.name);
+        return name && found ? { value: name, source: found.source } : null;
+      },
+    },
+    {
+      key: "pagamento.valor_contrato",
+      label: "Valor do contrato",
+      group: "pagamento",
+      kind: "money",
+      editable: true,
+      required: true,
+      hint: "Vai como componente 04 (frete).",
+      when: (values) => values.tipo_emitente === "1",
+      auto: contractValue,
+    },
+    {
+      key: "pagamento.forma",
+      label: "Pagamento à vista ou a prazo",
+      group: "pagamento",
+      kind: "select",
+      options: [
+        { value: "0", label: "À vista" },
+        { value: "1", label: "A prazo" },
+      ],
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1",
+      auto: (c) =>
+        c.operation.paymentTermDays === null || c.operation.paymentTermDays === undefined
+          ? null
+          : {
+              value: c.operation.paymentTermDays > 0 ? "1" : "0",
+              source: `Prazo de pagamento do frete (${c.operation.paymentTermDays} dias)`,
+            },
+    },
+    {
+      key: "pagamento.vencimento",
+      label: "Vencimento da parcela",
+      group: "pagamento",
+      kind: "date",
+      editable: true,
+      required: true,
+      hint: "Não pode ser antes da emissão do MDF-e.",
+      when: (values) => values.tipo_emitente === "1" && values["pagamento.forma"] === "1",
+      auto: (c) => {
+        const start = dateOnly(c.operation.loadedAt) ?? dateOnly(c.operation.startedAt);
+        const days = c.operation.paymentTermDays;
+        if (!start || !days || days <= 0) return null;
+        const due = new Date(`${start}T12:00:00Z`);
+        due.setUTCDate(due.getUTCDate() + days);
+        return {
+          value: due.toISOString().slice(0, 10),
+          source: `Carregamento + prazo de ${days} dias`,
+        };
+      },
+    },
+    {
+      key: "pagamento.meio",
+      label: "Onde o frete é pago",
+      group: "pagamento",
+      kind: "select",
+      options: [
+        { value: "banco", label: "Banco e agência" },
+        { value: "ipef", label: "Instituição de pagamento de frete (IPEF)" },
+        { value: "pix", label: "Pix" },
+      ],
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1",
+      auto: paymentMeansFromLast,
+    },
+    {
+      key: "pagamento.banco",
+      label: "Código do banco",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 5,
+      pattern: { regex: /^\d{3,5}$/, message: "Use o código do banco, com 3 a 5 números." },
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1" && values["pagamento.meio"] === "banco",
+      auto: fromLastMdfe("pagamento", "numero_banco"),
+    },
+    {
+      key: "pagamento.agencia",
+      label: "Agência",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 10,
+      pattern: { regex: /^[0-9A-Za-z-]{1,10}$/, message: "Use só números, letras e hífen." },
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1" && values["pagamento.meio"] === "banco",
+      auto: fromLastMdfe("pagamento", "numero_agencia"),
+    },
+    {
+      key: "pagamento.ipef_cnpj",
+      label: "CNPJ da instituição de pagamento",
+      group: "pagamento",
+      kind: "cnpj",
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1" && values["pagamento.meio"] === "ipef",
+      auto: fromLastMdfe(
+        "pagamento",
+        "cnpj_instituicao_pagamento",
+        (value) => normalizeTaxId(value) || null,
+      ),
+    },
+    {
+      key: "pagamento.pix",
+      label: "Chave Pix",
+      group: "pagamento",
+      kind: "text",
+      maxLength: 60,
+      editable: true,
+      required: true,
+      when: (values) => values.tipo_emitente === "1" && values["pagamento.meio"] === "pix",
+      auto: fromLastMdfe("pagamento", "pix"),
     },
     {
       key: "documentos.cte",
@@ -1666,10 +2043,9 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       editable: false,
       required: false,
       hint: "Entram os CT-e autorizados deste frete.",
+      when: (values) => values.tipo_emitente === "1",
       auto: (c) => {
-        const keys = liveDocument(c, "cte", ["autorizado"])
-          .map((item) => item.accessKey)
-          .filter((key): key is string => !!key);
+        const keys = mdfeCteKeys(c);
         return keys.length ? { value: keys, source: "CT-e autorizado" } : null;
       },
     },
@@ -1680,7 +2056,8 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       kind: "keys",
       editable: false,
       required: false,
-      hint: "Usadas quando o frete não tem CT-e (carga própria).",
+      hint: "Carga própria: o MDF-e lista as NF-e aprovadas.",
+      when: (values) => values.tipo_emitente === "2",
       auto: nfeKeys,
     },
     {
@@ -1691,11 +2068,32 @@ function mdfeFields(context: DocumentContext): DraftFieldSpec[] {
       editable: false,
       required: false,
       hint: "Vem do CIOT gerado na ANTT ou registrado à mão.",
+      when: (_values, c) => mdfeCiotRequired(c),
       auto: (c) => {
-        const ciot = liveDocument(c, "ciot", ["gerado", "contingencia"]).find(
+        const ciot = liveDocument(c, "ciot", ["gerado", "contingencia", "encerrado"]).find(
           (item) => item.ciotCode,
         );
         return ciot?.ciotCode ? { value: ciot.ciotCode, source: "CIOT do frete" } : null;
+      },
+    },
+    {
+      key: "ciot.responsavel",
+      label: "Responsável pela geração do CIOT",
+      group: "documentos",
+      kind: "taxId",
+      editable: false,
+      required: false,
+      hint: "CIOT gerado na ANTT pelo FrotaK: a empresa emitente. Registrado à mão: quem gerou.",
+      when: (_values, c) => mdfeCiotRequired(c),
+      auto: (c) => {
+        const ciot = liveDocument(c, "ciot", ["gerado", "contingencia", "encerrado"]).find(
+          (item) => item.ciotCode,
+        );
+        if (!ciot) return null;
+        if (ciot.ciotResponsible) {
+          return { value: normalizeTaxId(ciot.ciotResponsible), source: "CIOT registrado à mão" };
+        }
+        return c.emitter ? { value: c.emitter.cnpj, source: SOURCE.emitter } : null;
       },
     },
   ];

@@ -8,6 +8,7 @@ import type {
   DraftValue,
 } from "@/modules/smartflow-docs/domain/documentDraft";
 import type { FleetType } from "@/modules/smartflow-docs/domain/fleetType";
+import type { MdfeSnapshot } from "@/modules/smartflow-docs/domain/mdfe";
 import type { NfeCheck, NfeList } from "@/modules/smartflow-docs/domain/nfe";
 import type {
   OwnerSnapshot,
@@ -191,6 +192,55 @@ export interface SmartflowCteRepository {
   consult(documentId: string): Promise<CteConsultReply>;
   cancel(input: { documentId: string; reason: string }): Promise<CteCancelReply>;
   correct(input: { documentId: string; field: string; value: string }): Promise<CteCorrectionReply>;
+  fileUrl(path: string): Promise<string>;
+}
+
+export interface MdfeEmitReply {
+  documentId: string;
+  status: string;
+  reference: string;
+  /** Sem resposta da Focus: o MDF-e fica em processamento e a consulta resolve. */
+  warning: string | null;
+}
+
+export interface MdfeConsultReply {
+  documentId: string;
+  status: string;
+  changed: boolean;
+}
+
+export interface MdfeCancelReply {
+  documentId: string;
+  status: string;
+  refused: boolean;
+  message: string | null;
+}
+
+export interface MdfeCloseReply {
+  documentId: string;
+  status: string;
+  refused: boolean;
+  /** Falha tecnica: o FrotaK tenta de novo sozinho. */
+  retrying: boolean;
+  message: string | null;
+  place: { codigo: string; nome: string; uf: string } | null;
+  date: string | null;
+}
+
+/**
+ * MDF-e do frete (Onda 6, demandas 30 a 36): leitura com a sessao do usuario (RLS) e acoes pelo
+ * servidor do TMS (/api/smartflow/mdfe/*), que guarda o token da Focus.
+ */
+export interface SmartflowMdfeRepository {
+  getMdfe(freightId: string): Promise<MdfeSnapshot>;
+  emit(input: { freightId: string; fingerprint: string }): Promise<MdfeEmitReply>;
+  consult(documentId: string): Promise<MdfeConsultReply>;
+  cancel(input: { documentId: string; reason: string }): Promise<MdfeCancelReply>;
+  close(input: {
+    documentId: string;
+    place: { codigo: string; uf: string };
+    date: string | null;
+  }): Promise<MdfeCloseReply>;
   fileUrl(path: string): Promise<string>;
 }
 

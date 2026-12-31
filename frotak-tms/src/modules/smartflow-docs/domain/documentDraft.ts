@@ -86,6 +86,35 @@ export interface ContextDocument {
   ciotVerifier?: string | null;
   anttNotice?: string | null;
   provider?: string | null;
+  /** CIOT registrado a mao: CPF ou CNPJ de quem gerou (vai no infCIOT do MDF-e). */
+  ciotResponsible?: string | null;
+  /** CT-e: valor total da prestacao enviado (o pagamento do frete no MDF-e). */
+  value?: number | null;
+}
+
+/** MDF-e aberto (processando ou autorizado) de outro frete do cliente: a SEFAZ recusa (611). */
+export interface OpenMdfe {
+  freightId: string;
+  reference: string;
+  number: string | null;
+  status: string;
+  plate: string | null;
+  ufFim: string | null;
+  authorizedAt: string | null;
+}
+
+/** O que o MDF-e reaproveita de outros fretes: ultimo seguro e pagamento e os MDF-e abertos. */
+export interface MdfeHistory {
+  last: {
+    documentId: string;
+    number: string | null;
+    authorizedAt: string | null;
+    /** seguros_carga[0] do ultimo MDF-e autorizado (formato da Focus). */
+    seguro: Record<string, unknown> | null;
+    /** modal_rodoviario.pagamentos[0] do ultimo MDF-e autorizado. */
+    pagamento: Record<string, unknown> | null;
+  } | null;
+  open: OpenMdfe[];
 }
 
 export interface ContextNfe {
@@ -127,6 +156,8 @@ export interface DocumentContext extends ReadinessSnapshot {
   editable: Record<DraftDocType, boolean>;
   /** Versoes vigentes do piso minimo da ANTT (Onda 5, demanda 21). */
   piso?: PisoContext;
+  /** Onda 6 (30): ultimo seguro e pagamento e MDF-e abertos de outros fretes. */
+  mdfeHistory?: MdfeHistory;
 }
 
 export interface AutoValue {

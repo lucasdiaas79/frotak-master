@@ -161,7 +161,7 @@ export class SupabaseCteServerStore implements CteServerStore {
   async saveHook(input: {
     tenantId: string;
     environment: FocusEnvironment;
-    event: "cte";
+    event: "cte" | "mdfe";
     hookId: string;
     url: string;
     cnpj: string;

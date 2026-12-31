@@ -24,6 +24,9 @@ import type { DocumentContext } from "@/modules/smartflow-docs/domain/documentDr
 
 export type FocusEnvironment = "homologacao" | "producao";
 
+/** Aviso da Focus por evento: o CT-e e o MDF-e usam a mesma URL do cliente. */
+export type FocusHookEvent = "cte" | "mdfe";
+
 export interface CteActor {
   userId: string;
   label: string;
@@ -118,7 +121,7 @@ export interface CteServerStore {
   saveHook(input: {
     tenantId: string;
     environment: FocusEnvironment;
-    event: "cte";
+    event: FocusHookEvent;
     hookId: string;
     url: string;
     cnpj: string;
@@ -226,7 +229,7 @@ export interface FocusGateway {
     token: string,
     body: {
       cnpj: string;
-      event: "cte";
+      event: FocusHookEvent;
       url: string;
       authorization: string;
       authorization_header: string;

@@ -289,6 +289,83 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
     "SMARTFLOW_CIOT_SOURCE_INVALID",
     "A resposta da ANTT não pôde ser registrada. Consulte de novo.",
   ],
+  // MDF-e (Onda 6) -------------------------------------------------------------------------------
+  [
+    "SMARTFLOW_MDFE_FREIGHT_CLOSED",
+    "O frete já foi encerrado. O MDF-e só é emitido com o frete em andamento.",
+  ],
+  ["SMARTFLOW_MDFE_NOT_REQUIRED", "O MDF-e foi dispensado neste frete."],
+  ["SMARTFLOW_MDFE_NFE_PENDING", "O MDF-e sai depois da NF-e aprovada na conferência."],
+  ["SMARTFLOW_MDFE_CTE_PENDING", "O MDF-e sai depois do CT-e autorizado."],
+  ["SMARTFLOW_MDFE_CIOT_PENDING", "O MDF-e leva o CIOT: ele sai depois do CIOT gerado."],
+  [
+    "SMARTFLOW_MDFE_FOCUS_NOT_READY",
+    "A Focus NF deste cliente não está pronta para emitir. Peça ao administrador da FrotaK para conferir a integração no Central.",
+  ],
+  [
+    "SMARTFLOW_MDFE_IN_PROGRESS",
+    "Já há um envio deste MDF-e em andamento. Aguarde a resposta da SEFAZ.",
+  ],
+  ["SMARTFLOW_MDFE_ALREADY_AUTHORIZED", "O MDF-e deste frete já está autorizado."],
+  [
+    "SMARTFLOW_MDFE_ALREADY_CLOSED",
+    "O MDF-e deste frete já foi encerrado. Não dá para cancelar nem emitir outro.",
+  ],
+  [
+    "SMARTFLOW_MDFE_PLATE_OPEN",
+    "Esta placa tem MDF-e aberto em outro frete para a mesma UF de fim. Encerre aquele MDF-e antes (a SEFAZ recusa, rejeição 611).",
+  ],
+  [
+    "SMARTFLOW_MDFE_CHANGED",
+    "Os dados do MDF-e mudaram desde a conferência. Confira de novo antes de emitir.",
+  ],
+  [
+    "SMARTFLOW_MDFE_NOT_READY",
+    "O MDF-e tem pendências. Resolva as pendências da conferência antes de emitir.",
+  ],
+  [
+    "SMARTFLOW_MDFE_PAYLOAD_INVALID",
+    "Os dados do MDF-e não foram aceitos. Confira de novo e emita.",
+  ],
+  [
+    "SMARTFLOW_MDFE_CONSULT_TOO_SOON",
+    "A situação acabou de ser consultada. Aguarde alguns segundos e tente de novo.",
+  ],
+  ["SMARTFLOW_MDFE_NOT_AUTHORIZED", "Só um MDF-e autorizado pode ser cancelado ou encerrado."],
+  [
+    "SMARTFLOW_MDFE_CANCEL_REASON",
+    "A justificativa do cancelamento precisa ter de 15 a 255 caracteres.",
+  ],
+  [
+    "SMARTFLOW_MDFE_CANCEL_DEADLINE",
+    "O prazo de cancelamento passou: a SEFAZ só aceita até 24 horas depois da autorização. Encerre o MDF-e.",
+  ],
+  [
+    "SMARTFLOW_MDFE_CANCEL_IN_PROGRESS",
+    "Já há um pedido de cancelamento em andamento para este MDF-e. Aguarde a resposta.",
+  ],
+  [
+    "SMARTFLOW_MDFE_CLOSE_IN_PROGRESS",
+    "O encerramento deste MDF-e já está em andamento. Aguarde a resposta.",
+  ],
+  [
+    "SMARTFLOW_MDFE_TRIP_NOT_FINISHED",
+    "O MDF-e só é encerrado depois que a viagem terminar (Rota finalizada ou frete concluído).",
+  ],
+  [
+    "SMARTFLOW_MDFE_CLOSE_PLACE",
+    "Escolha o município do encerramento na lista do IBGE, com a UF certa.",
+  ],
+  ["SMARTFLOW_MDFE_CLOSE_DATE", "A data do encerramento vai da autorização do MDF-e até hoje."],
+  [
+    "SMARTFLOW_MDFE_RESULT_INVALID",
+    "A resposta da Focus NF não pôde ser registrada. Consulte de novo.",
+  ],
+  [
+    "SMARTFLOW_MDFE_SOURCE_INVALID",
+    "A resposta da Focus NF não pôde ser registrada. Consulte de novo.",
+  ],
+  ["SMARTFLOW_MDFE_WEBHOOK_INVALID", "Aviso da Focus NF recusado: conteúdo inválido."],
   ["SMARTFLOW_DOCUMENT_NOT_FOUND", "Documento não encontrado. Atualize a página e tente de novo."],
   [
     "SMARTFLOW_FOCUS_UNAVAILABLE",

@@ -4,7 +4,9 @@ import type {
   FocusEnvironment,
   FocusGateway,
 } from "@/modules/smartflow-docs/application/cteServer";
+import type { MdfeFocusGateway } from "@/modules/smartflow-docs/application/mdfeServer";
 import type { CtePayload } from "@/modules/smartflow-docs/domain/cteMapping";
+import type { MdfePayload } from "@/modules/smartflow-docs/domain/mdfeMapping";
 
 // Focus NF por HTTP (API v2, autenticacao Basic com o token do cliente). Sem modulos do Node: a
 // rota do TMS roda com fetch e WebCrypto. Nunca lanca erro de rede: devolve status null e o tipo
@@ -38,7 +40,7 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-export class FocusNfeHttpGateway implements FocusGateway {
+export class FocusNfeHttpGateway implements FocusGateway, MdfeFocusGateway {
   baseUrl(environment: FocusEnvironment) {
     const override =
       environment === "producao"
@@ -136,12 +138,49 @@ export class FocusNfeHttpGateway implements FocusGateway {
     );
   }
 
+  // MDF-e (Onda 6): mesma autenticacao e mesmas regras de rede do CT-e.
+
+  emitMdfe(environment: FocusEnvironment, token: string, reference: string, payload: MdfePayload) {
+    return this.call(
+      environment,
+      token,
+      "POST",
+      `/v2/mdfe?ref=${encodeURIComponent(reference)}`,
+      payload,
+    );
+  }
+
+  consultMdfe(environment: FocusEnvironment, token: string, reference: string) {
+    return this.call(environment, token, "GET", `/v2/mdfe/${encodeURIComponent(reference)}`);
+  }
+
+  cancelMdfe(environment: FocusEnvironment, token: string, reference: string, reason: string) {
+    return this.call(environment, token, "DELETE", `/v2/mdfe/${encodeURIComponent(reference)}`, {
+      justificativa: reason,
+    });
+  }
+
+  closeMdfe(
+    environment: FocusEnvironment,
+    token: string,
+    reference: string,
+    body: { data: string; sigla_uf: string; nome_municipio: string },
+  ) {
+    return this.call(
+      environment,
+      token,
+      "POST",
+      `/v2/mdfe/${encodeURIComponent(reference)}/encerrar`,
+      body,
+    );
+  }
+
   createHook(
     environment: FocusEnvironment,
     token: string,
     body: {
       cnpj: string;
-      event: "cte";
+      event: "cte" | "mdfe";
       url: string;
       authorization: string;
       authorization_header: string;

@@ -28,6 +28,15 @@ import {
   openCteFile,
 } from "@/modules/smartflow-docs/application/cte";
 import {
+  cancelMdfe,
+  closeMdfe,
+  consultMdfe,
+  emitMdfe,
+  loadMdfe,
+  loadMdfeConference,
+  openMdfeFile,
+} from "@/modules/smartflow-docs/application/mdfe";
+import {
   approveNfe,
   attachNfe,
   informNfeKey,
@@ -44,6 +53,7 @@ import type {
   SmartflowCiotRepository,
   SmartflowCteRepository,
   SmartflowFiscalRepository,
+  SmartflowMdfeRepository,
   SmartflowNfeRepository,
   SmartflowReadinessFeed,
   SmartflowRepository,
@@ -69,6 +79,7 @@ import {
 } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowFiscal";
 import { SupabaseSmartflowCiotRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCiot";
 import { SupabaseSmartflowCteRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowCte";
+import { SupabaseSmartflowMdfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowMdfe";
 import { SupabaseSmartflowNfeRepository } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowNfe";
 
 export const smartflowRepository: SmartflowRepository = new SupabaseSmartflowRepository(supabase);
@@ -151,6 +162,40 @@ export function correctSmartflowCte(input: Parameters<typeof correctCte>[1]) {
 
 export function openSmartflowCteFile(path: string) {
   return openCteFile(smartflowCte, path);
+}
+
+// MDF-e (Onda 6, demandas 30 a 36): leitura pela sessao, Focus pelo servidor do TMS.
+export const smartflowMdfe: SmartflowMdfeRepository = new SupabaseSmartflowMdfeRepository(
+  supabase,
+  getCurrentAccessToken,
+);
+
+export function getSmartflowMdfe(freightId: string) {
+  return loadMdfe(smartflowMdfe, freightId);
+}
+
+export function getSmartflowMdfeConference(freightId: string) {
+  return loadMdfeConference(smartflowNfe, freightId);
+}
+
+export function emitSmartflowMdfe(input: Parameters<typeof emitMdfe>[1]) {
+  return emitMdfe(smartflowMdfe, input);
+}
+
+export function consultSmartflowMdfe(documentId: string) {
+  return consultMdfe(smartflowMdfe, documentId);
+}
+
+export function cancelSmartflowMdfe(input: Parameters<typeof cancelMdfe>[1]) {
+  return cancelMdfe(smartflowMdfe, input);
+}
+
+export function closeSmartflowMdfe(input: Parameters<typeof closeMdfe>[1]) {
+  return closeMdfe(smartflowMdfe, input);
+}
+
+export function openSmartflowMdfeFile(path: string) {
+  return openMdfeFile(smartflowMdfe, path);
 }
 
 // CIOT (Onda 5, demandas 20 a 29): leitura e registro a mao pela sessao, ANTT pelo servidor do TMS.

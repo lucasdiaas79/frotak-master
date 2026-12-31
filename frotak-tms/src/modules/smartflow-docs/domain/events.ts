@@ -632,6 +632,110 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         tone: "warning",
         actor,
       };
+    case "mdfe.consultado": {
+      // "Consultar agora" na tela (demanda 33).
+      const status = text(details.situacao) ?? event.toStatus;
+      return {
+        title: "MDF-e consultado na Focus NF",
+        description: [
+          status ? `Situação: ${docStatusWord("mdfe", status)}.` : null,
+          details.mudou === true ? "A situação mudou com a consulta." : "Nada mudou.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    }
+    case "mdfe.aviso_recebido": {
+      const status = text(details.situacao);
+      return {
+        title: "Aviso da Focus NF recebido",
+        description: [
+          status ? `A Focus NF avisou: ${status.replace(/_/g, " ")}.` : null,
+          text(details.statusSefaz) ? `Código SEFAZ ${text(details.statusSefaz)}.` : null,
+          "O FrotaK confirma pela consulta antes de mudar o MDF-e.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    }
+    case "mdfe.arquivos_guardados":
+      return {
+        title: "Arquivos do MDF-e guardados",
+        description: sentence(event.message),
+        tone: "success",
+        actor,
+      };
+    case "mdfe.cancelamento_solicitado":
+      return {
+        title: "Cancelamento do MDF-e pedido",
+        description: sentence(event.message) ? `Justificativa: ${sentence(event.message)}` : null,
+        tone: "warning",
+        actor,
+      };
+    case "mdfe.cancelamento_recusado":
+    case "mdfe.cancelamento_falhou": {
+      const refused = event.eventType === "mdfe.cancelamento_recusado";
+      return {
+        title: refused ? "Cancelamento recusado pela SEFAZ" : "Cancelamento do MDF-e sem resposta",
+        description: [
+          sentence(event.message),
+          text(details.statusSefaz) && refused ? `Código ${text(details.statusSefaz)}.` : null,
+          "O MDF-e continua autorizado.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: refused ? "danger" : "warning",
+        actor,
+      };
+    }
+    case "mdfe.encerramento_pendente":
+    case "mdfe.encerramento_agendado":
+    case "mdfe.encerramento_solicitado":
+    case "mdfe.encerramento_recusado":
+    case "mdfe.encerramento_falhou": {
+      // Encerramento (demanda 36): municipio, UF e data, e o que a SEFAZ respondeu.
+      const kind = event.eventType;
+      return {
+        title:
+          kind === "mdfe.encerramento_pendente"
+            ? "Encerre o MDF-e"
+            : kind === "mdfe.encerramento_agendado"
+              ? "Encerramento do MDF-e agendado"
+              : kind === "mdfe.encerramento_solicitado"
+                ? "Encerramento do MDF-e pedido"
+                : kind === "mdfe.encerramento_recusado"
+                  ? "Encerramento recusado pela SEFAZ"
+                  : "Encerramento do MDF-e sem resposta",
+        description: [
+          sentence(event.message),
+          kind === "mdfe.encerramento_recusado" && text(details.statusSefaz)
+            ? `Código ${text(details.statusSefaz)}.`
+            : null,
+          kind === "mdfe.encerramento_recusado" ? "O MDF-e continua aberto." : null,
+          kind === "mdfe.encerramento_falhou" ? "O FrotaK tenta de novo sozinho." : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone:
+          kind === "mdfe.encerramento_recusado"
+            ? "danger"
+            : kind === "mdfe.encerramento_falhou" || kind === "mdfe.encerramento_pendente"
+              ? "warning"
+              : "info",
+        actor,
+      };
+    }
+    case "mdfe.frete_cancelado":
+      return {
+        title: "Frete cancelado com MDF-e autorizado",
+        description: sentence(event.message),
+        tone: "warning",
+        actor,
+      };
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

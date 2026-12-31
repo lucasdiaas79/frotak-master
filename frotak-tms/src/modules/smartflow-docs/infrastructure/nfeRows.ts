@@ -4,6 +4,8 @@ import type {
   DocumentContext,
   DraftDocType,
   DraftValue,
+  MdfeHistory,
+  OpenMdfe,
   StoredDraft,
   StoredDraftEntry,
 } from "@/modules/smartflow-docs/domain/documentDraft";
@@ -267,6 +269,45 @@ function contextDocumentFromJson(value: unknown): ContextDocument | null {
     ciotVerifier: str(raw.ciotVerifier),
     anttNotice: str(raw.anttNotice),
     provider: str(raw.provider),
+    ciotResponsible: str(raw.ciotResponsible),
+    value: num(raw.value),
+  };
+}
+
+function openMdfeFromJson(value: unknown): OpenMdfe | null {
+  const raw = record(value);
+  const freightId = str(raw?.freightId);
+  if (!raw || !freightId) return null;
+  return {
+    freightId,
+    reference: str(raw.reference) ?? "",
+    number: str(raw.number),
+    status: str(raw.status) ?? "autorizado",
+    plate: str(raw.plate),
+    ufFim: str(raw.ufFim),
+    authorizedAt: str(raw.authorizedAt),
+  };
+}
+
+/** Ultimo seguro e pagamento e os MDF-e abertos de outros fretes (Onda 6). */
+export function mdfeHistoryFromJson(value: unknown): MdfeHistory {
+  const raw = record(value) ?? {};
+  const last = record(raw.last);
+  const documentId = str(last?.documentId);
+  return {
+    last:
+      last && documentId
+        ? {
+            documentId,
+            number: str(last.number),
+            authorizedAt: str(last.authorizedAt),
+            seguro: record(last.seguro),
+            pagamento: record(last.pagamento),
+          }
+        : null,
+    open: list(raw.open)
+      .map(openMdfeFromJson)
+      .filter((item): item is OpenMdfe => item !== null),
   };
 }
 
@@ -318,5 +359,6 @@ export function documentContextFromRpc(value: unknown): DocumentContext {
       mdfe: editable.mdfe === true,
     },
     piso: pisoContextFromJson(raw.piso),
+    mdfeHistory: mdfeHistoryFromJson(raw.mdfeHistory),
   };
 }
