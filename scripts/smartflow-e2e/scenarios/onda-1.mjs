@@ -1066,13 +1066,23 @@ export const scenarios = [
         ),
       );
       await reach("MDFE_REJEITADO", "MDF-e rejeitado", "mdfe-rejeitado");
-      simulate("Simulador Focus NF", insertFiscal(plate, "mdfe", "processando", "MDFE", 2, { replaces: 1 }));
+      // D71 (Onda 6): um MDF-e aberto por frete; a nova tentativa reaproveita o documento rejeitado
+      // e a mesma referencia, nao cria outro.
       simulate(
         "Simulador Focus NF",
         updateFiscal(
           plate,
           "MDFE",
-          2,
+          1,
+          "status = 'processando', last_error_code = null, last_error_kind = null, last_error_message = null",
+        ),
+      );
+      simulate(
+        "Simulador Focus NF",
+        updateFiscal(
+          plate,
+          "MDFE",
+          1,
           `status = 'autorizado', number = '330', series = '1', access_key = ${key("58", 330, "2")}, protocol = '935260000000330', authorized_at = clock_timestamp()`,
         ),
       );
@@ -1139,9 +1149,8 @@ export const scenarios = [
       await t.shot("timeline");
 
       const fiscal = count(`select count(*) from public.freight_fiscal_documents where freight_id = ${freightOf(plate)};`);
-      // O CT-e rejeitado e reenviado continua um documento so (D46); o MDF-e ainda segue o modelo de
-      // substituicao ate a Onda 6.
-      t.check(fiscal === 5, "banco: 5 documentos no frete certo (NF-e, CT-e, CIOT, 2 MDF-e)", fiscal);
+      // O CT-e rejeitado e reenviado continua um documento so (D46), e o MDF-e tambem (D71, Onda 6).
+      t.check(fiscal === 4, "banco: 4 documentos no frete certo (NF-e, CT-e, CIOT, MDF-e)", fiscal);
       const duplicated = sqlValue(
         `select string_agg(column_name, ',') from information_schema.columns
          where table_schema = 'public' and table_name = 'freight_fiscal_documents'
