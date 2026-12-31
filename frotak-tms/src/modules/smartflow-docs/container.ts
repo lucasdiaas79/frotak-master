@@ -76,6 +76,7 @@ import {
 } from "@/modules/smartflow-docs/application/release";
 import {
   loadSmartflowAccess,
+  loadTripSequence,
   reclassifyFreight,
 } from "@/modules/smartflow-docs/application/smartflowDocs";
 import type { FleetType } from "@/modules/smartflow-docs/domain/fleetType";
@@ -350,4 +351,8 @@ export function reclassifySmartflowFreight(input: {
   reason: string;
 }) {
   return reclassifyFreight(smartflowRepository, input);
+}
+
+export function getSmartflowTripSequence(freightId: string) {
+  return loadTripSequence(smartflowRepository, freightId);
 }

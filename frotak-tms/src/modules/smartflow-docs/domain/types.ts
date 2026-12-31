@@ -24,6 +24,9 @@ export interface FreightSmartflowState {
   docStatusUpdatedAt: string | null;
   driverPackageSentAt: string | null;
   driverConfirmedAt: string | null;
+  /** Em andamento quando o SmartFlow foi ligado (D83): termina no fluxo antigo. */
+  legacyFlow: boolean;
+  legacyFlowAt: string | null;
   updatedAt: string;
 }
 

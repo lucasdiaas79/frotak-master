@@ -15,6 +15,7 @@ import {
   documentFromRow,
   eventFromRow,
   stateFromRow,
+  tripSequenceFromRpc,
 } from "@/modules/smartflow-docs/infrastructure/rows";
 
 // No navegador, com a sessao do usuario: o RLS so entrega o SmartFlow de clientes com o modulo
@@ -72,6 +73,14 @@ export class SupabaseSmartflowRepository implements SmartflowRepository {
       .limit(limit);
     fail(error);
     return ((data ?? []) as unknown as Row[]).map(eventFromRow);
+  }
+
+  async getTripSequence(freightId: string) {
+    const { data, error } = await this.supabase.rpc("get_smartflow_trip_sequence", {
+      p_freight_id: freightId,
+    });
+    fail(error);
+    return tripSequenceFromRpc(data, freightId);
   }
 
   async reclassify(input: { freightId: string; fleetType: FleetType; reason: string }) {

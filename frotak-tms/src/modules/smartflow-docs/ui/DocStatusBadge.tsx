@@ -48,6 +48,19 @@ export function WaitingLoadingBadge({ className }: { className?: string }) {
   );
 }
 
+/** Frete em andamento quando o SmartFlow foi ligado (D83): segue o fluxo antigo. */
+export function LegacyFlowBadge({ className }: { className?: string }) {
+  return (
+    <Badge
+      data-smartflow-legacy-badge
+      title="Em andamento quando o SmartFlow foi ligado: termina no fluxo antigo."
+      className={cn(BADGE_CLASS, DOC_TONE_CLASS.muted, className)}
+    >
+      Fluxo antigo
+    </Badge>
+  );
+}
+
 /** As cinco frentes em pontos: pronta, em processamento, rejeitada ou pendente. */
 export function DocStreamDots({
   summary,

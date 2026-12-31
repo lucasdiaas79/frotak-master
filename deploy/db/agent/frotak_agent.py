@@ -776,6 +776,11 @@ def resolve_host(host):
     return connection(slug)
 
 
+ACTIVATION_ELSEWHERE = {
+    "smartflow_docs": "Ligue o SmartFlow pela aba Fiscal do cliente, em Ativação: lá a configuração é conferida antes.",
+}
+
+
 def set_entitlement(slug, payload):
     client_env(slug)
     meta = client_meta(slug)
@@ -785,6 +790,9 @@ def set_entitlement(slug, payload):
     function = {"module": "master_set_tenant_module", "product": "master_set_tenant_product"}.get(payload.get("kind"))
     if not function:
         raise AgentError(400, "INVALID_INPUT", "Liberação inválida.")
+    if payload["kind"] == "module" and code in ACTIVATION_ELSEWHERE and payload["enabled"]:
+        # Liga pela propria conferencia (D82); desligar continua por aqui.
+        raise AgentError(409, "ACTIVATION_ELSEWHERE", ACTIVATION_ELSEWHERE[code])
     enabled = "true" if payload["enabled"] else "false"
     psql(
         names_for(slug)["db"],
@@ -1051,6 +1059,70 @@ def smartflow_remove_integration(slug, provider):
     return smartflow_sql(
         slug,
         f"select public.smartflow_admin_remove_integration({literal(tenant)}::uuid, {literal(provider)});",
+    )
+
+
+# Ativacao conferida e monitoramento (Onda 8, D81 a D83). Ligar e desligar usam o usuario de
+# sistema do cliente, como as liberacoes; quem pediu vai no texto do ator.
+SMARTFLOW_MONITOR_HOURS = ("24", "168")
+SMARTFLOW_TRACE_MIN = 3
+SMARTFLOW_TRACE_MAX = 120
+
+
+def smartflow_activation(slug):
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(slug, f"select public.smartflow_admin_activation({literal(tenant)}::uuid);")
+
+
+def smartflow_switch(slug, payload, enabled):
+    client_env(slug)
+    meta = client_meta(slug)
+    function = "smartflow_admin_activate" if enabled else "smartflow_admin_deactivate"
+    return smartflow_sql(
+        slug,
+        f"select public.{function}({literal(meta['tenantId'])}::uuid, "
+        f"{literal(smartflow_actor(payload))}, {literal(meta['systemUserId'])}::uuid);",
+    )
+
+
+def query_value(query, key, default=""):
+    """Um valor so; repetido vira None (recusado)."""
+    values = query.get(key)
+    if not values:
+        return default
+    return values[0] if len(values) == 1 else None
+
+
+def smartflow_monitor(slug, query):
+    hours = query_value(query, "hours", "24")
+    if hours not in SMARTFLOW_MONITOR_HOURS:
+        raise AgentError(400, "INVALID_INPUT", "Janela inválida.")
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(slug, f"select public.smartflow_admin_monitor({literal(tenant)}::uuid, {hours});")
+
+
+def smartflow_trace(slug, query):
+    text = (query_value(query, "q") or "").strip()
+    if not SMARTFLOW_TRACE_MIN <= len(text) <= SMARTFLOW_TRACE_MAX or any(
+        ord(char) < 32 or ord(char) == 127 for char in text
+    ):
+        raise AgentError(400, "SMARTFLOW_TRACE_QUERY_INVALID", "SMARTFLOW_TRACE_QUERY_INVALID")
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(slug, f"select public.smartflow_admin_trace({literal(tenant)}::uuid, {literal(text)});")
+
+
+def smartflow_resolve_alert(slug, alert_id, payload):
+    if not UUID_RE.match(alert_id or ""):
+        raise AgentError(400, "INVALID_INPUT", "Alerta inválido.")
+    client_env(slug)
+    tenant = client_meta(slug)["tenantId"]
+    return smartflow_sql(
+        slug,
+        f"select public.smartflow_admin_resolve_alert({literal(tenant)}::uuid, "
+        f"{literal(alert_id.lower())}::uuid, {literal(smartflow_actor(payload))});",
     )
 
 
@@ -2519,6 +2591,22 @@ def smartflow_tick(slug, database, cfg, background=True):
         smartflow_sync_post(slug, token)
 
 
+SMARTFLOW_ALERT_EVERY_MINUTES = 5
+
+
+def smartflow_alert_tick(slug, database, now):
+    """Alertas do SmartFlow (D81): documento parado, encerramento parado e CIOT em contingencia
+    nao dependem de chamada ao fornecedor. O banco so examina quem esta com o SmartFlow ligado."""
+    if now.minute % SMARTFLOW_ALERT_EVERY_MINUTES:
+        return
+    try:
+        psql(database, "select public.smartflow_scan_alerts();")
+    except AgentError as error:
+        # Banco ainda sem a migration da Onda 8: nada a fazer, sem encher o log.
+        if "does not exist" not in str(error):
+            log(f"alertas do smartflow de {slug}: {scrub(error)}")
+
+
 def dispatch_tick(now):
     cfg = settings()
     push_time = now.hour == 11 and now.minute == 0
@@ -2528,6 +2616,7 @@ def dispatch_tick(now):
         database = names_for(slug)["db"]
         notification_tick(slug, database, now, cfg)
         smartflow_tick(slug, database, cfg)
+        smartflow_alert_tick(slug, database, now)
         try:
             active = psql(
                 database,
@@ -2634,11 +2723,23 @@ class Handler(BaseHTTPRequestHandler):
         raise AgentError(404, "NOT_FOUND", "Rota inexistente.")
 
     def smartflow_route(self, slug, method, rest):
-        """/clients/<slug>/smartflow[/emitter | /integrations/<fornecedor>[/secrets]]"""
+        """/clients/<slug>/smartflow[/emitter | /integrations/<fornecedor>[/secrets] | /activation |
+        /activate | /deactivate | /monitor?hours= | /trace?q= | /alerts/<id>/resolve]"""
         if not rest and method == "GET":
             return 200, smartflow_overview(slug)
         if rest == ["emitter"] and method == "POST":
             return 200, smartflow_save_emitter(slug, self.body())
+        if rest == ["activation"] and method == "GET":
+            return 200, smartflow_activation(slug)
+        if rest in (["activate"], ["deactivate"]) and method == "POST":
+            return 200, smartflow_switch(slug, self.body(), rest[0] == "activate")
+        if rest in (["monitor"], ["trace"]) and method == "GET":
+            query = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            if rest[0] == "monitor":
+                return 200, smartflow_monitor(slug, query)
+            return 200, smartflow_trace(slug, query)
+        if len(rest) == 3 and rest[0] == "alerts" and rest[2] == "resolve" and method == "POST":
+            return 200, smartflow_resolve_alert(slug, rest[1], self.body())
         if len(rest) in (2, 3) and rest[0] == "integrations":
             provider = smartflow_provider(rest[1])
             if len(rest) == 2 and method == "POST":

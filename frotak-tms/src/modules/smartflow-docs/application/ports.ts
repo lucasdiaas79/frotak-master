@@ -23,6 +23,7 @@ import type {
   ReleaseOverride,
   TripSnapshot,
 } from "@/modules/smartflow-docs/domain/release";
+import type { TripSequence } from "@/modules/smartflow-docs/domain/tripSequence";
 import type {
   DocEvent,
   FiscalDocument,
@@ -36,6 +37,8 @@ export interface SmartflowRepository {
   listStates(tenantId: string): Promise<FreightSmartflowState[]>;
   listDocuments(freightId: string): Promise<FiscalDocument[]>;
   listEvents(freightId: string, limit: number): Promise<DocEvent[]>;
+  /** Trechos do tiro longo do frete (demanda 42); um frete sem tiro longo volta sem trechos. */
+  getTripSequence(freightId: string): Promise<TripSequence>;
   reclassify(input: {
     freightId: string;
     fleetType: FleetType;

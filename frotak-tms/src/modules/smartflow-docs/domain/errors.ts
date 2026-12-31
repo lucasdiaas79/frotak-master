@@ -415,6 +415,11 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
     "Os documentos mudaram depois do envio: reenvie o pacote para o motorista confirmar.",
   ],
   ["SMARTFLOW_PACKAGE_ITEM_NOT_FOUND", "Este documento não está no pacote."],
+  // Onda 8 (D83): frete em andamento quando o SmartFlow foi ligado
+  [
+    "SMARTFLOW_LEGACY_FLOW",
+    "Este frete segue o fluxo antigo: o CT-e, o CIOT e o MDF-e vão pelos anexos do frete, como antes do SmartFlow.",
+  ],
   ["SMARTFLOW_RELEASE_NOT_BLOCKED", "A viagem não tem pendências: não precisa de exceção."],
   [
     "SMARTFLOW_RELEASE_REASON_REQUIRED",

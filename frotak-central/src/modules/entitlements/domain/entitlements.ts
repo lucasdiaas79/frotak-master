@@ -48,6 +48,20 @@ export function planProductChange(
   return changes;
 }
 
+/**
+ * Modulos que so ligam pela propria conferencia (D82). Desligar continua aqui: e o caminho de
+ * volta e nao apaga nada.
+ */
+const ACTIVATION_ELSEWHERE: Partial<Record<ModuleCode, string>> = {
+  smartflow_docs:
+    "Ligue o SmartFlow pela aba Fiscal do cliente, em Ativação: lá a configuração é conferida antes.",
+};
+
+/** Texto para o painel; null quando o modulo liga por aqui. */
+export function activationElsewhere(module: ModuleCode) {
+  return ACTIVATION_ELSEWHERE[module] ?? null;
+}
+
 /** Modulo so liga com o produto dele liberado; o modulo base nao desliga. */
 export function planModuleChange(
   current: TenantEntitlements,
@@ -55,6 +69,9 @@ export function planModuleChange(
   enabled: boolean,
 ): EntitlementChange[] {
   if (hasModule(current, module) === enabled) return [];
+
+  const elsewhere = activationElsewhere(module);
+  if (enabled && elsewhere) throw new DomainError("RULE_VIOLATION", elsewhere);
 
   const definition = findModule(module);
 

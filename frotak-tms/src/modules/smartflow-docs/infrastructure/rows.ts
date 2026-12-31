@@ -6,6 +6,12 @@ import { isFleetType } from "@/modules/smartflow-docs/domain/fleetType";
 import { isDocStatusCode, parseDocSummary } from "@/modules/smartflow-docs/domain/microstatus";
 import type { DocType } from "@/modules/smartflow-docs/domain/microstatus";
 import type {
+  SegmentDocument,
+  SegmentLifecycle,
+  TripSegment,
+  TripSequence,
+} from "@/modules/smartflow-docs/domain/tripSequence";
+import type {
   DocEvent,
   DocEventActor,
   DocRequirements,
@@ -24,7 +30,7 @@ type Row = Record<string, unknown>;
 export const STATE_COLUMNS =
   "freight_id, tenant_id, fleet_type, fleet_type_source, fleet_type_locked, fleet_type_reason, " +
   "fleet_type_changed_at, doc_status, doc_summary, doc_requirements, doc_status_updated_at, " +
-  "driver_package_sent_at, driver_confirmed_at, updated_at";
+  "driver_package_sent_at, driver_confirmed_at, legacy_flow, legacy_flow_at, updated_at";
 
 export const DOCUMENT_COLUMNS =
   "id, freight_id, doc_type, status, provider, environment, reference, access_key, number, " +
@@ -79,6 +85,8 @@ export function stateFromRow(row: Row): FreightSmartflowState {
     docStatusUpdatedAt: str(row.doc_status_updated_at),
     driverPackageSentAt: str(row.driver_package_sent_at),
     driverConfirmedAt: str(row.driver_confirmed_at),
+    legacyFlow: row.legacy_flow === true,
+    legacyFlowAt: str(row.legacy_flow_at),
     updatedAt: str(row.updated_at) ?? new Date(0).toISOString(),
   };
 }
@@ -162,5 +170,61 @@ export function accessFromRpc(value: unknown, workspaceId: string): SmartflowAcc
     tenantId: str(raw.tenantId) ?? "",
     moduleEnabled: raw.moduleEnabled === true,
     permissions,
+  };
+}
+
+const LIFECYCLES: readonly SegmentLifecycle[] = ["planned", "active", "completed", "cancelled"];
+
+function segmentDocument(value: unknown): SegmentDocument | null {
+  const raw = record(value);
+  const type = docType(raw.docType);
+  if (!type || !str(raw.id)) return null;
+  return {
+    id: String(raw.id),
+    docType: type,
+    status: String(raw.status ?? ""),
+    number: str(raw.number),
+    accessKey: str(raw.accessKey),
+    ciotCode: str(raw.ciotCode),
+    reference: str(raw.reference) ?? "",
+  };
+}
+
+/** get_smartflow_trip_sequence (202612310003): os trechos do tiro longo, em ordem. */
+export function tripSequenceFromRpc(value: unknown, freightId: string): TripSequence {
+  const raw = record(value);
+  const segments = (Array.isArray(raw.segments) ? raw.segments : []).map((item, index) => {
+    const segment = record(item);
+    return {
+      freightId: String(segment.freightId ?? ""),
+      position: Number(segment.position) || index + 1,
+      current: segment.current === true,
+      lifecycle: LIFECYCLES.includes(segment.lifecycle as SegmentLifecycle)
+        ? (segment.lifecycle as SegmentLifecycle)
+        : "planned",
+      stage: str(segment.stage),
+      sender: str(segment.sender),
+      senderPlace: str(segment.senderPlace),
+      recipient: str(segment.recipient),
+      recipientPlace: str(segment.recipientPlace),
+      product: str(segment.product),
+      startedAt: str(segment.startedAt),
+      completedAt: str(segment.completedAt),
+      releasedAt: str(segment.releasedAt),
+      releaseMode:
+        segment.releaseMode === "regular" || segment.releaseMode === "excecao"
+          ? segment.releaseMode
+          : null,
+      legacyFlow: segment.legacyFlow === true,
+      documents: (Array.isArray(segment.documents) ? segment.documents : [])
+        .map(segmentDocument)
+        .filter((document): document is SegmentDocument => document !== null),
+    } satisfies TripSegment;
+  });
+  return {
+    freightId: str(raw.freightId) ?? freightId,
+    cycleId: str(raw.cycleId),
+    total: Number(raw.total) || segments.length || 1,
+    segments,
   };
 }

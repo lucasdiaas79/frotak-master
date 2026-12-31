@@ -24,6 +24,7 @@ import {
   SupabaseCteServerStore,
   SupabaseCteUserGate,
 } from "@/modules/smartflow-docs/infrastructure/supabaseCteServer";
+import { SupabaseSmartflowAlertScanner } from "@/modules/smartflow-docs/infrastructure/supabaseSmartflowAlerts";
 import { WebCryptoCte } from "@/modules/smartflow-docs/infrastructure/webCryptoCte";
 import { getSupabaseAdmin } from "../../../../server/lib/supabase-admin.ts";
 
@@ -108,7 +109,16 @@ export async function handleSmartflowSync(request: Request) {
         });
         return { due: 0, consulted: 0, files: 0, closed: 0, failed: 1 };
       });
-    return jsonResponse({ ok: true, ...cte, ciot, mdfe });
+    // Alertas por varredura (44, D81), depois de cada documento ter tido a sua rodada.
+    const alerts = await new SupabaseSmartflowAlertScanner(getSupabaseAdmin())
+      .scan()
+      .catch((error: unknown) => {
+        console.error("[smartflow] alert scan failed", {
+          message: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+        });
+        return -1;
+      });
+    return jsonResponse({ ok: true, ...cte, ciot, mdfe, alerts });
   } catch (error) {
     return errorResponse("sync", error);
   }

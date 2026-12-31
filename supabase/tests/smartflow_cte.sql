@@ -145,6 +145,8 @@ declare
   v_row record;
   v_count integer;
   v_corr uuid := gen_random_uuid();
+  -- Avisos da Focus que já estavam no banco (o E2E deixa os dele): o teste conta só os seus.
+  v_hooks0 integer := (select count(*) from public.smartflow_focus_hooks);
 begin
   -- Cliente de teste ------------------------------------------------------------------------------
   insert into auth.users (id, aud, role, email, created_at, updated_at)
@@ -718,7 +720,7 @@ begin
   perform public.smartflow_focus_save_hook(v_tenant, 'homologacao', 'cte', 'hook123', 'https://sf.frotak.com/api/smartflow/focus/webhook/x', v_emitter_cnpj);
   perform public.smartflow_focus_save_hook(v_tenant, 'homologacao', 'cte', 'hook456', 'https://sf.frotak.com/api/smartflow/focus/webhook/x', v_emitter_cnpj);
   v_result := public.smartflow_focus_access(v_tenant);
-  if v_result -> 'hooks' -> 'homologacao:cte' ->> 'id' <> 'hook456' or (select count(*) from public.smartflow_focus_hooks) <> 1 then
+  if v_result -> 'hooks' -> 'homologacao:cte' ->> 'id' <> 'hook456' or (select count(*) from public.smartflow_focus_hooks) - v_hooks0 <> 1 then
     raise exception 'FALHA 12: aviso cadastrado %', v_result -> 'hooks';
   end if;
 

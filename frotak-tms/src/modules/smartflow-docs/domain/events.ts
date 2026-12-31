@@ -124,6 +124,11 @@ const INTEGRATION_LABEL: Record<string, string> = {
   ipef: "IPEF",
 };
 
+export function integrationLabel(value: string | null | undefined): string | null {
+  const integration = value?.trim();
+  return integration ? (INTEGRATION_LABEL[integration] ?? integration) : null;
+}
+
 function fleetLabel(value: unknown): string {
   return isFleetType(value) ? FLEET_TYPE_LABEL[value] : (text(value) ?? "-");
 }
@@ -921,6 +926,33 @@ export function describeDocEvent(event: DocEvent): DocEventView {
         actor,
       };
     }
+    // Ativação pelo Central (Onda 8, D83)
+    case "smartflow.fluxo_antigo":
+      return {
+        title: "Frete no fluxo antigo",
+        description: [
+          sentence(event.message),
+          text(details.ativado_por) ? `SmartFlow ligado por ${text(details.ativado_por)}.` : null,
+          "NF-e, CT-e, CIOT e MDF-e seguem como antes do SmartFlow e a saída não depende dele.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
+    case "smartflow.desligado":
+      return {
+        title: "SmartFlow desligado",
+        description: [
+          sentence(event.message),
+          text(details.desligado_por) ? `Desligado por ${text(details.desligado_por)}.` : null,
+          "Os documentos emitidos continuam neste frete; o que a Focus NF e a ANTT mandarem continua chegando.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        tone: "muted",
+        actor,
+      };
     default: {
       const [prefix, status] = event.eventType.split(".");
       if (prefix && status && isDocType(prefix)) return documentEventView(event, prefix, status);

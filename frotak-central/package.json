@@ -19,7 +19,8 @@
     "test:notifications": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-notifications-module.ts",
     "test:integrations": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-integrations-module.ts",
     "test:legacy-import": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-legacy-import-module.ts",
-    "test:smartflow-fiscal": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-smartflow-fiscal-module.ts"
+    "test:smartflow-fiscal": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-smartflow-fiscal-module.ts",
+    "test:smartflow-operations": "node --experimental-strip-types --import ./scripts/alias-loader.mjs --test scripts/test-smartflow-operations-module.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

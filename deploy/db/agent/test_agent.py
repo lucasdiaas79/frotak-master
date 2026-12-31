@@ -348,3 +348,153 @@ class SmartflowFiscal(unittest.TestCase):
             with self.assertRaises(agent.AgentError) as raised:
                 handler.smartflow_route("acme", method, rest)
             self.assertEqual(raised.exception.status, 404)
+
+
+class SmartflowOperacao(unittest.TestCase):
+    """Ativacao conferida e monitoramento (Onda 8, D81 a D83)."""
+
+    TENANT = "11111111-1111-4111-8111-111111111111"
+    SYSTEM = "99999999-9999-4999-8999-999999999999"
+    ALERT = "22222222-2222-4222-8222-222222222222"
+
+    def setUp(self):
+        self.saved = (agent.psql, agent.client_env, agent.client_meta, agent.names_for, agent.log)
+        self.statements = []
+        self.logs = []
+        self.failure = None
+        agent.client_env = lambda slug: {}
+        agent.client_meta = lambda slug: {"tenantId": self.TENANT, "systemUserId": self.SYSTEM}
+        agent.names_for = lambda slug: {"db": f"frotak_{slug}"}
+        agent.log = lambda message: self.logs.append(message)
+
+        def fake_psql(database, statement, user="supabase_admin"):
+            self.statements.append((database, statement))
+            if self.failure:
+                raise self.failure
+            return '{"ok": true}'
+
+        agent.psql = fake_psql
+
+    def tearDown(self):
+        (agent.psql, agent.client_env, agent.client_meta, agent.names_for, agent.log) = self.saved
+
+    def last(self):
+        return self.statements[-1][1]
+
+    def test_funcoes_da_ativacao_e_do_monitoramento(self):
+        agent.smartflow_activation("acme")
+        self.assertIn(f"public.smartflow_admin_activation('{self.TENANT}'::uuid)", self.last())
+        agent.smartflow_switch("acme", {"actor": "ops@frotak"}, True)
+        self.assertIn(
+            f"public.smartflow_admin_activate('{self.TENANT}'::uuid, 'ops@frotak', '{self.SYSTEM}'::uuid)",
+            self.last(),
+        )
+        agent.smartflow_switch("acme", {"actor": "O'Hara"}, False)
+        self.assertIn(
+            f"public.smartflow_admin_deactivate('{self.TENANT}'::uuid, 'O''Hara', '{self.SYSTEM}'::uuid)",
+            self.last(),
+        )
+        agent.smartflow_monitor("acme", {})
+        self.assertIn(f"public.smartflow_admin_monitor('{self.TENANT}'::uuid, 24)", self.last())
+        agent.smartflow_monitor("acme", {"hours": ["168"]})
+        self.assertIn(f"public.smartflow_admin_monitor('{self.TENANT}'::uuid, 168)", self.last())
+        agent.smartflow_trace("acme", {"q": ["  ref'; drop table x;--  "]})
+        self.assertIn(
+            f"public.smartflow_admin_trace('{self.TENANT}'::uuid, 'ref''; drop table x;--')", self.last()
+        )
+        agent.smartflow_resolve_alert("acme", self.ALERT.upper(), {"actor": "ops@frotak"})
+        self.assertIn(
+            f"public.smartflow_admin_resolve_alert('{self.TENANT}'::uuid, '{self.ALERT}'::uuid, 'ops@frotak')",
+            self.last(),
+        )
+        self.assertTrue(all(database == "frotak_acme" for database, _ in self.statements))
+
+    def test_pedido_invalido_nao_chega_ao_banco(self):
+        casos = [
+            (lambda: agent.smartflow_monitor("acme", {"hours": ["48"]}), "INVALID_INPUT"),
+            (lambda: agent.smartflow_monitor("acme", {"hours": ["24", "168"]}), "INVALID_INPUT"),
+            (lambda: agent.smartflow_monitor("acme", {"hours": ["24; select 1"]}), "INVALID_INPUT"),
+            (lambda: agent.smartflow_trace("acme", {}), "SMARTFLOW_TRACE_QUERY_INVALID"),
+            (lambda: agent.smartflow_trace("acme", {"q": ["  ab  "]}), "SMARTFLOW_TRACE_QUERY_INVALID"),
+            (lambda: agent.smartflow_trace("acme", {"q": ["x" * 121]}), "SMARTFLOW_TRACE_QUERY_INVALID"),
+            (lambda: agent.smartflow_trace("acme", {"q": ["abc" + chr(10) + "def"]}), "SMARTFLOW_TRACE_QUERY_INVALID"),
+            (lambda: agent.smartflow_resolve_alert("acme", "1; drop", {}), "INVALID_INPUT"),
+        ]
+        for caso, code in casos:
+            with self.assertRaises(agent.AgentError) as raised:
+                caso()
+            self.assertEqual((raised.exception.status, raised.exception.code), (400, code))
+        self.assertEqual(self.statements, [])
+
+    def test_ativacao_travada_volta_com_o_codigo_para_o_central(self):
+        self.failure = agent.AgentError(
+            500, "SQL_FAILED", "SQL falhou em frotak_acme: ERROR:  SMARTFLOW_ACTIVATION_BLOCKED:EMITENTE,FOCUS"
+        )
+        with self.assertRaises(agent.AgentError) as raised:
+            agent.smartflow_switch("acme", {"actor": "ops@frotak"}, True)
+        self.assertEqual(
+            (raised.exception.status, raised.exception.code, raised.exception.message),
+            (400, "SMARTFLOW_ACTIVATION_BLOCKED", "SMARTFLOW_ACTIVATION_BLOCKED:EMITENTE"),
+        )
+        self.failure = agent.AgentError(500, "SQL_FAILED", "SQL falhou em frotak_acme: ERROR:  SMARTFLOW_ALERT_NOT_FOUND")
+        with self.assertRaises(agent.AgentError) as raised:
+            agent.smartflow_resolve_alert("acme", self.ALERT, {})
+        self.assertEqual(raised.exception.code, "SMARTFLOW_ALERT_NOT_FOUND")
+
+    def test_rotas(self):
+        handler = object.__new__(agent.Handler)
+        handler.body = lambda: {"actor": "ops@frotak"}
+        handler.path = "/clients/acme/smartflow/activation"
+        self.assertEqual(handler.smartflow_route("acme", "GET", ["activation"]), (200, {"ok": True}))
+        self.assertEqual(handler.smartflow_route("acme", "POST", ["activate"])[0], 200)
+        self.assertIn("smartflow_admin_activate(", self.last())
+        self.assertEqual(handler.smartflow_route("acme", "POST", ["deactivate"])[0], 200)
+        self.assertIn("smartflow_admin_deactivate(", self.last())
+        handler.path = "/clients/acme/smartflow/monitor?hours=168"
+        self.assertEqual(handler.smartflow_route("acme", "GET", ["monitor"])[0], 200)
+        self.assertIn("::uuid, 168)", self.last())
+        handler.path = "/clients/acme/smartflow/trace?q=a%20b%26c%3D1"
+        self.assertEqual(handler.smartflow_route("acme", "GET", ["trace"])[0], 200)
+        self.assertIn("'a b&c=1')", self.last())
+        handler.path = f"/clients/acme/smartflow/alerts/{self.ALERT}/resolve"
+        self.assertEqual(handler.smartflow_route("acme", "POST", ["alerts", self.ALERT, "resolve"])[0], 200)
+        self.assertIn("smartflow_admin_resolve_alert(", self.last())
+        for method, rest in (
+            ("POST", ["activation"]),
+            ("GET", ["activate"]),
+            ("POST", ["monitor"]),
+            ("GET", ["alerts", self.ALERT, "resolve"]),
+            ("POST", ["alerts", self.ALERT]),
+        ):
+            with self.assertRaises(agent.AgentError) as raised:
+                handler.smartflow_route("acme", method, rest)
+            self.assertEqual(raised.exception.status, 404)
+
+    def test_smartflow_nao_liga_pelo_painel_de_modulos(self):
+        with self.assertRaises(agent.AgentError) as raised:
+            agent.set_entitlement("acme", {"kind": "module", "code": "smartflow_docs", "enabled": True})
+        self.assertEqual((raised.exception.status, raised.exception.code), (409, "ACTIVATION_ELSEWHERE"))
+        self.assertIn("aba Fiscal", raised.exception.message)
+        self.assertEqual(self.statements, [])
+        # Desligar continua por ali, e os outros modulos nao mudam.
+        agent.set_entitlement("acme", {"kind": "module", "code": "smartflow_docs", "enabled": False})
+        self.assertIn("master_set_tenant_module(", self.last())
+        self.assertIn("'smartflow_docs', false,", self.last())
+        agent.set_entitlement("acme", {"kind": "module", "code": "sascar", "enabled": True})
+        self.assertIn("'sascar', true,", self.last())
+
+    def test_exame_de_alertas_a_cada_cinco_minutos(self):
+        def at(minute):
+            return agent.datetime.datetime(2026, 12, 31, 12, minute, tzinfo=agent.datetime.timezone.utc)
+
+        agent.smartflow_alert_tick("acme", "frotak_acme", at(6))
+        self.assertEqual(self.statements, [])
+        agent.smartflow_alert_tick("acme", "frotak_acme", at(5))
+        self.assertEqual(self.statements, [("frotak_acme", "select public.smartflow_scan_alerts();")])
+        # Banco sem a migration: em silencio. Outra falha: no log, sem derrubar os disparos.
+        self.failure = agent.AgentError(500, "SQL_FAILED", "function public.smartflow_scan_alerts() does not exist")
+        agent.smartflow_alert_tick("acme", "frotak_acme", at(10))
+        self.assertEqual(self.logs, [])
+        self.failure = agent.AgentError(500, "SQL_FAILED", "connection refused")
+        agent.smartflow_alert_tick("acme", "frotak_acme", at(15))
+        self.assertEqual(len(self.logs), 1)

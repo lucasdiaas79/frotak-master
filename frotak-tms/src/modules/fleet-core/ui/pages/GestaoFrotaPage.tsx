@@ -127,7 +127,11 @@ import type { FleetSegment, FleetType } from "@/modules/smartflow-docs/domain/fl
 import { docStatusInfo } from "@/modules/smartflow-docs/domain/microstatus";
 import type { DocStatusInfo } from "@/modules/smartflow-docs/domain/microstatus";
 import type { FreightSmartflowState } from "@/modules/smartflow-docs/domain/types";
-import { DocStatusBadge, DocStreamDots } from "@/modules/smartflow-docs/ui/DocStatusBadge";
+import {
+  DocStatusBadge,
+  DocStreamDots,
+  LegacyFlowBadge,
+} from "@/modules/smartflow-docs/ui/DocStatusBadge";
 import { FleetSegmentTabs } from "@/modules/smartflow-docs/ui/FleetSegmentTabs";
 import { SmartflowFreightPanel } from "@/modules/smartflow-docs/ui/SmartflowFreightPanel";
 import { useSmartflowBoard } from "@/modules/smartflow-docs/ui/useSmartflowBoard";
@@ -208,9 +212,14 @@ interface FreightDemand extends Vehicle {
   product?: Product;
   documents: FreightDocuments;
   situacao: Exclude<Situacao, "all">;
-  /** SmartFlow ligado: classificação do frete (segmento do Kanban) e estado documental. */
+  /**
+   * SmartFlow ligado: classificação do frete (segmento do Kanban) e estado documental. Frete do
+   * fluxo antigo (D83) fica sem o estado: o quadro trata como antes do SmartFlow.
+   */
   fleetType?: FleetType;
   smartflow?: FreightSmartflowState;
+  /** Em andamento quando o SmartFlow foi ligado (D83). */
+  smartflowLegacy?: boolean;
 }
 
 interface MicroStatus {
@@ -891,7 +900,8 @@ export function GestaoFrotaPage() {
         const implementModels = trailerImplementModels(vehicle, trailersById);
         const trailerLabel = vehicleTrailerLabel(vehicle, trailers, "");
         const linkedProduct = vehicle.productId ? productsById.get(vehicle.productId) : undefined;
-        const smartflowState = smartflowOn ? smartflowStateOf(vehicle.currentFreightId) : undefined;
+        const smartflowRaw = smartflowOn ? smartflowStateOf(vehicle.currentFreightId) : undefined;
+        const smartflowState = smartflowRaw?.legacyFlow ? undefined : smartflowRaw;
         const docInfo =
           smartflowState && macroStage.id === "AGUARDANDO_CTE"
             ? docStatusInfo(smartflowState.docStatus)
@@ -928,6 +938,7 @@ export function GestaoFrotaPage() {
               })
             : undefined,
           smartflow: smartflowState,
+          smartflowLegacy: smartflowRaw?.legacyFlow === true,
         };
       })
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -2094,7 +2105,7 @@ export function GestaoFrotaPage() {
                 <SmartflowFreightPanel
                   freightId={selectedDemand.currentFreightId}
                   freightCode={selectedDemand.code}
-                  state={selectedDemand.smartflow}
+                  state={smartflowStateOf(selectedDemand.currentFreightId)}
                   access={smartflow.access}
                   documentationStarted={macroStageReachedDocumentation(
                     selectedDemand.macroStage.id,
@@ -2663,8 +2674,9 @@ function FreightCard({
           )}
         </div>
       </button>
-      <div className="mt-2 flex min-w-0 items-center">
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1">
         <MicroStatusBadge status={demand.microStatus} />
+        {demand.smartflowLegacy && <LegacyFlowBadge />}
       </div>
       {docState && (
         <DocStreamDots summary={docState.docSummary} code={docState.docStatus} className="mt-1.5" />
@@ -2814,8 +2826,10 @@ function FreightTable({
                 </td>
                 {smartflowOn && (
                   <td>
-                    {demand.smartflow?.docStatus &&
-                    macroStageReachedDocumentation(demand.macroStage.id) ? (
+                    {demand.smartflowLegacy ? (
+                      <LegacyFlowBadge />
+                    ) : demand.smartflow?.docStatus &&
+                      macroStageReachedDocumentation(demand.macroStage.id) ? (
                       <DocStatusBadge code={demand.smartflow.docStatus} />
                     ) : (
                       <span className="text-muted-foreground">-</span>

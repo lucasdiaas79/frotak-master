@@ -135,7 +135,10 @@ export function toFiscalOverview(raw: unknown): FiscalOverview {
 export function fiscalDomainError(message: string): DomainError | null {
   const known = fiscalErrorMessage(message);
   if (!known) return null;
-  if (/SMARTFLOW_TENANT_NOT_FOUND/.test(message))
+  if (/SMARTFLOW_(TENANT|ALERT)_NOT_FOUND/.test(message))
     return new DomainError("NOT_FOUND", known.message);
+  if (/SMARTFLOW_ACTIVATION_BLOCKED/.test(message)) {
+    return new DomainError("RULE_VIOLATION", known.message);
+  }
   return new DomainError("INVALID_INPUT", known.message);
 }

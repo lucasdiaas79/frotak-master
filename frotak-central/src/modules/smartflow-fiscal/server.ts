@@ -4,7 +4,23 @@ import { DomainError } from "@/core/domain/domain-error";
 import { isClientDatabaseMode } from "@/core/server/agent-client";
 import { runUseCase } from "@/core/server/run-use-case";
 import { getSupabaseAdmin } from "@/core/server/supabase-admin";
-import type { FiscalDeps } from "@/modules/smartflow-fiscal/application/ports";
+import type { FiscalDeps, OperationsDeps } from "@/modules/smartflow-fiscal/application/ports";
+import {
+  activateSmartflow,
+  deactivateSmartflow,
+  loadActivation,
+  loadMonitor,
+  resolveSmartflowAlert,
+  traceSmartflow,
+} from "@/modules/smartflow-fiscal/application/manage-operations";
+import { isMonitorWindow } from "@/modules/smartflow-fiscal/domain/operations";
+import { SupabaseEntitlementRepository } from "@/modules/entitlements/infrastructure/supabase-entitlement-repository";
+import {
+  AgentOperationsRepository,
+  CentralModuleRecord,
+  SupabaseOperationsAudit,
+  SupabaseOperationsRepository,
+} from "@/modules/smartflow-fiscal/infrastructure/operations-repositories";
 import {
   loadFiscal,
   removeFiscalIntegration,
@@ -252,4 +268,86 @@ export const testAnttFn = createServerFn({ method: "POST" })
   .validator((input: { tenantId: string }) => ({ tenantId: tenantId(input?.tenantId) }))
   .handler(async ({ data, context }) =>
     runUseCase("smartflow-fiscal.antt-test", () => testAntt(deps(), context.actor, data.tenantId)),
+  );
+
+// Ativação conferida e monitoramento (Onda 8, D81 a D83) ------------------------------------------
+
+function operations(actorUserId: string): OperationsDeps {
+  const supabase = getSupabaseAdmin();
+  const perClient = isClientDatabaseMode();
+  return {
+    repository: perClient
+      ? new AgentOperationsRepository(supabase)
+      : new SupabaseOperationsRepository(supabase, actorUserId),
+    catalog: new CentralModuleRecord(new SupabaseEntitlementRepository(supabase), perClient),
+    audit: new SupabaseOperationsAudit(supabase),
+  };
+}
+
+export const loadSmartflowActivationFn = createServerFn({ method: "GET" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string }) => ({ tenantId: tenantId(input?.tenantId) }))
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.activation", () =>
+      loadActivation(operations(context.actor.userId), data.tenantId),
+    ),
+  );
+
+export const activateSmartflowFn = createServerFn({ method: "POST" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string }) => ({ tenantId: tenantId(input?.tenantId) }))
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.activate", () =>
+      activateSmartflow(operations(context.actor.userId), context.actor, data.tenantId),
+    ),
+  );
+
+export const deactivateSmartflowFn = createServerFn({ method: "POST" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string }) => ({ tenantId: tenantId(input?.tenantId) }))
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.deactivate", () =>
+      deactivateSmartflow(operations(context.actor.userId), context.actor, data.tenantId),
+    ),
+  );
+
+export const loadSmartflowMonitorFn = createServerFn({ method: "GET" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string; hours: number }) => {
+    if (!isMonitorWindow(input?.hours)) invalid();
+    return { tenantId: tenantId(input?.tenantId), hours: input.hours };
+  })
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.monitor", () =>
+      loadMonitor(operations(context.actor.userId), data.tenantId, data.hours),
+    ),
+  );
+
+export const traceSmartflowFn = createServerFn({ method: "GET" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string; query: string }) => ({
+    tenantId: tenantId(input?.tenantId),
+    query: text(input?.query, 200),
+  }))
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.trace", () =>
+      traceSmartflow(operations(context.actor.userId), data.tenantId, data.query),
+    ),
+  );
+
+export const resolveSmartflowAlertFn = createServerFn({ method: "POST" })
+  .middleware([platformAuth])
+  .validator((input: { tenantId: string; alertId: string }) => {
+    if (typeof input?.alertId !== "string" || !UUID.test(input.alertId)) invalid();
+    return { tenantId: tenantId(input?.tenantId), alertId: input.alertId };
+  })
+  .handler(async ({ data, context }) =>
+    runUseCase("smartflow-fiscal.resolve-alert", () =>
+      resolveSmartflowAlert(
+        operations(context.actor.userId),
+        context.actor,
+        data.tenantId,
+        data.alertId,
+      ),
+    ),
   );

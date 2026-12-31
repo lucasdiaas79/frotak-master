@@ -245,6 +245,8 @@ const state = (overrides: Partial<FreightSmartflowState> = {}): FreightSmartflow
   docStatusUpdatedAt: null,
   driverPackageSentAt: null,
   driverConfirmedAt: null,
+  legacyFlow: false,
+  legacyFlowAt: null,
   updatedAt: "2026-12-28T10:00:00+00:00",
   ...overrides,
 });
@@ -915,6 +917,9 @@ function fakeRepository(overrides: Partial<SmartflowRepository> = {}) {
     },
     async listEvents() {
       return [];
+    },
+    async getTripSequence(freightId) {
+      return { freightId, cycleId: null, total: 1, segments: [] };
     },
     async reclassify(input) {
       calls.push(`reclassify:${input.freightId}:${input.fleetType}:${input.reason}`);

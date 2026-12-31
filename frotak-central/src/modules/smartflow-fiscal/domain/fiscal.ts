@@ -721,6 +721,16 @@ export function fiscalErrorMessage(raw: string): { message: string; field: strin
       return { message: "Cliente não encontrado.", field: null };
     case "PROVIDER_UNKNOWN":
       return { message: "Integração desconhecida.", field: null };
+    // Onda 8 (D81, D82)
+    case "ACTIVATION_BLOCKED":
+      return {
+        message: "O SmartFlow não foi ligado: resolva as pendências da ativação.",
+        field: null,
+      };
+    case "ALERT_NOT_FOUND":
+      return { message: "Este alerta já foi encerrado.", field: null };
+    case "TRACE_QUERY_INVALID":
+      return { message: "Busque com 3 a 120 caracteres.", field: null };
     default:
       return { message: "O banco do cliente recusou a configuração.", field: null };
   }

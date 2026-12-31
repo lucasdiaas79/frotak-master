@@ -9,6 +9,12 @@ import type {
   IntegrationTest,
   Municipality,
 } from "@/modules/smartflow-fiscal/domain/fiscal";
+import type {
+  ActivationOutcome,
+  ActivationReport,
+  MonitorSnapshot,
+  TraceResult,
+} from "@/modules/smartflow-fiscal/domain/operations";
 
 /** Segredo cifrado (AES-256-GCM), no formato que o banco aceita (D29). */
 export type SealedSecret = {
@@ -124,4 +130,41 @@ export type FiscalDeps = {
   certificates: CertificateReader;
   audit: FiscalAudit;
   now: () => Date;
+};
+
+// Ativação conferida e monitoramento (Onda 8, D81 a D83) ------------------------------------------
+
+/**
+ * Funções smartflow_admin_* da Onda 8 no banco do cliente: pelo agente (banco por cliente) ou
+ * direto com service_role (banco único).
+ */
+export interface OperationsRepository {
+  activation(tenantId: string): Promise<ActivationReport>;
+  activate(tenantId: string, actorLabel: string): Promise<ActivationOutcome>;
+  deactivate(tenantId: string, actorLabel: string): Promise<ActivationOutcome>;
+  monitor(tenantId: string, hours: number): Promise<MonitorSnapshot>;
+  trace(tenantId: string, query: string): Promise<TraceResult>;
+  resolveAlert(tenantId: string, alertId: string, actorEmail: string): Promise<void>;
+}
+
+/** Catálogo do Central: o módulo smartflow_docs aparece ligado ou desligado na ficha. */
+export interface ModuleRecord {
+  modules(tenantId: string): Promise<{ products: string[]; modules: string[] } | null>;
+  setSmartflow(tenantId: string, enabled: boolean, actorUserId: string): Promise<void>;
+}
+
+export type OperationsAuditAction =
+  "smartflow_activated" | "smartflow_deactivated" | "smartflow_alert_resolved";
+
+export type OperationsDeps = {
+  repository: OperationsRepository;
+  catalog: ModuleRecord;
+  audit: {
+    record(
+      actor: PlatformActor,
+      tenantId: string,
+      action: OperationsAuditAction,
+      metadata: Record<string, unknown>,
+    ): Promise<void>;
+  };
 };

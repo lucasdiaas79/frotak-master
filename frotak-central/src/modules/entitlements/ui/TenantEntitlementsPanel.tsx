@@ -12,6 +12,7 @@ import {
   type ProductCode,
 } from "@/modules/catalog/domain/catalog";
 import {
+  activationElsewhere,
   hasModule,
   hasProduct,
   type TenantEntitlements,
@@ -111,7 +112,15 @@ export function TenantEntitlementsPanel({
                     module={module}
                     checked={hasModule(entitlements, module.code)}
                     productOn={productOn}
-                    disabled={!canOperate || pending !== null || !productOn || module.core}
+                    disabled={
+                      !canOperate ||
+                      pending !== null ||
+                      !productOn ||
+                      module.core ||
+                      // Liga pela propria conferencia; aqui so desliga.
+                      (!hasModule(entitlements, module.code) &&
+                        activationElsewhere(module.code) !== null)
+                    }
                     saving={pending === `module:${module.code}`}
                     onToggle={(enabled) =>
                       change(
@@ -168,6 +177,16 @@ function ModuleRow({
           {saving ? <span className="text-[11px] text-muted-foreground">Salvando...</span> : null}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">{module.description}</p>
+        {activationElsewhere(module.code) ? (
+          <p
+            className="mt-1 text-[11px] font-medium text-muted-foreground"
+            data-module-activation-elsewhere={module.code}
+          >
+            {checked
+              ? "Para desligar, use esta chave ou a aba Fiscal do cliente."
+              : activationElsewhere(module.code)}
+          </p>
+        ) : null}
       </div>
       <Switch
         checked={checked}

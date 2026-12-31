@@ -54,3 +54,8 @@ export async function reclassifyFreight(
     return { ok: false, message: smartflowErrorMessage(messageOf(error)) };
   }
 }
+
+/** Trechos do tiro longo do frete (demanda 42, D79). */
+export function loadTripSequence(repository: SmartflowRepository, freightId: string) {
+  return repository.getTripSequence(freightId);
+}
