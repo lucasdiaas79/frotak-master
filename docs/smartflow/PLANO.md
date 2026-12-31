@@ -68,13 +68,13 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 27 | Cancelar CIOT | 5 | 24 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-cancelamento`, `tms-ciot-manual` (D62, D65) |
 | 28 | Encerrar CIOT | 5 | 24 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-encerramento`, `tms-ciot-manual` (D63, D65) |
 | 29 | Contingência ANTT | 5 | 23 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-rejeicao-contingencia` (D64) |
-| 30 | Tela de conferência do MDF-e | 6 | 31 | ⬜ | |
-| 31 | Mapear Frotak → MDF-e Focus NF | 6 | 10, 17, 24 | ⬜ | |
-| 32 | Emitir MDF-e | 6 | 31 | ⬜ | |
-| 33 | Webhook, consulta e rejeição de MDF-e | 6 | 32 | ⬜ | |
-| 34 | Armazenar e visualizar MDF-e | 6 | 33 | ⬜ | |
-| 35 | Cancelar MDF-e | 6 | 34 | ⬜ | |
-| 36 | Encerrar MDF-e | 6 | 34 | ⬜ | |
+| 30 | Tela de conferência do MDF-e | 6 | 31 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-ordem-conferencia`, `tms-mdfe-terceiro` (D66, D67, D69) |
+| 31 | Mapear Frotak → MDF-e Focus NF | 6 | 10, 17, 24 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-emissao-aviso`, `tms-mdfe-carga-propria`, `tms-mdfe-placa-aberta` (D66, D68, D69, D70) |
+| 32 | Emitir MDF-e | 6 | 31 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-emissao-aviso`, `tms-mdfe-focus-fora` (D71) |
+| 33 | Webhook, consulta e rejeição de MDF-e | 6 | 32 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-emissao-aviso`, `tms-mdfe-rejeicao`, `tms-mdfe-focus-fora`, `tms-mdfe-placa-aberta` (D71) |
+| 34 | Armazenar e visualizar MDF-e | 6 | 33 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-emissao-aviso` |
+| 35 | Cancelar MDF-e | 6 | 34 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-cancelamento` (D72) |
+| 36 | Encerrar MDF-e | 6 | 34 | ✅ | `dc342a2`, `02d64f6`, `bf0a1b7`, `b0e6d98` · `onda-6/tms-mdfe-encerramento`, `tms-mdfe-arquivar` (D73) |
 | 37 | Pacote documental da viagem | 7 | 17, 24, 34 | ⬜ | |
 | 38 | App Motorista: entrega e confirmação | 7 | 37 | ⬜ | |
 | 39 | Regra de liberação da viagem | 7 | 03, 17, 24, 34 | ⬜ | |
@@ -93,7 +93,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Módulo `smartflow_docs` no banco, no Central e no TMS, desligado em todos | ✅ `202612280001`, `supabase/tests/smartflow_module.sql` |
 | Permissões do SmartFlow no catálogo de permissões | ✅ 10 permissões, padrão por cargo ao ligar o módulo |
 | Banco local descartável com todas as migrations e dados de teste | ✅ `scripts/smartflow-e2e/stack.sh` e `seed-base.sql` |
-| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | 🟨 teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); CT-e na Onda 4 (`focus-cte.mjs`: emissão, SEFAZ depois do 202, rejeição, denegação, sem resposta, aviso, cancelamento, carta e arquivos); MDF-e na Onda 6 |
+| Simulador da Focus NF (CT-e, MDF-e, webhooks, erros) | ✅ teste de conexão na Onda 2 (`scripts/smartflow-e2e/simulators.mjs`); CT-e na Onda 4 (`focus-cte.mjs`: emissão, SEFAZ depois do 202, rejeição, denegação, sem resposta, aviso, cancelamento, carta e arquivos); MDF-e na Onda 6 (`focus-mdfe.mjs`: emissão, rejeição, 611 de MDF-e de outro sistema, limite, envio que não chegou, aviso perdido, cancelamento, encerramento e arquivos) |
 | Simulador da ANTT (DCS PEF v1.1, TLS mútuo, erros, fora do ar) | ✅ TLS mútuo, situação do transportador e frota na Onda 2; declaração, consulta, retificação, cancelamento, encerramento, recusas e ANTT fora do ar na Onda 5 (`antt-ciot.mjs`) |
 | Roteiro E2E com gravação de tela | ✅ `serve.mjs` (VPS local) e `run.mjs` (vídeo, prints, verificações); prova em `smartflow-qa/onda-0` |
 | Matriz de QA | 🟨 recebe as linhas de cada onda |
@@ -175,6 +175,24 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Commits | ✅ `bde09ec` (código), `83d44b7` (E2E) |
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-30, versão `20261230-122000-83d44b7`: migration 202612300002 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, zero CIOT, validação, versão de piso ou documento vencido; rotas novas recusando sem sessão · `onda-5/vps.txt` |
 | A confirmar na homologação real da ANTT (faltam o acesso, o certificado A1 e o gerador oficial) | gerador oficial do identificador (DLL ou executável, regra B4); nomes e caixa dos campos nas respostas reais; prazo de cancelamento contado do início do dia da viagem (B35); peso no encerramento da lotação |
+
+## Onda 6 · MDF-e
+
+| Item | Situação |
+|---|---|
+| Banco: MDF-e só depois da NF-e, do CT-e e do CIOT, um aberto por frete e a mesma referência em toda tentativa (D71), aviso da Focus separado do CT-e, consulta agendada, cancelamento em 24 horas (D72), encerramento depois da viagem e agendado ao arquivar o frete (D73), arquivos guardados, seguro e banco do último MDF-e autorizado (D67), leitura para a tela | ✅ `202612310001`, `supabase/tests/smartflow_mdfe.sql` (§1 a §12) |
+| Domínio: mapeador do MDF-e para a Focus (`mdfeMapping.ts`), interpretação das respostas (`mdfeFocus.ts`), ações e textos (`mdfe.ts`), campos novos do rascunho (`draftCatalog.ts`): emitente pelo CT-e (D66), pagamento 04 (D68), veículo de terceiro (D69), CIOT com 12 dígitos (D70), placa aberta (611) | ✅ `frotak-tms/src/modules/smartflow-docs/domain` |
+| Servidor do TMS: rotas `/api/smartflow/mdfe/{emit,consult,cancel,close}`, aviso da Focus por cliente, MDF-e no agendador `/api/smartflow/sync`, permissões conferidas com a sessão | ✅ `frotak-tms/src/modules/smartflow-docs/{application/mdfeServer.ts,api,infrastructure}` |
+| TMS: seção MDF-e no detalhe do frete (situação, chave, número, protocolo, arquivos, prazo, encerramento, tentativas, anteriores), conferência com pendências, origem e "Preencher", cancelamento, encerramento, aviso ao arquivar o frete, tempo real | ✅ `frotak-tms/src/modules/smartflow-docs/ui`, `fleet-core` |
+| Agente dos bancos: o agendador já é chamado para qualquer documento vencido, MDF-e incluído | ✅ sem mudança (`deploy/db/agent/frotak_agent.py`) |
+| Simulador do MDF-e da Focus | ✅ `scripts/smartflow-e2e/focus-mdfe.mjs`, `fixtures/onda-6.sql` |
+| Testes de unidade | ✅ 280 de 280, com os 43 de `test-smartflow-mdfe-module.ts` e `test-smartflow-mdfe-server-module.ts` |
+| E2E com vídeo e prints (ordem e conferência, emissão e aviso, rejeição, Focus fora do ar, placa aberta, carga própria, terceiro, cancelamento, encerramento, arquivar com MDF-e aberto, permissões, módulo desligado, celular e tema escuro) | ✅ 11 cenários, 360 verificações, `smartflow-qa/onda-6` |
+| Regressão das Ondas 0 a 5 | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11 · dois testes da Onda 1 ajustados à regra de um MDF-e aberto por frete (D71): a nova tentativa reaproveita o documento rejeitado em vez de criar outro · `onda-6/regressao-onda-0.txt` a `regressao-onda-5.txt` |
+| `verify-all --build` | ✅ 19 de 19 (`onda-6/verify-all.txt`) |
+| Commits | ✅ `dc342a2` (banco, domínio e servidor), `02d64f6` (rotas, telas e testes de unidade), `bf0a1b7` (banco do pagamento, D67), `b0e6d98` (E2E) |
+| Publicação na VPS com o módulo desligado (U1) | __VPS_ROW__ |
+| A confirmar na homologação real da Focus NF (falta o token da empresa piloto) | veículo e motorista de terceiro (D69); tipo do emitente pelo CT-e (D66); componente 04 do pagamento (D68); textos e códigos reais da SEFAZ nas rejeições |
 
 ## Depende do cliente
 

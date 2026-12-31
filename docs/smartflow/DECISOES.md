@@ -389,3 +389,50 @@ fica riscada com a data da mudança.
   pasta `ciot` do frete, aberto por link assinado. Registrar pede a permissão de emitir; trocar ou
   cancelar um registro pede também a de cancelar, e o anterior fica cancelado com o motivo. O
   encerramento é marcado à mão, sem chamar a ANTT.
+
+## Decisões da Onda 6 (2026-12-31)
+
+- **D66. Tipo do emitente pelo CT-e do frete.** Frete com CT-e emite o MDF-e como prestador de
+  serviço (emitente 1), com as chaves dos CT-e autorizados (regra F14); frete com o CT-e dispensado
+  emite como carga própria (emitente 2), com as chaves das NF-e aprovadas. O MDF-e da
+  transportadora é sempre lotação (um CT-e por frete): vão o NCM do item principal e os CEPs de
+  carregamento e descarregamento (F55). Na carga própria com mais de uma NF-e, não vão. O produto
+  predominante vai sempre que existe. O campo `modal` não é enviado (a API v2 da Focus só faz o
+  rodoviário e recusa o campo).
+- **D67. Seguro e banco se repetem; a averbação não.** Responsável, seguradora, CNPJ e apólice do
+  seguro, e onde o frete é pago (banco e agência, IPEF ou Pix), vêm do último MDF-e autorizado do
+  cliente, com a fonte "Último MDF-e autorizado (nº N)". A averbação é de cada viagem: nunca vem
+  sozinha, o operador digita a que a seguradora informou. O pagamento vem do último MDF-e
+  autorizado que tem pagamento: a carga própria sai sem ele (D66) e não apaga o banco do frete
+  com CT-e seguinte (achado do E2E, 2026-12-31; `mdfeHistory.lastPayment`).
+- **D68. Pagamento pelo CT-e.** Um componente só, 04 (frete), com o valor da prestação do CT-e
+  autorizado; sem ele, o valor do frete. À vista ou a prazo pelo prazo de pagamento do frete, com o
+  vencimento no carregamento mais o prazo. O vencimento antes da emissão segura o envio. Carga
+  própria não leva pagamento.
+- **D69. Veículo de terceiro (conferir na homologação).** Com proprietário no cadastro vão o
+  documento, o nome, o RNTRC, a UF e o tipo (TAC agregado, TAC independente ou outros); o tipo do
+  transportador sai do documento (CPF = TAC, CNPJ = ETC) e a empresa emitente entra como segunda
+  contratante (F65). Inscrição estadual vazia vai como "ISENTO". O proprietário não pode ser a
+  própria emitente. As três regras ficam marcadas para conferir na homologação com a Focus.
+- **D70. CIOT só com o código da ANTT.** O MDF-e leva o CIOT de 12 números com o CPF ou o CNPJ de
+  quem gerou: a empresa emitente no CIOT da ANTT; quem registrou no CIOT à mão (U2). CIOT em
+  contingência, sem o código, segura o envio com o motivo.
+- **D71. Um MDF-e aberto por frete, a mesma referência em toda tentativa.** O banco abre o envio
+  com trava por frete, só depois da NF-e aprovada, do CT-e autorizado e do CIOT valendo. Rejeição
+  ou envio que não saiu reaproveita o mesmo documento e a mesma referência (a Focus responde 409 se
+  já recebeu, e o servidor consulta); só depois do cancelamento nasce outro, que aponta o
+  anterior. Depois do encerramento não sai outro. A conferência avisa e o banco recusa a placa com
+  outro MDF-e aberto no cliente para a mesma UF de fim (rejeição 611); MDF-e aberto em outro
+  sistema vem da SEFAZ como rejeição 611, com a chave.
+- **D72. Cancelamento em 24 horas.** Justificativa de 15 a 255 caracteres, permissão de cancelar,
+  MDF-e autorizado e não encerrado, até 24 horas depois da autorização (K04). Recusa da SEFAZ (220)
+  deixa o MDF-e autorizado com o motivo; falha técnica tenta de novo. Passado o prazo, o botão some
+  com o motivo e o servidor recusa. O XML do cancelamento fica no armazenamento.
+- **D73. Encerramento depois da viagem.** Só com o caminhão em Rota finalizada, o frete concluído
+  ou cancelado. Rota finalizada deixa o encerramento pendente no município de descarregamento
+  declarado, para o operador confirmar município, UF e data (nunca no futuro nem antes da
+  autorização). Frete concluído com o MDF-e aberto agenda o encerramento para 5 minutos depois, no
+  município declarado. Recusa (614) fica pendente com o motivo; falha técnica tenta de novo até
+  12 vezes, com espera crescente; "já encerrado" (609) vira encerrado. O XML do encerramento fica
+  no armazenamento. O aviso da Focus usa o mesmo endereço do CT-e e é separado pela referência
+  (MDFE/CTE) ou pelo modelo da chave (58).

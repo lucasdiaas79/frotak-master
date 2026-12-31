@@ -60,12 +60,14 @@ solicitado".
 | Migration `202612310001_smartflow_mdfe.sql` e teste `supabase/tests/smartflow_mdfe.sql` | ✅ passa no banco descartável |
 | Domínio: `mdfeMapping.ts`, `mdfeFocus.ts`, `mdfe.ts` e os campos novos do rascunho em `draftCatalog.ts` | ✅ |
 | Servidor e navegador: `mdfeServer.ts`, `supabaseMdfeServer.ts`, `focusNfeHttp.ts`, `mdfe.ts`, `supabaseSmartflowMdfe.ts`, `mdfeRows.ts`, `container.ts` | ✅ |
-| Rotas: `/api/smartflow/mdfe/{emit,consult,cancel,close}`, aviso da Focus separado entre CT-e e MDF-e, MDF-e no agendador | ⬜ próximo |
-| Tela: seção MDF-e, conferência, cancelamento, encerramento, aviso ao arquivar o frete | ⬜ |
-| Testes de unidade (`test-smartflow-mdfe-module.ts`) | ⬜ |
-| E2E: simulador do MDF-e da Focus, `fixtures/onda-6.sql`, `scenarios/onda-6.mjs` | ⬜ |
-| Decisões D66 em diante, plano, matriz | ⬜ |
-| Regressão das Ondas 0 a 5, `verify-all --build`, commits, publicação na VPS | ⬜ |
+| Rotas: `/api/smartflow/mdfe/{emit,consult,cancel,close}`, aviso da Focus separado entre CT-e e MDF-e, MDF-e no agendador | ✅ `02d64f6` |
+| Tela: seção MDF-e, conferência, cancelamento, encerramento, aviso ao arquivar o frete | ✅ `02d64f6` |
+| Testes de unidade (`test-smartflow-mdfe-module.ts` e `test-smartflow-mdfe-server-module.ts`) | ✅ 43 testes novos, 280 de 280 no total |
+| E2E: simulador do MDF-e da Focus, `fixtures/onda-6.sql`, `scenarios/onda-6.mjs` | ✅ 11 de 11, 360 verificações (`b0e6d98`) |
+| Decisões D66 em diante, plano, matriz | ✅ D66 a D73, plano e matriz |
+| Regressão das Ondas 0 a 5 | ✅ todas passam; dois testes da Onda 1 ajustados ao D71 |
+| `verify-all --build` | ✅ 19 de 19 |
+| Publicação na VPS com o módulo desligado | ⬜ |
 
 ## Onde estão as coisas
 
@@ -77,7 +79,7 @@ solicitado".
 | Banco | `supabase/migrations/2026122800*` a `202612310001`, testes em `supabase/tests/smartflow_*.sql` |
 | Roteiro E2E | `scripts/smartflow-e2e/` (`stack.sh`, `serve.mjs`, `run.mjs`, simuladores, `fixtures/`, `scenarios/`) |
 | Evidências (fora do Git) | `C:\Users\vinic\Desktop\codes\frotak\smartflow-qa\onda-N\` (vídeos, prints, saídas) |
-| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5 |
+| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6 |
 | Pesquisa | [Focus NF](pesquisa/focus-nfe.md), [ANTT/CIOT](pesquisa/antt-ciot.md), [MDF-e](pesquisa/mdfe-regras.md) |
 
 ## Comandos
@@ -93,7 +95,7 @@ node ./node_modules/eslint/bin/eslint.js --fix --rule 'prettier/prettier: ["erro
 npx tsc --noEmit -p .
 
 # banco descartável frotak-sf (a partir da raiz)
-export SUPABASE_CLI="C:/Users/vinic/Desktop/codes/kinnor/node_modules/.bin/supabase.cmd"
+export SUPABASE_CLI="C:/Users/vinic/Desktop/codes/frotak/smartflow-qa/tools/node_modules/.bin/supabase.cmd"  # CLI 2.x (a 3.x recusa o config.toml)
 bash scripts/smartflow-e2e/stack.sh reset      # recria com todas as migrations
 bash scripts/smartflow-e2e/stack.sh sql ARQ    # aplica um arquivo
 bash scripts/smartflow-e2e/stack.sh test-sql   # roda supabase/tests
