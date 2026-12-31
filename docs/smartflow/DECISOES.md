@@ -528,3 +528,26 @@ fica riscada com a data da mudança.
   frete, o App Motorista mostra a tela antiga e o banco recusa abrir CT-e, CIOT ou MDF-e pelo
   SmartFlow nele, para não emitir um segundo documento por cima do que já saiu. Os fretes novos, e
   os trechos de tiro longo que ainda não começaram, seguem o SmartFlow.
+
+### Ajustes da Onda 8 durante a implementação e os testes
+
+- **D81, encerrar à mão vale.** Quando a equipe FrotaK encerra um alerta, a varredura não reabre o
+  mesmo problema: documento parado e CIOT em contingência só voltam se o documento entrar em
+  processamento (ou contingência) de novo depois do encerramento; encerramento parado só volta se o
+  documento mudar depois disso. Os três erros técnicos seguidos contam a partir do encerramento
+  manual. Sem isso, o dono receberia o mesmo aviso a cada 5 minutos. No ar, o agente da VPS roda a
+  varredura a cada 5 minutos; no ambiente de teste, o agendador do `serve.mjs` faz o mesmo.
+- **D81, a busca traz o contexto inteiro.** Buscar pela correlação, pela referência, pela chave,
+  pelo CIOT ou pela placa traz o frete, os documentos e todas as chamadas daquele frete (não só a
+  da correlação buscada): o suporte vê o que veio antes e depois.
+- **D82, a Focus NF precisa estar ativa.** O teste aprovado não basta: com a integração desativada
+  na aba Fiscal, a ativação mostra a pendência `FOCUS_INATIVA` e o banco recusa ligar. As
+  pendências são `EMITENTE`, `FOCUS`, `FOCUS_INATIVA`, `CERTIFICADO` e `ALERTAS`; os avisos,
+  `HOMOLOGACAO`, `CERTIFICADO_VENCENDO` e `ANTT`.
+- **D82, desligar também fica na timeline.** Cada frete em andamento acompanhado pelo SmartFlow
+  recebe "SmartFlow desligado", e o aviso diz quantos fretes foram avisados.
+- **D82, quem liga e desliga, para o cliente.** A timeline do cliente mostra "Equipe FrotaK" como
+  autor de ligar e desligar; o e-mail de quem fez fica só na auditoria do Central.
+- **D83, só quem ainda não tem documento do SmartFlow.** Um frete em andamento que já tem CT-e,
+  CIOT ou MDF-e de uma ativação anterior continua no SmartFlow. O trecho de tiro longo no fluxo
+  antigo continua mostrando a sequência no painel, com os trechos seguintes já no SmartFlow.

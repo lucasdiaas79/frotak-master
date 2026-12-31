@@ -516,3 +516,70 @@ aparecem em negrito; as outras linhas são as regras de negócio e as decisões 
 - Com o SmartFlow ligado, fretes que já estão em Documentação com o CT-e do fluxo antigo ficam
   segurados pela regra até o pacote sair ou a exceção ser autorizada. Isso precisa entrar no
   roteiro da ativação controlada (demanda 46).
+
+## Onda 8 · grupo, tiro longo, histórico, monitoramento e ativação (demandas 41 a 46)
+
+Rodada final de 2026-12-31, no código dos commits `324c546` e `20c916e`:
+
+- TMS, `npm run test:modules`: 305 de 305 (`onda-8/tms-modulos.txt`). Central,
+  `test:smartflow-operations`: 11 de 11. Agente da VPS: 25 de 25 (`onda-8/agente.txt`).
+- `stack.sh test-sql`: `smartflow_operations.sql` inteiro (§1 a §13) e os outros testes do SmartFlow passando no banco recriado do zero e também com os dados que o E2E deixa (`sql-com-dados-do-e2e.txt`); a única falha continua a de `financial_foundation_phase1.sql`, alheia ao SmartFlow (`onda-8/sql.txt`).
+- E2E: 8 de 8 cenários, 313 verificações e nenhuma falha (`onda-8/summary.json`,
+  `execucao-onda-8.txt`), com o TMS, o Central, o usuário de consulta e o App Motorista abertos ao
+  mesmo tempo, cada um com o seu vídeo. Os fretes da onda nascem pela tela (grupo, tiro longo e
+  frete individual); a queda da Focus NF é de verdade para o TMS (o simulador responde 503 a tudo).
+
+Os caminhos das evidências partem de `onda-8/`. Os critérios de aceite escritos no backlog
+aparecem em negrito; as outras linhas são as regras de negócio e as decisões de cada demanda.
+
+| Demanda | Critério de aceite | Teste | Ambiente | Resultado | Evidência |
+|---|---|---|---|---|---|
+| 41 | A criação em grupo pela tela faz um frete para cada caminhão, cada um com o seu SmartFlow e os mesmos dados comerciais | sql §5; e2e `grupo-isolamento` | sql, e2e-sim | ✅ 2026-12-31 | `grupo-isolamento/01-criar-frete-em-grupo.png` |
+| 41 | **Documento de um caminhão não aparece no outro**: a NF-e aprovada no GRP1G11 é recusada no GRP2G22 com a placa do outro caminhão; a chave fica em um frete só | sql §5; e2e `grupo-isolamento` | sql, e2e-sim | ✅ 2026-12-31 | `grupo-isolamento/02-grp1-nfe-aprovada.png`, `03-grp2-nfe-repetida.png` |
+| 41 | **Rejeição em um caminhão não afeta o outro**: a NF-e 8102 reprovada no GRP2G22, a do GRP1G11 continua aprovada, cada frete com o seu microstatus; a 8103 entra no lugar e é aprovada | e2e `grupo-isolamento` | e2e-sim | ✅ 2026-12-31 | `grupo-isolamento/04-grp2-nfe-reprovada.png`, `05-grp2-nfe-aprovada.png` |
+| 41 | **Cada frete tem o seu histórico**, sem evento do outro (banco e tela) | e2e `grupo-isolamento` | e2e-sim | ✅ 2026-12-31 | `grupo-isolamento/06-grp2-historico.png` |
+| 41 (D78) | O frete do documento não muda depois de gravado e a referência é única no cliente | sql §5; e2e `grupo-isolamento` | sql, e2e-sim | ✅ 2026-12-31 | `grupo-isolamento/result.json` |
+| 42 | O tiro longo criado pela tela vira um frete por trecho, no mesmo ciclo, com o trecho 1 em andamento e os outros na fila | sql §6; e2e `tiro-longo-sequencia` | sql, e2e-sim | ✅ 2026-12-31 | `tiro-longo-sequencia/01-criar-tiro-longo.png` |
+| 42 | **O painel mostra em que trecho a viagem está**: "Tiro longo · trecho 1 de 3", cada trecho com a rota, a situação e os documentos | unit "tiro longo: trecho atual, rota e documentos de cada trecho (42)"; sql §6; e2e `tiro-longo-sequencia` | unit, sql, e2e-sim | ✅ 2026-12-31 | `tiro-longo-sequencia/02-tiro-longo-trecho-1.png` |
+| 42 | **Os documentos de cada trecho ficam separados**: a NF-e do trecho 1 aparece só nele, sem recarregar | sql §6; e2e `tiro-longo-sequencia` | sql, e2e-sim | ✅ 2026-12-31 | `tiro-longo-sequencia/03-tiro-longo-nfe-no-trecho-1.png` |
+| 42 | **O trecho seguinte começa do zero**: concluído o trecho 1, o trecho 2 vira o frete do caminhão, sem documento, e o painel mostra "1 de 3 trechos concluídos" | sql §6; e2e `tiro-longo-sequencia` | sql, e2e-sim | ✅ 2026-12-31 | `tiro-longo-sequencia/04-tiro-longo-trecho-2.png` |
+| 43 | **O histórico filtra por documento** (NF-e, CT-e, CIOT, MDF-e e Frete), com a contagem de cada um igual à do banco | unit "timeline: filtro por documento com contagem (D80)"; e2e `historico-auditoria` | unit, e2e-sim | ✅ 2026-12-31 | `historico-auditoria/01-historico-todos.png`, `03-historico-frete.png` |
+| 43 | Cada evento mostra o documento, o antes e o depois, a integração e quem fez | e2e `historico-auditoria` | e2e-sim | ✅ 2026-12-31 | `historico-auditoria/02-historico-cte.png` |
+| 43 | A correlação do evento é a mesma da chamada à Focus NF, e o suporte acha o frete por ela no Central | e2e `historico-auditoria` | e2e-sim | ✅ 2026-12-31 | `historico-auditoria/04-central-correlacao-do-historico.png` |
+| 43 | **Ninguém altera ou apaga o histórico**, nem o dono nem o acesso direto ao banco | sql (Onda 1 §9); e2e `historico-auditoria` | sql, e2e-sim | ✅ 2026-12-31 | `historico-auditoria/result.json` |
+| 44 | **Métricas por fornecedor e operação**: chamadas, sucesso, recusa, erro técnico e tempo (mediana, p95, máximo) em 24 horas ou 7 dias, sem corpo de resposta nem segredo | sql §9; e2e `monitoramento-central` | sql, e2e-sim | ✅ 2026-12-31 | `monitoramento-central/01-monitoramento-focus-fora.png` |
+| 44 | **Alerta quando a integração falha**: com a Focus fora do ar, o CT-e fica em processamento sem emitir de novo e três erros técnicos seguidos abrem um alerta só, com o fornecedor, a placa e o último erro | sql §7; e2e `focus-fora-alerta` | sql, e2e-sim | ✅ 2026-12-31 | `focus-fora-alerta/02-cte-sem-resposta.png`, `monitoramento-central/01-monitoramento-focus-fora.png` |
+| 44 | **O dono é avisado**: notificação no TMS (sino e lista) com a placa, o motivo e o link para a Central de Fretes | sql §7; e2e `focus-fora-alerta` | sql, e2e-sim | ✅ 2026-12-31 | `focus-fora-alerta/03-notificacao-alerta.png` |
+| 44 | **Falhas ligadas ao frete**: as falhas recentes mostram HTTP, referência e correlação, e "Rastrear" traz o frete, os documentos e as chamadas; a busca também acha pela placa e pela referência | sql §10; e2e `monitoramento-central` | sql, e2e-sim | ✅ 2026-12-31 | `monitoramento-central/02-rastrear-correlacao.png` |
+| 44 | A Focus volta: a consulta mostra que o envio não chegou, o envio de novo autoriza o mesmo CT-e e o alerta fecha sozinho | sql §7; e2e `monitoramento-central` | sql, e2e-sim | ✅ 2026-12-31 | `monitoramento-central/05-cte-envio-nao-chegou.png` a `07-alerta-fechado-sozinho.png` |
+| 44 | Documento parado em processamento abre alerta; encerrar à mão fica na auditoria do Central e a varredura não reabre o mesmo problema | sql §8, §11; e2e `monitoramento-central` | sql, e2e-sim | ✅ 2026-12-31 | `monitoramento-central/08-alerta-documento-parado.png`, `09-alerta-encerrado-a-mao.png` |
+| 44 | O usuário de consulta do Central vê o monitoramento, mas não encerra alerta nem liga ou desliga | unit "ligar: só operador, com o TMS, sem pendência; auditoria antes de mudar"; e2e `monitoramento-central` | unit, e2e-sim | ✅ 2026-12-31 | `monitoramento-central/04-consulta-sem-acoes.png` |
+| 45 | Ponta a ponta no ambiente simulado: NF-e, CT-e (depois da queda), CIOT na ANTT, MDF-e, pacote, confirmação no App Motorista e viagem liberada pela regra; o Central rastreia tudo | e2e `focus-fora-alerta`, `monitoramento-central`, `ponta-a-ponta` | e2e-sim | ✅ 2026-12-31 | `ponta-a-ponta/01-ciot-conferencia.png` a `11-monitoramento-depois.png` |
+| 45 | **Homologação real com a empresa piloto** (Focus NF e ANTT de homologação, certificado A1 dela) | — | homologação real | ⛔ depende do token da Focus, do certificado A1, do acesso à ANTT com o IP liberado e do gerador oficial do CIOT | — |
+| 46 | **A ativação é só pelo Central, conferida**: o interruptor comum do módulo fica bloqueado e manda para a aba Fiscal | unit "painel de módulos: o SmartFlow não liga por lá, mas desliga"; e2e `ativacao-controlada` | unit, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/05-modulos-ativacao-na-aba-fiscal.png` |
+| 46 | **Desligar é o caminho de volta**: nada é apagado, cada frete acompanhado recebe o aviso na timeline (autor "Equipe FrotaK") e o Central registra quem desligou | sql §12; e2e `ativacao-controlada` | sql, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/03-desligar-confirmacao.png`, `04-desligado.png`, `11-detalhe-fluxo-antigo.png` |
+| 46 | Sem a Focus NF ativa o SmartFlow não liga (tela e banco) | sql §2; e2e `ativacao-controlada` | sql, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/06-ativacao-bloqueada-focus.png` |
+| 46 | Antes de ligar, a tela lista os fretes em andamento que terminam no fluxo antigo; o trecho de tiro longo na fila não entra | sql §3; e2e `ativacao-controlada` | sql, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/07-ativacao-pronta.png`, `08-ligar-confirmacao.png` |
+| 46 | Ligar marca só os fretes em andamento sem documento do SmartFlow, com o evento na timeline e a auditoria no Central | sql §3, §12; e2e `ativacao-controlada` | sql, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/09-ligado-com-fluxo-antigo.png` |
+| 46 | O frete no fluxo antigo mostra o selo e o aviso; o banco recusa CT-e pelo SmartFlow nele; o tiro longo mostra o trecho seguinte já no SmartFlow | sql §4; e2e `ativacao-controlada` | sql, e2e-sim | ✅ 2026-12-31 | `ativacao-controlada/10-quadro-fluxo-antigo.png`, `11-detalhe-fluxo-antigo.png`, `12-tiro-longo-fluxo-antigo.png` |
+| 46 | **Ativação do primeiro cliente em produção** | — | produção | ⛔ depende do dono escolher o cliente e da homologação real (45) | — |
+| Visual | Histórico filtrado, tiro longo e fluxo antigo no celular de 390px e no tema escuro, sem rolagem lateral; Central (ativação e monitoramento) no celular e no tema escuro | e2e `celular-e-tema-escuro` | e2e-sim | ✅ 2026-12-31 | `celular-e-tema-escuro/01-celular-historico.png` a `07-central-escuro-monitoramento.png` |
+| Base | O resto do banco, do TMS e do Central continua igual; as Ondas 0 a 7 passam de novo | `stack.sh test-sql`; regressão E2E; `verify-all --build` | sql, e2e-sim, unit | ✅ 2026-12-31 (Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11, Onda 6 11 de 11, Onda 7 7 de 7; `verify-all --build` 22 de 22) | `sql.txt`, `regressao/`, `verify-all.txt` |
+| U1 | Onda 8 publicada com o módulo desligado | `deploy-vps.ps1` e conferência só de leitura | vps (produção, sem ligar nada) | ✅ 2026-12-31 (`20261231-184641-20c916e`) | `vps.txt` |
+
+### Observações do QA da Onda 8
+
+- A revisão dos testes achou e corrigiu, antes da publicação:
+  - o encerramento à mão de um alerta de varredura seria reaberto na rodada seguinte, avisando o
+    dono de novo a cada 5 minutos. Agora a varredura respeita o encerramento (D81);
+  - a timeline do cliente mostraria o e-mail de quem da equipe FrotaK desligou o SmartFlow. Agora
+    mostra "Equipe FrotaK"; o e-mail fica só na auditoria do Central (D82);
+  - o painel do trecho de tiro longo no fluxo antigo escondia a sequência. Agora mostra, com os
+    trechos seguintes no SmartFlow (D83);
+  - a aba Fiscal repetia a contagem do fluxo antigo com "frete(s)". Agora o resumo diz que os
+    fretes novos seguem o SmartFlow e a contagem fica só na linha da ativação.
+- O frete criado pela tela sem prazo de pagamento pede "À vista ou a prazo" no CIOT e no MDF-e
+  (pendência com "Preencher"). É o comportamento esperado: o roteiro escolhe "À vista".
+- Para o frete novo chegar à documentação, o operador arrasta o card para "Aguardando CT-e/MDF-e"
+  com a conciliação manual (ou o motorista avança pelo App Motorista). Só depois disso o CT-e, o
+  CIOT e o MDF-e aparecem no detalhe (D27).

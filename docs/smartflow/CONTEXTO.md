@@ -25,6 +25,17 @@ solicitado".
   - a linha dela está na [matriz de QA](qa/MATRIZ.md).
 - A entrega final é o link do relatório de QA, com tudo o que foi pedido e tudo o que foi feito.
 
+## Situação em 2026-12-31
+
+- As Ondas 0 a 8 estão concluídas e no ar na VPS (versão `20261231-184641-20c916e`), com o
+  `smartflow_docs` desligado em todos os clientes reais.
+- 44 das 46 demandas estão entregues e testadas.
+- A 45 (homologação real) e a 46 (ligar o primeiro cliente) dependem do dono e da empresa piloto
+  (tabela "Depende do dono ou da empresa piloto" abaixo).
+- O relatório de QA está em https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh. É privado do dono
+  até ele compartilhar. Ele reúne 71 cenários E2E, 2294 verificações, 347 prints e 115 vídeos.
+- Os arquivos do relatório ficam em `smartflow-qa/relatorio/`, fora do Git.
+
 ## Branch e commits
 
 - Todo o trabalho do SmartFlow vai na branch **`feat/smartflow-documental`**, que também fica
@@ -51,7 +62,7 @@ solicitado".
 | 5 | CIOT: ANTT, piso, declaração, consulta, retificação, cancelamento, encerramento, contingência, manual | 20–29 | ✅ publicada (`83d44b7`) |
 | 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | ✅ publicada (`5cb07bc`) |
 | 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | ✅ publicada (`c946761`) |
-| 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | 🟨 em andamento |
+| 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | ✅ publicada (`20c916e`); 45 e 46 dependem do dono |
 
 ### Onda 6 · passo a passo
 
@@ -93,12 +104,12 @@ a onda que faltou: o setup de cada onda recria o banco descartável.
 | Passo | Situação |
 |---|---|
 | Decisões D78 a D83 (grupo, tiro longo, histórico, monitoramento e alertas, ativação conferida, fluxo antigo na ativação) | ✅ |
-| Migration `202612310003_smartflow_operations.sql` e teste `supabase/tests/smartflow_operations.sql` | ⬜ |
-| TMS: sequência do tiro longo no painel, histórico com filtro e rótulos, fluxo antigo no painel, alertas no agendador | ⬜ |
-| Central: aba Fiscal com Ativação e Monitoramento; o interruptor comum recusa ligar o SmartFlow; agente com as rotas novas | ⬜ |
-| Testes de unidade (TMS e Central) e E2E `scenarios/onda-8.mjs` (grupo, tiro longo, histórico, monitoramento, ativação, ponta a ponta, celular e escuro) | ⬜ |
-| Regressão das Ondas 0 a 7, `verify-all --build`, commits, publicação com o módulo desligado | ⬜ |
-| Relatório final de QA publicado, com o link | ⬜ |
+| Migration `202612310003_smartflow_operations.sql` e teste `supabase/tests/smartflow_operations.sql` | ✅ §1 a §13 passam no banco descartável |
+| TMS: sequência do tiro longo no painel, histórico com filtro e rótulos, fluxo antigo no painel, alertas no agendador | ✅ `324c546` |
+| Central: aba Fiscal com Ativação e Monitoramento; o interruptor comum recusa ligar o SmartFlow; agente com as rotas novas | ✅ `324c546` |
+| Testes de unidade (TMS e Central) e E2E `scenarios/onda-8.mjs` (grupo, tiro longo, histórico, monitoramento, ativação, ponta a ponta, celular e escuro) | ✅ TMS 305 de 305, Central 11 de 11, agente 25 de 25; E2E 8 de 8, 313 verificações (`20c916e`) |
+| Regressão das Ondas 0 a 7, `verify-all --build`, commits, publicação com o módulo desligado | ✅ regressão das Ondas 0 a 7 sem falha; `verify-all --build` 22 de 22; commits `324c546` e `20c916e`; versão `20261231-184641-20c916e` no ar com o módulo desligado (`onda-8/vps.txt`) |
+| Relatório final de QA, com o link | ✅ https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh (465 arquivos, Ondas 0 a 8) |
 | Homologação real (45) e ativação do primeiro cliente (46) | ⛔ dependem do dono e da empresa piloto |
 
 ## Onde estão as coisas
@@ -108,10 +119,11 @@ a onda que faltou: o setup de cada onda recria o banco descartável.
 | Repositório | `C:\Users\vinic\Desktop\codes\frotak\frotak-master` (a pasta antiga `Desktop\frotak` não existe mais) |
 | Código do TMS | `frotak-tms/src/modules/smartflow-docs/{domain,application,infrastructure,api,ui}` |
 | Código do Central | `frotak-central/src/modules/smartflow-fiscal` |
-| Banco | `supabase/migrations/2026122800*` a `202612310002`, testes em `supabase/tests/smartflow_*.sql` |
+| Banco | `supabase/migrations/2026122800*` a `202612310003`, testes em `supabase/tests/smartflow_*.sql` |
 | Roteiro E2E | `scripts/smartflow-e2e/` (`stack.sh`, `serve.mjs`, `run.mjs`, simuladores, `fixtures/`, `scenarios/`) |
 | Evidências (fora do Git) | `C:\Users\vinic\Desktop\codes\frotak\smartflow-qa\onda-N\` (vídeos, prints, saídas) |
-| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6, D74 a D77 na Onda 7 |
+| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6, D74 a D77 na Onda 7, D78 a D83 na Onda 8 |
+| Relatório de QA | arquivos em `smartflow-qa/relatorio/` (fora do Git); link na seção "Situação em 2026-12-31" |
 | Pesquisa | [Focus NF](pesquisa/focus-nfe.md), [ANTT/CIOT](pesquisa/antt-ciot.md), [MDF-e](pesquisa/mdfe-regras.md) |
 
 ## Comandos
@@ -130,7 +142,7 @@ npx tsc --noEmit -p .
 export SUPABASE_CLI="C:/Users/vinic/Desktop/codes/frotak/smartflow-qa/tools/node_modules/.bin/supabase.cmd"  # CLI 2.x (a 3.x recusa o config.toml)
 bash scripts/smartflow-e2e/stack.sh reset      # recria com todas as migrations
 bash scripts/smartflow-e2e/stack.sh sql ARQ    # aplica um arquivo
-bash scripts/smartflow-e2e/stack.sh test-sql   # roda supabase/tests
+bash scripts/smartflow-e2e/stack.sh test-sql   # roda supabase/tests sem recriar o banco (usa os dados que estiverem lá)
 
 # E2E (a partir da raiz): subir o servidor, esperar "[serve] pronto", rodar a onda
 node scripts/smartflow-e2e/serve.mjs --build
@@ -138,6 +150,8 @@ node scripts/smartflow-e2e/run.mjs onda-N
 
 # verificação completa (sobrescreve frotak-tms/.output: parar o serve.mjs antes)
 node scripts/verify-all.mjs --build
+# o build do verify-all aponta para os endereços de produção e derruba os logins do E2E:
+# depois dele, subir o serve.mjs com --build de novo antes de rodar uma onda
 
 # publicação (depois do commit; usa git archive HEAD)
 powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -AllowDirty
@@ -147,8 +161,8 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -All
 
 - O módulo `smartflow_docs` fica **desligado em todos os clientes reais**. Ligar ou desligar só
   com o dono pedindo.
-- Migration aplicada não se edita. Até a Onda 7 isso vale para `202612280001`, `0002`,
-  `202612290001` a `0003`, `202612300001`, `0002`, `202612310001` e `0002`.
+- Migration aplicada não se edita. Até a Onda 8 isso vale para `202612280001`, `0002`,
+  `202612290001` a `0003`, `202612300001`, `0002` e `202612310001` a `0003`.
 - O banco local `frota-master` nunca é resetado. Só o `frotak-sf` é descartável.
 - O cliente `teste` é do dono: não serve para teste de falha. A homologação vai no cliente
   `homologacao`.
