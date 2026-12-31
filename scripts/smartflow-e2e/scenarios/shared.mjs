@@ -7,8 +7,26 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { centralUrl, password, qaRoot } from "../config.mjs";
+import { sql } from "../lib.mjs";
 
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Onda 7 (D76): com o SmartFlow ligado, a ida para a Descarga passa pela regra de liberacao. Os
+ * cenarios das Ondas 1 a 6 que levam o caminhao para la testam outra coisa (o fim da viagem do CIOT
+ * ou do MDF-e): a viagem sai pela excecao, o caminho oficial com pendencia, cobrindo as pendencias
+ * do momento. A regra em si e testada na Onda 7.
+ */
+export function releaseByException(plate, reason = "Liberação fora do escopo deste cenário") {
+  sql(`update public.freight_smartflow s
+set release_override = jsonb_build_object(
+  'at', now(), 'by', null, 'byLabel', 'Roteiro E2E', 'reason', '${reason.replace(/'/g, "''")}',
+  'codes', coalesce((select jsonb_agg(b ->> 'code')
+    from jsonb_array_elements(private.smartflow_release_blockers(s.freight_id)) b), '[]'::jsonb),
+  'expiresAt', now() + interval '1 hour')
+where s.freight_id = (select current_freight_id from public.vehicles where plate = '${plate}')
+  and jsonb_array_length(private.smartflow_release_blockers(s.freight_id)) > 0;`);
+}
 export const QUICK = { timeout: 3000 };
 export const attr = (locator, name) => locator.first().getAttribute(name, QUICK);
 

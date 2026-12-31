@@ -214,6 +214,8 @@ export function manualMoveRequirements(
   vehicle: Pick<Vehicle, "currentFreightId" | "freightStage" | "status">,
   target: ManualTargetOption,
   documents: FreightDocument[],
+  /** SmartFlow ligado (Onda 7): o CT-e que vale e o emitido (ou dispensado), nao um anexo. */
+  options: { smartflowCteReady?: boolean } = {},
 ): ManualMoveRequirements {
   const currentRank = currentWorkflowRank(vehicle);
   const backward = target.rank < currentRank;
@@ -232,9 +234,9 @@ export function manualMoveRequirements(
       !INACTIVE_DOCUMENT_STATUSES.includes(String(document.status ?? "").toLowerCase()),
   );
   const invoices = currentDocuments.filter((document) => document.kind === "nota_fiscal");
-  const hasCte = currentDocuments.some(
-    (document) => document.kind === "cte" || document.kind === "cte_mdfe",
-  );
+  const hasCte =
+    options.smartflowCteReady === true ||
+    currentDocuments.some((document) => document.kind === "cte" || document.kind === "cte_mdfe");
   const hasReceipt = currentDocuments.some((document) => RECEIPT_KINDS.includes(document.kind));
   const completing = target.rank >= COMPLETION_RANK && currentRank < COMPLETION_RANK;
 
@@ -257,6 +259,11 @@ export function manualMoveRequirements(
     unloadedTonsRequired: completing,
     backward,
   };
+}
+
+/** Resumo documental do SmartFlow: o CT-e do frete esta autorizado, encerrado ou dispensado? */
+export function smartflowCteReady(summary: { cte?: string } | null | undefined): boolean {
+  return !!summary?.cte && ["autorizado", "encerrado", "dispensado"].includes(summary.cte);
 }
 
 export function missingDocumentsForTarget(

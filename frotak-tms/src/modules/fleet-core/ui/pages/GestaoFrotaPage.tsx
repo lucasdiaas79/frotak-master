@@ -107,6 +107,7 @@ import { useFleet } from "@/modules/fleet-core/container";
 import {
   manualTargetMacroStage,
   nextDriverStepTarget,
+  smartflowCteReady,
 } from "@/modules/fleet-core/domain/freightKanban";
 import type { ManualTargetCode } from "@/modules/fleet-core/domain/freightKanban";
 import {
@@ -2170,6 +2171,10 @@ export function GestaoFrotaPage() {
         initialTargetCode={manualMove?.initialTargetCode ?? null}
         documents={freightDocuments}
         boardProfile={boardProfile}
+        smartflowCteReady={
+          smartflowOn &&
+          smartflowCteReady(smartflowStateOf(manualMove?.vehicle.currentFreightId)?.docSummary)
+        }
         onOpenChange={(open) => {
           if (!open) setManualMove(null);
         }}

@@ -40,6 +40,7 @@ import {
   openFreight,
   panel,
   pause,
+  releaseByException,
   scrollIntoView,
   segmentTab,
   textOf,
@@ -1199,6 +1200,7 @@ export const scenarios = [
       t.check(early.status === 409 && early.body?.code === "SMARTFLOW_CIOT_CLOSE_TOO_EARLY", "servidor: a viagem não terminou");
 
       await t.step("A entrega termina: encerramento agendado");
+      releaseByException(plate); // Onda 7 (D76): a saida para a Descarga passa pela regra de liberacao
       setStage(userId(OPERATOR), plate, "rota-retornando", "ENTREGA_FINALIZADA", "Entrega concluída.");
       const closing = ciotCard(page).locator("[data-ciot-closing]");
       await until(t, () => attr(closing, "data-ciot-closing"), (value) => value === "agendado", "cartão: encerramento agendado", 30000);

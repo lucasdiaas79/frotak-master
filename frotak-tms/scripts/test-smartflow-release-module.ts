@@ -36,8 +36,12 @@ import type { DocEvent } from "@/modules/smartflow-docs/domain/types";
 import { tripFromRpc } from "@/modules/smartflow-docs/infrastructure/releaseRows";
 import {
   manualMoveErrorMessage,
+  manualMoveRequirements,
+  manualTargetByCode,
   releaseBlockedMessage,
+  smartflowCteReady,
 } from "@/modules/fleet-core/domain/freightKanban";
+import type { FreightDocument } from "@/lib/types";
 
 // Onda 7, demandas 37 a 40: pacote documental, liberacao da viagem e conciliacao manual.
 
@@ -938,4 +942,30 @@ test("abrir arquivo do pacote: sem caminho nao chama o armazenamento", async () 
     bucket: "freight-documents",
     path: `${TENANT}/${FREIGHT}/cte/a/dacte.pdf`,
   });
+});
+
+test("movimentacao manual com o SmartFlow: o CT-e emitido ou dispensado vale como o anexo", () => {
+  const vehicle = {
+    currentFreightId: FREIGHT,
+    freightStage: "CTE_GERADA_AG_CONFIRMACAO_MOTORISTA" as const,
+    status: "aguardando-confirmacao" as const,
+  };
+  const note = {
+    id: "n",
+    freightId: FREIGHT,
+    kind: "nota_fiscal",
+    status: "aprovado",
+  } as unknown as FreightDocument;
+  const target = manualTargetByCode("DELIVERY_ROUTE");
+  assert.deepEqual(manualMoveRequirements(vehicle, target, [note]).missingDocuments, ["cte_mdfe"]);
+  assert.deepEqual(
+    manualMoveRequirements(vehicle, target, [note], { smartflowCteReady: true }).missingDocuments,
+    [],
+  );
+  assert.equal(smartflowCteReady({ cte: "autorizado" }), true);
+  assert.equal(smartflowCteReady({ cte: "encerrado" }), true);
+  assert.equal(smartflowCteReady({ cte: "dispensado" }), true);
+  assert.equal(smartflowCteReady({ cte: "rejeitado" }), false);
+  assert.equal(smartflowCteReady({ cte: "processando" }), false);
+  assert.equal(smartflowCteReady(undefined), false);
 });

@@ -48,6 +48,7 @@ import {
   openFreight,
   panel,
   pause,
+  releaseByException,
   scrollIntoView,
   segmentTab,
   textOf,
@@ -1264,6 +1265,7 @@ export const scenarios = [
       t.check(early.status === 409 && early.body?.code === "SMARTFLOW_MDFE_TRIP_NOT_FINISHED", "servidor: a viagem não terminou (409)");
 
       await t.step("Rota finalizada: encerramento pendente");
+      releaseByException(plate); // Onda 7 (D76): a saida para a Descarga passa pela regra de liberacao
       setStage(userId(OPERATOR), plate, "rota-retornando", "ENTREGA_FINALIZADA", "Entrega concluída.");
       await mdfeSection(page).getByRole("button", { name: "Atualizar o MDF-e" }).click();
       const pending = mdfeCard(page).locator("[data-mdfe-close-state]");

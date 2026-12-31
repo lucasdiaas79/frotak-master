@@ -79,6 +79,8 @@ interface ManualMoveDialogProps {
   documents: FreightDocument[];
   /** Quadro com o SmartFlow ligado: coluna Documentação (decisões D4 e D22). */
   boardProfile?: FreightBoardProfile;
+  /** SmartFlow ligado: CT-e autorizado, encerrado ou dispensado no frete (Onda 7). */
+  smartflowCteReady?: boolean;
   onOpenChange: (open: boolean) => void;
   onApplied: (vehicle: Vehicle) => void | Promise<void>;
   onConflict: () => void | Promise<void>;
@@ -92,6 +94,7 @@ export function ManualMoveDialog({
   initialTargetCode,
   documents,
   boardProfile = "classic",
+  smartflowCteReady = false,
   onOpenChange,
   onApplied,
   onConflict,
@@ -135,7 +138,7 @@ export function ManualMoveDialog({
   );
   const requirements =
     vehicle && selectedTarget
-      ? manualMoveRequirements(vehicle, selectedTarget, allDocuments)
+      ? manualMoveRequirements(vehicle, selectedTarget, allDocuments, { smartflowCteReady })
       : null;
   const missingDocuments = requirements?.missingDocuments ?? [];
   const skippedStages =

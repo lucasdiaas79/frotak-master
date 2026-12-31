@@ -311,6 +311,18 @@ begin
   update public.freight_smartflow set driver_confirmed_at = clock_timestamp()
   where freight_id = pg_temp.freight(v_sfh);
   perform pg_temp.login(v_owner);
+  -- Onda 7 (D76): a saida para a entrega passa pela regra de liberacao. Este frete representa uma
+  -- viagem que ja saiu (sem os PDFs do CT-e e do MDF-e, o pacote nao sai): o dono libera por
+  -- excecao, o caminho oficial com pendencia. O pacote e a liberacao sao testados na Onda 7.
+  update public.freight_smartflow s
+  set release_override = jsonb_build_object(
+    'at', now(), 'by', v_owner, 'byLabel', 'Carga de teste',
+    'reason', 'Viagem anterior à regra de liberação (carga de teste)',
+    'codes', coalesce((select jsonb_agg(b ->> 'code')
+      from jsonb_array_elements(private.smartflow_release_blockers(s.freight_id)) b), '[]'::jsonb),
+    'expiresAt', now() + interval '1 hour')
+  where s.freight_id = pg_temp.freight(v_sfh)
+    and jsonb_array_length(private.smartflow_release_blockers(s.freight_id)) > 0;
   perform pg_temp.stage(v_sfh, 'rota-descarregar', 'EM_ROTA_ENTREGA', 'Motorista confirmou os documentos e saiu para entregar.');
 end;
 $$;
