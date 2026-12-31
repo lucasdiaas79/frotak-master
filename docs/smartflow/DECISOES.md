@@ -483,3 +483,48 @@ fica riscada com a data da mudança.
   agora à integração e registra o fato: o status só muda pela resposta da SEFAZ ou da ANTT (D15).
   Conciliar CT-e, CIOT, MDF-e ou NF-e diretamente é recusado pelo banco. Concilia quem tem
   `smartflow.reconcile` (dono, administrador e gestor).
+
+## Decisões da Onda 8 (2026-12-31)
+
+- **D78. Frete em grupo: um frete por caminhão, nada em comum além dos dados comerciais.** A
+  criação em grupo já faz um frete para cada caminhão, e a base do SmartFlow prende cada documento
+  ao seu frete: o frete do documento não muda depois de gravado, a referência é única no cliente, a
+  mesma NF-e não entra em dois fretes em andamento (D41), o pacote e a liberação são do frete. A
+  Onda 8 não cria uma entidade de grupo; prova o isolamento com teste no banco e pela tela (criação
+  em grupo, documento num caminhão, rejeição num e autorização no outro, históricos separados).
+- **D79. Tiro longo: cada trecho é um frete, e a sequência aparece no painel.** Os trechos do mesmo
+  ciclo de viagem (`trip_cycle_id`, em ordem de `trip_sequence`) têm cada um a sua NF-e, o seu
+  CT-e, o seu CIOT e o seu MDF-e; nada passa de um trecho para o outro, nem a liberação, o pacote ou
+  a confirmação do motorista. Ao concluir um trecho, o encerramento do MDF-e dele é agendado (D73)
+  e o próximo começa em Disponível, do zero. O painel do frete mostra "Tiro longo · trecho N de M",
+  com cada trecho, a sua situação e os seus documentos (`get_smartflow_trip_sequence`).
+- **D80. Histórico para auditoria.** Cada linha mostra o documento, a integração (Focus NF ou ANTT)
+  quando veio dela, o antes e o depois quando o status mudou, a mensagem, quem fez e a hora; a lista
+  filtra por documento (NF-e, CT-e, CIOT, MDF-e, viagem). Todo evento que o banco grava tem texto
+  próprio na tela, conferido por teste contra as migrations. Ninguém altera ou apaga o histórico,
+  nem o dono (gatilho desde a Onda 1).
+- **D81. Monitoramento e alertas das integrações.** As tentativas (D6) já guardam fornecedor,
+  operação, correlação, HTTP, tempo e resultado, sem segredo. O Central ganha, na aba Fiscal do
+  cliente, o monitoramento: por fornecedor e operação, total, sucesso, erro de negócio, erro
+  técnico e latência (mediana, p95 e máxima) nas últimas 24 horas ou 7 dias; as últimas falhas com
+  o frete e o documento; e a busca pela correlação, pela referência, pela chave ou pela placa. Os
+  alertas ficam em `smartflow_alerts`, um aberto por motivo, e avisam o dono e os administradores
+  do cliente (notificação com push) na primeira vez: três erros técnicos seguidos do mesmo
+  fornecedor em 15 minutos (resolve sozinho no próximo sucesso), documento em processamento há
+  mais de 30 minutos (resolve quando sai), encerramento do MDF-e ou do CIOT que desistiu depois das
+  tentativas e CIOT em contingência há mais de 2 horas. A equipe FrotaK vê e encerra os alertas no
+  Central.
+- **D82. Ativação só pelo Central, conferida.** Ligar o `smartflow_docs` deixa de ser um
+  interruptor comum: a aba Fiscal do cliente mostra o que falta e só ativa com a empresa emitente
+  gravada, a Focus NF ativa (teste aprovado no ambiente escolhido), o certificado A1 válido quando
+  a ANTT estiver configurada e pelo menos um dono ou administrador ativo para receber os alertas. A
+  ANTT inativa é aviso (CIOT pela IPEF, U2), assim como o certificado vencendo em 30 dias e o
+  ambiente de homologação. O interruptor comum de módulos recusa ligar o SmartFlow e indica a aba
+  Fiscal; desligar continua livre, sem apagar nada (o que está na Focus e na ANTT continua
+  chegando, D2). Ligar e desligar ficam na auditoria do Central e na timeline dos fretes afetados.
+- **D83. Fretes em andamento na ativação terminam no fluxo antigo.** Quem estava ativo quando o
+  SmartFlow foi ligado (`lifecycle_status = 'active'`) é marcado como fluxo antigo, um a um, com o
+  evento na timeline: a regra de liberação (D76) e a conferência da NF-e (D42) não seguram esse
+  frete, o App Motorista mostra a tela antiga e o banco recusa abrir CT-e, CIOT ou MDF-e pelo
+  SmartFlow nele, para não emitir um segundo documento por cima do que já saiu. Os fretes novos, e
+  os trechos de tiro longo que ainda não começaram, seguem o SmartFlow.

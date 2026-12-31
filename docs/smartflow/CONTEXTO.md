@@ -51,7 +51,7 @@ solicitado".
 | 5 | CIOT: ANTT, piso, declaração, consulta, retificação, cancelamento, encerramento, contingência, manual | 20–29 | ✅ publicada (`83d44b7`) |
 | 6 | MDF-e: mapeamento, conferência, emissão, aviso, consulta, rejeição, arquivos, cancelamento, encerramento | 30–36 | ✅ publicada (`5cb07bc`) |
 | 7 | Liberação da viagem: pacote documental, App Motorista, regra de liberação, conciliação manual | 37–40 | ✅ publicada (`c946761`) |
-| 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | ⬜ |
+| 8 | Frete em grupo, tiro longo, timeline completa, monitoramento, homologação ponta a ponta, ativação controlada, relatório final | 41–46 | 🟨 em andamento |
 
 ### Onda 6 · passo a passo
 
@@ -87,6 +87,19 @@ O computador desligou sozinho duas vezes em 2026-12-31 (14:09 e 14:57, evento 41
 sem tela azul) no meio da regressão, e o Docker voltou vazio. Se a regressão parar com
 "failed to connect to the docker API", abrir o Docker Desktop, subir o `serve.mjs` de novo e rodar
 a onda que faltou: o setup de cada onda recria o banco descartável.
+
+### Onda 8 · passo a passo
+
+| Passo | Situação |
+|---|---|
+| Decisões D78 a D83 (grupo, tiro longo, histórico, monitoramento e alertas, ativação conferida, fluxo antigo na ativação) | ✅ |
+| Migration `202612310003_smartflow_operations.sql` e teste `supabase/tests/smartflow_operations.sql` | ⬜ |
+| TMS: sequência do tiro longo no painel, histórico com filtro e rótulos, fluxo antigo no painel, alertas no agendador | ⬜ |
+| Central: aba Fiscal com Ativação e Monitoramento; o interruptor comum recusa ligar o SmartFlow; agente com as rotas novas | ⬜ |
+| Testes de unidade (TMS e Central) e E2E `scenarios/onda-8.mjs` (grupo, tiro longo, histórico, monitoramento, ativação, ponta a ponta, celular e escuro) | ⬜ |
+| Regressão das Ondas 0 a 7, `verify-all --build`, commits, publicação com o módulo desligado | ⬜ |
+| Relatório final de QA publicado, com o link | ⬜ |
+| Homologação real (45) e ativação do primeiro cliente (46) | ⛔ dependem do dono e da empresa piloto |
 
 ## Onde estão as coisas
 
