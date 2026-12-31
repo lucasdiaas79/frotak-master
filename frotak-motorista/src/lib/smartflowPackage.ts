@@ -23,6 +23,8 @@ export type SmartflowPackage = {
   viewedAt: string | null;
   views: Record<string, string>;
   confirmedAt: string | null;
+  /** Os documentos mudaram depois do envio: a expedicao vai mandar uma versao nova. */
+  outdated: boolean;
   items: SmartflowPackageItem[];
 };
 
@@ -60,6 +62,7 @@ type RawPackage = {
   views?: unknown;
   confirmedAt?: unknown;
   items?: unknown;
+  outdated?: unknown;
 };
 
 type RawState = {
@@ -118,6 +121,7 @@ export function smartflowPackageFromRpc(raw: unknown): SmartflowPackageState {
           viewedAt: str(pkg.viewedAt),
           views,
           confirmedAt: str(pkg.confirmedAt),
+          outdated: pkg.outdated === true,
           items: (Array.isArray(pkg.items) ? pkg.items : [])
             .map(item)
             .filter((value): value is SmartflowPackageItem => value !== null),
@@ -189,6 +193,9 @@ export function smartflowDriverMessage(error: unknown) {
     return reasons
       ? `A viagem ainda não foi liberada. ${reasons}`
       : "A viagem ainda não foi liberada: há documentos pendentes. Fale com a expedição.";
+  }
+  if (text.includes("SMARTFLOW_PACKAGE_OUTDATED")) {
+    return "A expedição está atualizando os documentos da viagem. Aguarde a versão nova para confirmar.";
   }
   if (text.includes("SMARTFLOW_PACKAGE_SUPERSEDED")) {
     return "A expedição mandou uma versão nova do pacote. Confira os documentos e confirme de novo.";

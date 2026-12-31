@@ -436,3 +436,50 @@ fica riscada com a data da mudança.
   12 vezes, com espera crescente; "já encerrado" (609) vira encerrado. O XML do encerramento fica
   no armazenamento. O aviso da Focus usa o mesmo endereço do CT-e e é separado pela referência
   (MDFE/CTE) ou pelo modelo da chave (58).
+
+## Decisões da Onda 7 (2026-12-31)
+
+- **D74. Pacote documental montado pelo banco, em versões.** O pacote leva só os documentos
+  vigentes do próprio frete, nesta ordem: DACTE, DAMDFE, CIOT (com o aviso da ANTT ao
+  transportador), as NF-e aprovadas e os demais anexos da operação (ticket de balança, por
+  exemplo; canhoto, comprovante e recibo ficam de fora). O pacote só sai com a NF-e aprovada e o
+  CT-e, o CIOT e o MDF-e exigidos concluídos, com o DACTE e o DAMDFE guardados. Cada envio vira uma
+  versão com a impressão dos itens (chave e arquivo de cada um): enviar de novo sem mudança é
+  recusado; entrar, sair ou trocar um arquivo deixa o pacote desatualizado e o reenvio substitui a
+  versão anterior, que fica guardada. O canal é escolhido pelo banco: App Motorista quando o
+  módulo `driver_app` está ligado e o motorista tem login ativo; senão, entrega pela expedição. O
+  envio leva o frete de "Nota aprovada, aguardando CT-e" para "CT-e enviado, aguardando motorista"
+  (origem Sistema) e pede uma confirmação nova.
+- **D75. Confirmação do motorista na versão vigente.** No App Motorista, "Confirmar recebimento"
+  grava a confirmação da versão que o motorista vê e só depois pede a saída para a entrega; versão
+  substituída é recusada com o aviso para conferir a nova. Pacote desatualizado (um documento
+  entrou, saiu ou trocou de arquivo depois do envio) também não aceita confirmação: o app avisa que
+  a expedição está atualizando os documentos e desliga o botão até chegar a versão nova; o banco
+  recusa a confirmação com `SMARTFLOW_PACKAGE_OUTDATED`. A primeira abertura de cada arquivo fica
+  registrada (a timeline guarda só a primeira do pacote). O motorista só lê o pacote e os arquivos
+  da pasta do frete ativo dele. Sem o app, a expedição registra a entrega (D16) com o canal, a data
+  (nunca antes do envio nem no futuro) e como o motorista confirmou, com 10 a 500 caracteres; a
+  entrega vale como confirmação e não se registra duas vezes. O app consulta o pacote a cada 10
+  segundos e ao voltar para a tela.
+- **D76. Regra de liberação no gatilho do veículo.** A saída para a Descarga (Em rota para
+  entrega, Chegou ao destinatário, Descarga concluída) é decidida por um gatilho antes da troca de
+  etapa do veículo, então vale para o quadro, o App Motorista, o link do terceiro e a troca de
+  status (D14). Segura a viagem: NF-e pendente, em conferência ou reprovada; CT-e, CIOT ou MDF-e
+  pendente, em processamento ou rejeitado; MDF-e já encerrado; pacote não enviado ou
+  desatualizado; motorista sem confirmar. Cada pendência tem a mensagem exata, que chega ao quadro
+  ("Viagem não liberada pelo SmartFlow. ..."), ao App Motorista e ao link do terceiro. CIOT em
+  contingência é aviso, não segura. A exceção é só de dono e administrador, com motivo de 15 a 500
+  caracteres e a ciência; vale 4 horas, uma vez, e cobre só as pendências daquele momento
+  (pendência nova continua segurando). A volta da Descarga para uma etapa da viagem tira a
+  liberação; a liberação e a exceção ficam na timeline com a origem e quem autorizou. Com o módulo
+  desligado o gatilho não age. Os cenários das Ondas 1 a 6 que levam o caminhão para a Descarga
+  testam outra coisa e passam pela exceção quando ainda há pendência.
+- **D77. Conciliação manual só do que não é documento oficial.** Quatro microetapas: o motorista
+  confirmou (ou a confirmação não vale), a exigência de um documento (exigir ou dispensar) e a
+  divergência num documento oficial. Cada uma pede a fonte, a data e a hora (nunca no futuro nem
+  antes do frete) e um motivo de 15 a 500 caracteres, e guarda o antes, o depois e quem registrou,
+  sem poder ser alterada ou apagada. Dispensar CT-e, CIOT ou MDF-e pede o comprovante anexado e é
+  recusado com um documento do tipo em processamento. Na divergência o FrotaK pede uma consulta
+  agora à integração e registra o fato: o status só muda pela resposta da SEFAZ ou da ANTT (D15).
+  Conciliar CT-e, CIOT, MDF-e ou NF-e diretamente é recusado pelo banco. Concilia quem tem
+  `smartflow.reconcile` (dono, administrador e gestor).

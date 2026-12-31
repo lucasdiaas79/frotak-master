@@ -537,6 +537,7 @@ test("mensagens da Onda 7 e o bloqueio da liberacao", () => {
   assert.match(smartflowErrorMessage("SMARTFLOW_REASON_REQUIRED"), /8 caracteres/);
   assert.match(smartflowErrorMessage("SMARTFLOW_RECONCILE_OFFICIAL"), /SEFAZ ou da ANTT/);
   assert.match(smartflowErrorMessage("SMARTFLOW_PACKAGE_SUPERSEDED"), /versão mais nova/);
+  assert.match(smartflowErrorMessage("SMARTFLOW_PACKAGE_OUTDATED"), /reenvie o pacote/);
   for (const code of [
     "SMARTFLOW_PACKAGE_UNCHANGED",
     "SMARTFLOW_PACKAGE_NOTE_TOO_LONG",

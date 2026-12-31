@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Eye, FileText, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   openSmartflowPackageItem,
@@ -62,8 +62,11 @@ export function SmartflowPackagePanel({
     setOpening(entry.key);
     try {
       const url = await openSmartflowPackageItem(pkg, entry);
-      const opened = window.open(url, "_blank", "noopener,noreferrer");
-      if (!opened) window.location.assign(url);
+      // Com "noopener" o window.open sempre devolve null e o app sairia da propria aba para o
+      // PDF. Abre a aba, corta o vinculo com o app e so usa a aba atual se o celular bloquear.
+      const opened = window.open(url, "_blank");
+      if (opened) opened.opener = null;
+      else window.location.assign(url);
       window.setTimeout(onViewed, 800);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível abrir o documento");
@@ -74,7 +77,9 @@ export function SmartflowPackagePanel({
 
   return (
     <div
-      data-driver-package={pkg.confirmedAt ? "confirmado" : "enviado"}
+      data-driver-package={
+        pkg.outdated ? "desatualizado" : pkg.confirmedAt ? "confirmado" : "enviado"
+      }
       data-driver-package-version={pkg.version}
       className="mt-2 space-y-2.5 rounded-3xl border border-border bg-surface-2/40 p-3.5"
     >
@@ -91,6 +96,18 @@ export function SmartflowPackagePanel({
           </span>
         )}
       </div>
+      {pkg.outdated && (
+        <p
+          data-driver-package-outdated
+          className="flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-3 py-2 text-[12px] leading-snug text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <span>
+            A expedição está atualizando os documentos desta viagem. Aguarde a versão nova para
+            confirmar o recebimento.
+          </span>
+        </p>
+      )}
       {pkg.note && (
         <p
           data-driver-package-note
@@ -153,7 +170,7 @@ export function SmartflowPackagePanel({
           );
         })}
       </ul>
-      {!pkg.confirmedAt && (
+      {!pkg.outdated && !pkg.confirmedAt && (
         <p className="text-[11.5px] leading-snug text-muted-foreground">
           Confira os documentos e toque em <strong>Confirmar recebimento</strong> para seguir
           viagem.

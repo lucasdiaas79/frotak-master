@@ -81,6 +81,8 @@ export function TripScreen({
   const hasCteDocument = Boolean(cteDocument);
   const smartflowOn = smartflow.enabled;
   const hasSmartflowPackage = Boolean(smartflow.package);
+  // Pacote que ja nao bate com os documentos: espera a versao nova da expedicao (D75).
+  const smartflowOutdated = smartflow.package?.outdated === true;
 
   const openCteDocument = async () => {
     if (!cteDocument) return;
@@ -125,7 +127,7 @@ export function TripScreen({
       ? noteSent
       : stage.id === "documentos"
         ? smartflowOn
-          ? hasSmartflowPackage
+          ? hasSmartflowPackage && !smartflowOutdated
           : hasCteDocument
         : stage.id === "descarga"
           ? receipt && hasUnloadedTons
@@ -444,7 +446,9 @@ export function TripScreen({
             canAdvance
               ? undefined
               : stage.id === "documentos" && smartflowOn
-                ? "Aguarde a expedição enviar os documentos"
+                ? smartflowOutdated
+                  ? "Aguarde a versão nova dos documentos"
+                  : "Aguarde a expedição enviar os documentos"
                 : "Conclua os itens acima para liberar"
           }
         >

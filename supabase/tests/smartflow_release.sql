@@ -504,10 +504,16 @@ begin
   end if;
   perform pg_temp.sf_login(v_driver_user);
   set local role authenticated;
-  v_result := public.driver_smartflow_package_confirm(v_package);
+  v_result := public.get_driver_smartflow_package();
   reset role;
-  if (v_result ->> 'already')::boolean then
-    raise exception 'FALHA 4: confirmação %', v_result;
+  if not (v_result -> 'package' ->> 'outdated')::boolean then
+    raise exception 'FALHA 4: o app não sabe que o pacote mudou %', v_result -> 'package';
+  end if;
+  -- Pacote que já não bate com os documentos não se confirma (D75): espera a versão nova.
+  perform pg_temp.sf_raises(format('select public.driver_smartflow_package_confirm(%L)', v_package),
+    'SMARTFLOW_PACKAGE_OUTDATED', '4 confirmar pacote desatualizado', 'authenticated');
+  if (select confirmed_at from public.freight_driver_packages where id = v_package) is not null then
+    raise exception 'FALHA 4: confirmação gravada num pacote desatualizado';
   end if;
   v_text := pg_temp.sf_error(format('select public.driver_app_advance_stage(%L, %L)', v_vehicle, 'EM_ROTA_ENTREGA'), 'authenticated');
   if v_text <> 'SMARTFLOW_RELEASE_BLOCKED: Os documentos mudaram depois do envio do pacote (versão 1). Envie o pacote de novo.' then
@@ -541,7 +547,7 @@ begin
     or (select confirmed_by_label from public.freight_driver_packages where id = v_package2) <> 'Motorista Um'
     or (select doc_status from public.freight_smartflow where freight_id = v_freight) <> 'DOCUMENTACAO_CONCLUIDA'
     or (select count(*) from public.freight_document_events where freight_id = v_freight
-      and event_type = 'motorista.confirmou') <> 2 then
+      and event_type = 'motorista.confirmou') <> 1 then
     raise exception 'FALHA 4: confirmação da versão 2 %', v_result;
   end if;
 

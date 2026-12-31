@@ -632,7 +632,10 @@ begin
       'views', v_package.views,
       'confirmedAt', v_package.confirmed_at,
       'confirmedSource', v_package.confirmed_source,
-      'items', v_package.items
+      'items', v_package.items,
+      -- Os documentos mudaram depois do envio: o app espera a versão nova (D75).
+      'outdated', v_package.fingerprint
+        <> private.smartflow_package_fingerprint(private.smartflow_package_items(v_freight.id))
     ) end
   );
 end;
@@ -713,6 +716,13 @@ declare
 begin
   if v_package.confirmed_at is not null then
     return jsonb_build_object('packageId', v_package.id, 'confirmedAt', v_package.confirmed_at, 'already', true);
+  end if;
+  -- Não se confirma um pacote que já não bate com os documentos do frete (D75): a expedição
+  -- reenvia e o motorista confirma a versão nova.
+  if v_package.fingerprint
+    <> private.smartflow_package_fingerprint(private.smartflow_package_items(v_package.freight_id))
+  then
+    raise exception 'SMARTFLOW_PACKAGE_OUTDATED' using errcode = '22023';
   end if;
   update public.freight_driver_packages
   set confirmed_at = now(),

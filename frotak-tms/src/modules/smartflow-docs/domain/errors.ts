@@ -410,6 +410,10 @@ const SMARTFLOW_ERRORS: Array<[code: string, message: string]> = [
   ],
   ["SMARTFLOW_PACKAGE_NOT_FOUND", "Pacote não encontrado. Atualize a página e tente de novo."],
   ["SMARTFLOW_PACKAGE_SUPERSEDED", "Este pacote foi substituído por uma versão mais nova."],
+  [
+    "SMARTFLOW_PACKAGE_OUTDATED",
+    "Os documentos mudaram depois do envio: reenvie o pacote para o motorista confirmar.",
+  ],
   ["SMARTFLOW_PACKAGE_ITEM_NOT_FOUND", "Este documento não está no pacote."],
   ["SMARTFLOW_RELEASE_NOT_BLOCKED", "A viagem não tem pendências: não precisa de exceção."],
   [
