@@ -116,6 +116,7 @@ import {
   smartflowSearchText,
 } from "@/modules/smartflow-docs/domain/board";
 import { ciotArchiveWarning } from "@/modules/smartflow-docs/domain/ciot";
+import { mdfeArchiveWarning } from "@/modules/smartflow-docs/domain/mdfe";
 import {
   DEFAULT_FLEET_SEGMENT,
   FLEET_SEGMENTS,
@@ -1775,6 +1776,11 @@ export function GestaoFrotaPage() {
     closeFreightDemand?.smartflow?.docSummary.ciot,
     closeFreightReason,
   );
+  // SmartFlow: MDF-e aberto no frete que vai ser arquivado (demanda 36).
+  const closeFreightMdfeWarning = mdfeArchiveWarning(
+    closeFreightDemand?.smartflow?.docSummary.mdfe,
+    closeFreightReason,
+  );
 
   const totals = {
     active: filteredDemands.filter((demand) => demand.macroStage.id !== "ROTA_FINALIZADA").length,
@@ -2215,6 +2221,17 @@ export function GestaoFrotaPage() {
               <FileCheck2 className="mt-0.5 size-5 shrink-0 text-primary" />
               <p className="text-[12px] leading-relaxed text-foreground">
                 {closeFreightCiotWarning}
+              </p>
+            </div>
+          )}
+          {smartflowOn && closeFreightMdfeWarning && (
+            <div
+              data-mdfe-archive-warning
+              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2/45 p-4"
+            >
+              <FileCheck2 className="mt-0.5 size-5 shrink-0 text-primary" />
+              <p className="text-[12px] leading-relaxed text-foreground">
+                {closeFreightMdfeWarning}
               </p>
             </div>
           )}

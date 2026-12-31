@@ -33,6 +33,7 @@ import {
   SmartflowDraftSection,
   type DraftFocusRequest,
 } from "@/modules/smartflow-docs/ui/SmartflowDraftSection";
+import { SmartflowMdfeSection } from "@/modules/smartflow-docs/ui/SmartflowMdfeSection";
 import { SmartflowNfeSection } from "@/modules/smartflow-docs/ui/SmartflowNfeSection";
 import { DOC_TONE_CLASS, DOC_TONE_DOT } from "@/modules/smartflow-docs/ui/tone";
 import { useSmartflowFreight } from "@/modules/smartflow-docs/ui/useSmartflowFreight";
@@ -191,6 +192,21 @@ export function SmartflowFreightPanel({
           onFill={(field) =>
             setDraftFocus((current) => ({
               docType: "ciot",
+              field,
+              nonce: (current?.nonce ?? 0) + 1,
+            }))
+          }
+        />
+      )}
+
+      {canRead && documentationStarted && access?.tenantId && (
+        <SmartflowMdfeSection
+          freightId={freightId}
+          tenantId={access.tenantId}
+          access={access}
+          onFill={(field) =>
+            setDraftFocus((current) => ({
+              docType: "mdfe",
               field,
               nonce: (current?.nonce ?? 0) + 1,
             }))

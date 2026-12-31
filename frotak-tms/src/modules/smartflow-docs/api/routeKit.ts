@@ -120,3 +120,16 @@ export function hasSyncToken(request: Request) {
   const header = request.headers.get("x-smartflow-sync-token")?.trim();
   return bearer(request) === expected || header === expected;
 }
+
+/** Endereco publico do TMS do cliente, para o aviso da Focus. */
+export function publicOrigin(request: Request) {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+  if (!host || !/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return null;
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : new URL(request.url).protocol.replace(":", "");
+  return `${proto}://${host}`;
+}

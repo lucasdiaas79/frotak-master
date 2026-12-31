@@ -78,6 +78,10 @@ import { Route as ApiSmartflowCteCancelRouteImport } from './routes/api/smartflo
 import { Route as ApiSmartflowCteConsultRouteImport } from './routes/api/smartflow/cte/consult'
 import { Route as ApiSmartflowCteCorrectionRouteImport } from './routes/api/smartflow/cte/correction'
 import { Route as ApiSmartflowCteEmitRouteImport } from './routes/api/smartflow/cte/emit'
+import { Route as ApiSmartflowMdfeCancelRouteImport } from './routes/api/smartflow/mdfe/cancel'
+import { Route as ApiSmartflowMdfeCloseRouteImport } from './routes/api/smartflow/mdfe/close'
+import { Route as ApiSmartflowMdfeConsultRouteImport } from './routes/api/smartflow/mdfe/consult'
+import { Route as ApiSmartflowMdfeEmitRouteImport } from './routes/api/smartflow/mdfe/emit'
 import { Route as ApiSmartflowFocusWebhookTenantIdRouteImport } from './routes/api/smartflow/focus/webhook/$tenantId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -432,6 +436,26 @@ const ApiSmartflowCteEmitRoute = ApiSmartflowCteEmitRouteImport.update({
   path: '/api/smartflow/cte/emit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSmartflowMdfeCancelRoute = ApiSmartflowMdfeCancelRouteImport.update({
+  id: '/api/smartflow/mdfe/cancel',
+  path: '/api/smartflow/mdfe/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowMdfeCloseRoute = ApiSmartflowMdfeCloseRouteImport.update({
+  id: '/api/smartflow/mdfe/close',
+  path: '/api/smartflow/mdfe/close',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowMdfeConsultRoute = ApiSmartflowMdfeConsultRouteImport.update({
+  id: '/api/smartflow/mdfe/consult',
+  path: '/api/smartflow/mdfe/consult',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartflowMdfeEmitRoute = ApiSmartflowMdfeEmitRouteImport.update({
+  id: '/api/smartflow/mdfe/emit',
+  path: '/api/smartflow/mdfe/emit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSmartflowFocusWebhookTenantIdRoute =
   ApiSmartflowFocusWebhookTenantIdRouteImport.update({
     id: '/api/smartflow/focus/webhook/$tenantId',
@@ -509,6 +533,10 @@ export interface FileRoutesByFullPath {
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
   '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/mdfe/cancel': typeof ApiSmartflowMdfeCancelRoute
+  '/api/smartflow/mdfe/close': typeof ApiSmartflowMdfeCloseRoute
+  '/api/smartflow/mdfe/consult': typeof ApiSmartflowMdfeConsultRoute
+  '/api/smartflow/mdfe/emit': typeof ApiSmartflowMdfeEmitRoute
   '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRoutesByTo {
@@ -579,6 +607,10 @@ export interface FileRoutesByTo {
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
   '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/mdfe/cancel': typeof ApiSmartflowMdfeCancelRoute
+  '/api/smartflow/mdfe/close': typeof ApiSmartflowMdfeCloseRoute
+  '/api/smartflow/mdfe/consult': typeof ApiSmartflowMdfeConsultRoute
+  '/api/smartflow/mdfe/emit': typeof ApiSmartflowMdfeEmitRoute
   '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRoutesById {
@@ -652,6 +684,10 @@ export interface FileRoutesById {
   '/api/smartflow/cte/consult': typeof ApiSmartflowCteConsultRoute
   '/api/smartflow/cte/correction': typeof ApiSmartflowCteCorrectionRoute
   '/api/smartflow/cte/emit': typeof ApiSmartflowCteEmitRoute
+  '/api/smartflow/mdfe/cancel': typeof ApiSmartflowMdfeCancelRoute
+  '/api/smartflow/mdfe/close': typeof ApiSmartflowMdfeCloseRoute
+  '/api/smartflow/mdfe/consult': typeof ApiSmartflowMdfeConsultRoute
+  '/api/smartflow/mdfe/emit': typeof ApiSmartflowMdfeEmitRoute
   '/api/smartflow/focus/webhook/$tenantId': typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 export interface FileRouteTypes {
@@ -726,6 +762,10 @@ export interface FileRouteTypes {
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
     | '/api/smartflow/cte/emit'
+    | '/api/smartflow/mdfe/cancel'
+    | '/api/smartflow/mdfe/close'
+    | '/api/smartflow/mdfe/consult'
+    | '/api/smartflow/mdfe/emit'
     | '/api/smartflow/focus/webhook/$tenantId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -796,6 +836,10 @@ export interface FileRouteTypes {
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
     | '/api/smartflow/cte/emit'
+    | '/api/smartflow/mdfe/cancel'
+    | '/api/smartflow/mdfe/close'
+    | '/api/smartflow/mdfe/consult'
+    | '/api/smartflow/mdfe/emit'
     | '/api/smartflow/focus/webhook/$tenantId'
   id:
     | '__root__'
@@ -868,6 +912,10 @@ export interface FileRouteTypes {
     | '/api/smartflow/cte/consult'
     | '/api/smartflow/cte/correction'
     | '/api/smartflow/cte/emit'
+    | '/api/smartflow/mdfe/cancel'
+    | '/api/smartflow/mdfe/close'
+    | '/api/smartflow/mdfe/consult'
+    | '/api/smartflow/mdfe/emit'
     | '/api/smartflow/focus/webhook/$tenantId'
   fileRoutesById: FileRoutesById
 }
@@ -914,6 +962,10 @@ export interface RootRouteChildren {
   ApiSmartflowCteConsultRoute: typeof ApiSmartflowCteConsultRoute
   ApiSmartflowCteCorrectionRoute: typeof ApiSmartflowCteCorrectionRoute
   ApiSmartflowCteEmitRoute: typeof ApiSmartflowCteEmitRoute
+  ApiSmartflowMdfeCancelRoute: typeof ApiSmartflowMdfeCancelRoute
+  ApiSmartflowMdfeCloseRoute: typeof ApiSmartflowMdfeCloseRoute
+  ApiSmartflowMdfeConsultRoute: typeof ApiSmartflowMdfeConsultRoute
+  ApiSmartflowMdfeEmitRoute: typeof ApiSmartflowMdfeEmitRoute
   ApiSmartflowFocusWebhookTenantIdRoute: typeof ApiSmartflowFocusWebhookTenantIdRoute
 }
 
@@ -1402,6 +1454,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSmartflowCteEmitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/smartflow/mdfe/cancel': {
+      id: '/api/smartflow/mdfe/cancel'
+      path: '/api/smartflow/mdfe/cancel'
+      fullPath: '/api/smartflow/mdfe/cancel'
+      preLoaderRoute: typeof ApiSmartflowMdfeCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/mdfe/close': {
+      id: '/api/smartflow/mdfe/close'
+      path: '/api/smartflow/mdfe/close'
+      fullPath: '/api/smartflow/mdfe/close'
+      preLoaderRoute: typeof ApiSmartflowMdfeCloseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/mdfe/consult': {
+      id: '/api/smartflow/mdfe/consult'
+      path: '/api/smartflow/mdfe/consult'
+      fullPath: '/api/smartflow/mdfe/consult'
+      preLoaderRoute: typeof ApiSmartflowMdfeConsultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smartflow/mdfe/emit': {
+      id: '/api/smartflow/mdfe/emit'
+      path: '/api/smartflow/mdfe/emit'
+      fullPath: '/api/smartflow/mdfe/emit'
+      preLoaderRoute: typeof ApiSmartflowMdfeEmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/smartflow/focus/webhook/$tenantId': {
       id: '/api/smartflow/focus/webhook/$tenantId'
       path: '/api/smartflow/focus/webhook/$tenantId'
@@ -1529,6 +1609,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSmartflowCteConsultRoute: ApiSmartflowCteConsultRoute,
   ApiSmartflowCteCorrectionRoute: ApiSmartflowCteCorrectionRoute,
   ApiSmartflowCteEmitRoute: ApiSmartflowCteEmitRoute,
+  ApiSmartflowMdfeCancelRoute: ApiSmartflowMdfeCancelRoute,
+  ApiSmartflowMdfeCloseRoute: ApiSmartflowMdfeCloseRoute,
+  ApiSmartflowMdfeConsultRoute: ApiSmartflowMdfeConsultRoute,
+  ApiSmartflowMdfeEmitRoute: ApiSmartflowMdfeEmitRoute,
   ApiSmartflowFocusWebhookTenantIdRoute: ApiSmartflowFocusWebhookTenantIdRoute,
 }
 export const routeTree = rootRouteImport

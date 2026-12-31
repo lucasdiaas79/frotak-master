@@ -277,7 +277,8 @@ function contextDocumentFromJson(value: unknown): ContextDocument | null {
 function openMdfeFromJson(value: unknown): OpenMdfe | null {
   const raw = record(value);
   const freightId = str(raw?.freightId);
-  if (!raw || !freightId) return null;
+  // Sem placa nao ha o que conferir (rejeicao 611 e por placa e UF de fim).
+  if (!raw || !freightId || !str(raw.plate)) return null;
   return {
     freightId,
     reference: str(raw.reference) ?? "",

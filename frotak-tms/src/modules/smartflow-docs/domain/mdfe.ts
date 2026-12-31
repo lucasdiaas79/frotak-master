@@ -358,3 +358,9 @@ export function mdfeArchiveWarning(
   }
   return "Este frete tem MDF-e aberto: ao arquivar, o FrotaK encerra o MDF-e no município de descarregamento sozinho em alguns minutos.";
 }
+
+/** "MDF-e nº 12/1" quando ja tem numero; so "MDF-e" antes da autorizacao. */
+export function mdfeDisplayName(doc: Pick<MdfeDocument, "number" | "series"> | null) {
+  if (!doc) return "MDF-e";
+  return doc.number ? `MDF-e nº ${doc.number}${doc.series ? `/${doc.series}` : ""}` : "MDF-e";
+}
