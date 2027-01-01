@@ -1347,6 +1347,7 @@ export const scenarios = [
       "O motorista só lê e confirma o pacote do próprio frete, nem os arquivos de outro frete",
       "Sem pacote, o app mostra a espera e não deixa confirmar",
       "Com o SmartFlow desligado a seção some do TMS, o app volta à tela antiga e a regra de liberação não age",
+      "Na tela antiga, abrir o CT-e ou um arquivo da aba Docs abre uma aba nova e o motorista continua no app",
     ],
     async run(t) {
       const viewer = await t.open({ name: "leitura" });
@@ -1442,6 +1443,31 @@ export const scenarios = [
       const off = JSON.parse(asUserValue(ana, `select public.get_driver_smartflow_package()::text;`));
       t.check(off.enabled === false, "banco: o app recebe SmartFlow desligado", off);
       await t.shot("app-desligado", { page: phone });
+
+      await t.step("Tela antiga: abrir o CT-e e os arquivos do frete não tira o motorista do app");
+      const legacyCte = await attachToFreight("SFF6F66", "cte", "cte-antigo-sff6f66.pdf", ["CT-e do fluxo antigo", "SFF6F66"]);
+      await phone.reload({ waitUntil: "domcontentloaded" });
+      await phone
+        .getByText("Continuar viagem")
+        .first()
+        .click({ timeout: 8000 })
+        .catch(() => undefined);
+      const viewCte = phone.getByRole("button", { name: "Visualizar" });
+      await t.visible(viewCte.first(), "app: o CT-e anexado pela expedição na tela antiga", 30000);
+      const appUrl = phone.url();
+      await expectPdf(t, phone, viewCte, "app: Visualizar o CT-e abre o PDF numa aba nova");
+      await pause(1500);
+      t.check(phone.url() === appUrl, "app: o motorista continua no app depois de abrir o CT-e", phone.url());
+      await phone.locator("nav").getByRole("button", { name: "Docs" }).click();
+      const viewFile = phone.getByRole("button", { name: "Visualizar" });
+      await t.visible(viewFile.first(), "app: aba Docs com o arquivo do frete");
+      await expectPdf(t, phone, viewFile, "app: Visualizar na aba Docs abre o PDF numa aba nova");
+      await pause(1500);
+      t.check(phone.url() === appUrl, "app: o motorista continua no app depois de abrir o arquivo na aba Docs", phone.url());
+      await t.shot("app-desligado-docs", { page: phone });
+      sql(`update public.freight_documents set status = 'excluido' where storage_path = '${legacyCte}';`);
+      t.log("CT-e do fluxo antigo tirado do frete para os próximos cenários");
+
       const legacy = tryAs(
         userId(OPERATOR),
         `select public.set_vehicle_status(
