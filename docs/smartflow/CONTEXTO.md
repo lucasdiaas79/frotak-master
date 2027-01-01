@@ -35,6 +35,10 @@ solicitado".
 - O relatório de QA está em https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh. É privado do dono
   até ele compartilhar. Ele reúne 71 cenários E2E, 2294 verificações, 347 prints e 115 vídeos.
 - Os arquivos do relatório ficam em `smartflow-qa/relatorio/`, fora do Git.
+- A branch está no GitHub desde 2026-12-31; a `main` não foi tocada.
+- No App Motorista, abrir um documento nas telas antigas (`DocsScreen.tsx` e `TripScreen.tsx`)
+  tirava o motorista do app. Isso foi corrigido depois da Onda 8, com o E2E da Onda 7 ampliado
+  (observações da Onda 7 na [matriz](qa/MATRIZ.md)).
 
 ## Branch e commits
 

@@ -510,9 +510,16 @@ aparecem em negrito; as outras linhas são as regras de negócio e as decisões 
     topo do pacote e desliga o botão (D75);
   - ao abrir um documento no App Motorista o próprio app saía para o PDF, porque `window.open`
     com `noopener` sempre devolve vazio. Agora a aba nova abre sem vínculo com o app.
-- O mesmo defeito do `noopener` existe nas telas antigas do App Motorista, fora do SmartFlow
-  (`DocsScreen.tsx` e `TripScreen.tsx`, na abertura de documentos do motorista). Não foi mexido;
-  fica para o dono decidir.
+- O mesmo defeito do `noopener` existia nas telas antigas do App Motorista, fora do SmartFlow
+  (`DocsScreen.tsx` e `TripScreen.tsx`, na abertura de documentos do motorista). Foi corrigido
+  depois da Onda 8, a pedido do dono, em 2026-12-31:
+  - as três telas usam agora a mesma função, `frotak-motorista/src/lib/openDocument.ts`;
+  - o cenário `permissoes-e-desligado` ganhou um passo: com o SmartFlow desligado, a Ana abre o
+    CT-e na tela antiga e o arquivo na aba Docs, e continua no app;
+  - no código antigo, esse passo falha: a tela do app vira o PDF
+    (`smartflow-qa/onda-7-prova-codigo-antigo`);
+  - com a correção, a Onda 7 passa em 7 de 7 cenários, com 309 verificações, e a Onda 8 em 8 de 8;
+  - lint e build do App Motorista passam.
 - Com o SmartFlow ligado, fretes que já estão em Documentação com o CT-e do fluxo antigo ficam
   segurados pela regra até o pacote sair ou a exceção ser autorizada. Isso precisa entrar no
   roteiro da ativação controlada (demanda 46).
