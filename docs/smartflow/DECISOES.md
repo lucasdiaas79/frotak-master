@@ -551,3 +551,26 @@ fica riscada com a data da mudança.
 - **D83, só quem ainda não tem documento do SmartFlow.** Um frete em andamento que já tem CT-e,
   CIOT ou MDF-e de uma ativação anterior continua no SmartFlow. O trecho de tiro longo no fluxo
   antigo continua mostrando a sequência no painel, com os trechos seguintes já no SmartFlow.
+
+## Decisões depois da Onda 8 (2027-01-01)
+
+- **D84. Tabela oficial do piso gerada do texto da ANTT, com conferência dupla.** A versão
+  `ANTT-SUROC-22-2026` entra pela migration `202701010001_smartflow_piso_oficial.sql`: Anexo II
+  da Resolução 5.867/2020 (redação da Resolução 6.084/2026) com os coeficientes da Portaria SUROC
+  nº 22/2026, em vigor desde 30/09/2026, diesel S10 de R$ 7,33 e retorno vazio de 92% do CCD (art.
+  5º, § 6º). A lista de atos da SUROC no ANTTlegis, conferida em 2027-01-01, não tem portaria de
+  piso depois da nº 22 (a nº 23, de 08/12/2026, trata de autorizações internacionais). Nenhum
+  número é digitado: `scripts/smartflow-piso` lê o texto guardado em `fontes/` (o SHA-256 confere),
+  trava qualquer desvio de formato, confere valores vindos de outra fonte e gera a migration; o
+  teste do `verify-all` gera de novo e compara com o arquivo guardado. A migration grava as
+  tabelas A a D (272 coeficientes; a D aparece duas vezes no texto, idêntica) e confere no banco a
+  contagem e a impressão digital dos valores, parando se uma versão com o mesmo id tiver outros
+  números. Célula vazia no anexo é composição que a ANTT não usa para aquele tipo de carga: fica
+  sem linha, e o TMS pede a confirmação do operador. Cada tabela nova fecha a vigência da anterior
+  na véspera. A ANTT publica a tabela semestral até 20/01 e 20/07 e reajusta quando o diesel varia
+  mais de 5%: a próxima sai até 20/01/2027 e entra pelo mesmo gerador (roteiro no README da pasta).
+- **D84, o E2E segue com a tabela de teste.** A tabela `TESTE-E2E` passa a começar no dia do teste
+  para ficar à frente da oficial na homologação (vale a de início mais recente). O cenário
+  `tms-ciot-piso` tira a de teste da vigência por um momento e confere na tela o piso com a tabela
+  oficial, com e sem retorno vazio, e depois a devolve. O fator do retorno vazio aparece no padrão
+  brasileiro ("fator 0,92").

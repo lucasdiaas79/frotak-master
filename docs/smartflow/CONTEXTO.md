@@ -25,6 +25,22 @@ solicitado".
   - a linha dela está na [matriz de QA](qa/MATRIZ.md).
 - A entrega final é o link do relatório de QA, com tudo o que foi pedido e tudo o que foi feito.
 
+## Situação em 2027-01-01
+
+- A tabela oficial do piso mínimo da ANTT está carregada (D84): versão `ANTT-SUROC-22-2026`, da
+  Portaria SUROC nº 22/2026 sobre o Anexo II da Resolução 5.867/2020, em vigor desde 30/09/2026,
+  com retorno vazio de 92% do CCD. São 272 coeficientes gerados por `scripts/smartflow-piso` a
+  partir do texto oficial, sem nenhum número digitado, e conferidos por um segundo leitor.
+- Ela entrou pela migration `202701010001`, no ar na versão `20270101-125307-b7b0850`, com o
+  `smartflow_docs` ainda desligado em todos os clientes reais.
+- A próxima tabela semestral da ANTT sai até 20/01/2027. O roteiro para carregá-la está em
+  `scripts/smartflow-piso/README.md`.
+- Na virada do ano, um passo da Onda 7 que usava 2027 como "data no futuro" deixou de valer. Ele
+  foi corrigido (`b7b0850`), e a regressão das Ondas 0 a 8 passou de novo em 2027-01-01: 71
+  cenários e 2318 verificações.
+- O relatório de QA foi atualizado com tudo isso (mesmo link abaixo): 350 prints, 115 vídeos e 468
+  arquivos.
+
 ## Situação em 2026-12-31
 
 - As Ondas 0 a 8 estão concluídas e no ar na VPS (versão `20261231-215022-777dc46`, a última com a correção do App Motorista), com o
@@ -33,7 +49,7 @@ solicitado".
 - A 45 (homologação real) e a 46 (ligar o primeiro cliente) dependem do dono e da empresa piloto
   (tabela "Depende do dono ou da empresa piloto" abaixo).
 - O relatório de QA está em https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh. É privado do dono
-  até ele compartilhar. Ele reúne 71 cenários E2E, 2300 verificações, 348 prints e 115 vídeos.
+  até ele compartilhar. Ele reúne 71 cenários E2E, 2318 verificações, 350 prints e 115 vídeos.
 - Os arquivos do relatório ficam em `smartflow-qa/relatorio/`, fora do Git.
 - A branch está no GitHub desde 2026-12-31; a `main` não foi tocada.
 - No App Motorista, abrir um documento nas telas antigas (`DocsScreen.tsx` e `TripScreen.tsx`)
@@ -123,10 +139,11 @@ a onda que faltou: o setup de cada onda recria o banco descartável.
 | Repositório | `C:\Users\vinic\Desktop\codes\frotak\frotak-master` (a pasta antiga `Desktop\frotak` não existe mais) |
 | Código do TMS | `frotak-tms/src/modules/smartflow-docs/{domain,application,infrastructure,api,ui}` |
 | Código do Central | `frotak-central/src/modules/smartflow-fiscal` |
-| Banco | `supabase/migrations/2026122800*` a `202612310003`, testes em `supabase/tests/smartflow_*.sql` |
+| Banco | `supabase/migrations/2026122800*` a `202701010001`, testes em `supabase/tests/smartflow_*.sql` |
+| Tabela oficial do piso | `scripts/smartflow-piso/` (texto da ANTT em `fontes/`, versões em `versoes/`, gerador e README); evidências em `smartflow-qa/piso-oficial/` |
 | Roteiro E2E | `scripts/smartflow-e2e/` (`stack.sh`, `serve.mjs`, `run.mjs`, simuladores, `fixtures/`, `scenarios/`) |
 | Evidências (fora do Git) | `C:\Users\vinic\Desktop\codes\frotak\smartflow-qa\onda-N\` (vídeos, prints, saídas) |
-| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6, D74 a D77 na Onda 7, D78 a D83 na Onda 8 |
+| Decisões | [DECISOES.md](DECISOES.md), D1 a D65 até a Onda 5, D66 a D73 na Onda 6, D74 a D77 na Onda 7, D78 a D83 na Onda 8, D84 depois dela (tabela oficial do piso) |
 | Relatório de QA | arquivos em `smartflow-qa/relatorio/` (fora do Git); link na seção "Situação em 2026-12-31" |
 | Pesquisa | [Focus NF](pesquisa/focus-nfe.md), [ANTT/CIOT](pesquisa/antt-ciot.md), [MDF-e](pesquisa/mdfe-regras.md) |
 
@@ -165,8 +182,9 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -All
 
 - O módulo `smartflow_docs` fica **desligado em todos os clientes reais**. Ligar ou desligar só
   com o dono pedindo.
-- Migration aplicada não se edita. Até a Onda 8 isso vale para `202612280001`, `0002`,
-  `202612290001` a `0003`, `202612300001`, `0002` e `202612310001` a `0003`.
+- Migration aplicada não se edita. Isso vale para `202612280001`, `0002`, `202612290001` a
+  `0003`, `202612300001`, `0002`, `202612310001` a `0003` e `202701010001` (esta é gerada: muda
+  só pelo gerador, numa migration nova).
 - O banco local `frota-master` nunca é resetado. Só o `frotak-sf` é descartável.
 - O cliente `teste` é do dono: não serve para teste de falha. A homologação vai no cliente
   `homologacao`.
@@ -189,7 +207,6 @@ powershell -ExecutionPolicy Bypass -File scripts/deploy-vps.ps1 -SkipVerify -All
 | Empresa piloto com token de homologação da Focus NF e certificado A1 | CT-e e MDF-e reais (45) |
 | Acesso à homologação da ANTT, cadastro do certificado, liberação do IP da VPS de serviço, gerador oficial do identificador | CIOT real (45) |
 | Cliente `homologacao` no Central (precisa de conta da plataforma com segundo fator) | testes no servidor (U3) |
-| Tabela oficial do piso mínimo da ANTT | piso em produção (D57) |
 | Aprovação da correção definitiva do WireGuard com o kernel 7.3.0-23 | estabilidade das VPS |
 | Escolha do primeiro cliente a ligar | ativação controlada (46) |
 

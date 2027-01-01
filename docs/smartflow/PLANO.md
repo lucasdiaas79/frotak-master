@@ -59,7 +59,7 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | 18 | Cancelar CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-cancelamento` (D51) |
 | 19 | Carta de correção de CT-e | 4 | 17 | ✅ | `12b469a`, `737607a` · `onda-4/tms-cte-carta-correcao` (D52) |
 | 20 | Situação do transportador e frota (ANTT) | 5 | 06 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-validacao`, `permissoes-e-modulo` (D56) |
-| 21 | Piso mínimo ANTT | 5 | 07 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-piso` (D57); a tabela oficial entra por migration própria |
+| 21 | Piso mínimo ANTT | 5 | 07 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-piso` (D57); tabela oficial da Portaria SUROC nº 22/2026 por migration gerada do texto da ANTT: `9f6df05`, `bd350e2` (D84) |
 | 22 | Mapear operação → declaração ANTT | 5 | 10, 20, 21 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao` (D54, D58) |
 | 23 | Declarar operação e gerar CIOT | 5 | 22 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao`, `tms-ciot-rejeicao-contingencia` (D55, D58) |
 | 24 | Retorno e AvisoTransportador | 5 | 23 | ✅ | `bde09ec`, `83d44b7` · `onda-5/tms-ciot-declaracao` (D59) |
@@ -226,7 +226,21 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Commits | `324c546` (banco, domínio, telas, Central, agente e testes), `20c916e` (E2E) |
 | Publicação na VPS com o módulo desligado (U1) | ✅ 2026-12-31, versão `20261231-184641-20c916e`: migration 202612310003 nos 8 bancos (modelo, Central e clientes), nenhum cliente ligado, a tabela de alertas e as 8 funções novas presentes, zero alerta, zero frete no fluxo antigo e zero documento; rotas do SmartFlow recusando sem sessão (401), TMS, App Motorista e Central respondendo, agente sem erro · `onda-8/vps.txt` |
 | Relatório final de QA (Ondas 0 a 8: demandas, testes, prints e vídeos) | ✅ https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh |
-| Homologação real (45) e ativação do primeiro cliente (46) | ⛔ dependem do dono e da empresa piloto (token da Focus, certificado A1, acesso à ANTT com o IP liberado, gerador oficial do CIOT, tabela oficial do piso e a escolha do cliente) |
+| Homologação real (45) e ativação do primeiro cliente (46) | ⛔ dependem do dono e da empresa piloto (token da Focus, certificado A1, acesso à ANTT com o IP liberado, gerador oficial do CIOT e a escolha do cliente) |
+
+## Depois da Onda 8 · tabela oficial do piso mínimo (2027-01-01)
+
+| Item | Situação |
+|---|---|
+| Texto oficial vigente | ✅ Portaria SUROC nº 22, de 28/09/2026 (DOU de 29/09/2026, edição extra), que reajusta o Anexo II da Resolução 5.867/2020 na redação da Resolução 6.084/2026; em vigor desde 30/09/2026, diesel S10 de R$ 7,33. A lista de atos da SUROC no ANTTlegis não tem portaria de piso depois dela (a nº 23 trata de autorizações internacionais) |
+| Gerador `scripts/smartflow-piso` (texto guardado com SHA-256, travas de formato, conferências, migration gerada) | ✅ `9f6df05` · testes 7 de 7 no `verify-all` (D84) |
+| Migration `202701010001_smartflow_piso_oficial.sql` | ✅ versão `ANTT-SUROC-22-2026`, oficial, retorno vazio 0,92; 272 coeficientes (A 78, B 58, C 78, D 58); confere contagem e impressão digital no banco |
+| Conferência independente | ✅ segundo leitor com 272 de 272 iguais; CC da tabela A igual ao da Resolução 6.084 em 78 de 78; CCD 1,9% a 2,6% acima, como a alta do diesel · `piso-oficial/conferencia-independente.txt` |
+| SQL | ✅ `smartflow_piso_oficial.sql` e `smartflow_ciot.sql` ampliado; 19 arquivos OK (só `financial_foundation_phase1.sql` falha, fora do SmartFlow); trava da migration provada com um CCD mudado em 0,0001 · `piso-oficial/test-sql.txt`, `trava-divergente.txt` |
+| E2E | ✅ `tms-ciot-piso` com a tabela oficial na tela (R$ 3.475,30 e, com retorno vazio, R$ 6.060,93) · `bd350e2`; Onda 5 11 de 11, 387 verificações |
+| Regressão depois da virada do ano | ✅ Onda 0 2 de 2, Onda 1 7 de 7, Onda 2 8 de 8, Onda 3 7 de 7, Onda 4 10 de 10, Onda 5 11 de 11, Onda 6 11 de 11, Onda 7 7 de 7 (com a data futura sem ano fixo, `b7b0850`), Onda 8 8 de 8: 71 cenários e 2318 verificações |
+| `verify-all --build` | ✅ 23 de 23 (`piso-oficial/verify-all.txt`) |
+| Publicação na VPS com o módulo desligado (U1) | ✅ 2027-01-01, versão `20270101-125307-b7b0850`: migration 202701010001 nos 8 bancos (modelo, Central e clientes); nos 7 que aceitam conexão, a versão oficial com fator 0,92, tabelas A 78, B 58, C 78 e D 58 e a mesma impressão digital do gerador; nenhum cliente ligado e zero documento; rotas do SmartFlow recusando sem sessão (401), TMS, App Motorista e Central respondendo · `piso-oficial/vps.txt` |
 
 ## Depende do cliente
 
@@ -238,4 +252,4 @@ A ordem dentro da onda segue as dependências: mapeador antes da tela, emissão 
 | Acesso à homologação da ANTT (`pef@antt.gov.br`): host, contexto, cadastro do certificado e liberação do endereço de saída da VPS de serviço (a homologação não abre conexão sem isso, conferido em 2026-12-29) | CIOT real em homologação | aguardando |
 | Cliente `homologacao` criado pelo Central | testes no servidor | a criar (precisa de uma conta da plataforma com o segundo fator) |
 | Gerador oficial do identificador da operação (DLL ou executável da ANTT, regra B4) | CIOT direto real: sem ele a declaração para com `SMARTFLOW_CIOT_ID_GENERATOR_MISSING` (D55) | aguardando, pedir junto com o acesso à homologação |
-| Tabela oficial do piso mínimo vigente (Resolução ANTT 5.867/2020 e atualizações) | piso na produção (D57): sem ela a produção pede a confirmação do operador | a gerar por migration a partir do texto publicado |
+| Tabela oficial do piso mínimo vigente (Resolução ANTT 5.867/2020 e atualizações) | piso na produção (D57): sem ela a produção pede a confirmação do operador | ✅ carregada em 2027-01-01 (D84); a próxima tabela semestral da ANTT sai até 20/01/2027 e entra pelo mesmo gerador (`scripts/smartflow-piso/README.md`) |
