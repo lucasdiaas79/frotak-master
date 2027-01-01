@@ -161,7 +161,9 @@ function PisoPanel({
   if (piso.retornoVazio) {
     lines.push([
       "Retorno vazio",
-      piso.fatorRetorno !== null ? `fator ${piso.fatorRetorno}` : "sem regra",
+      piso.fatorRetorno !== null
+        ? `fator ${piso.fatorRetorno.toLocaleString("pt-BR")}`
+        : "sem regra",
     ]);
   }
   return (

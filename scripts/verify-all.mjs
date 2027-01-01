@@ -91,7 +91,7 @@ function detectChangedScopes() {
   for (const line of lines) {
     const file = line.slice(3).trim();
     if (file.startsWith("frotak-central/")) scopes.add("central");
-    else if (file.startsWith("frotak-tms/")) scopes.add("tms");
+    else if (file.startsWith("frotak-tms/") || file.startsWith("scripts/smartflow-piso/")) scopes.add("tms");
     else if (file.startsWith("frotak-motorista/")) scopes.add("motorista");
     else if (file.startsWith("deploy/")) scopes.add("agent");
     else if (file.startsWith("supabase/")) {
@@ -142,6 +142,11 @@ if (scopes.has("tms")) {
   exec("TMS: testes dos modulos", npmCmd, ["run", "test:modules"], cwd);
   exec("TMS: testes de contrato visual", npmCmd, ["run", "test:visual"], cwd);
   exec("TMS: testes de intencoes da Frotak IA", npmCmd, ["run", "test:frotak-ai"], cwd);
+  // Tabela oficial do piso minimo (D84): leitura do texto da ANTT e a migration gerada sem edicao.
+  exec("TMS: gerador da tabela oficial do piso", process.execPath, [
+    "--test",
+    "scripts/smartflow-piso/anexo.test.mjs",
+  ]);
   if (!skipLint) runEslint("TMS: ESLint + arquitetura", cwd, "frotak-tms");
   runTsc("TMS: TypeScript", cwd);
   if (runBuild) {

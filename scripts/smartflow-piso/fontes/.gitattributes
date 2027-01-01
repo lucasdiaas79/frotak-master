@@ -1,0 +1,3 @@
+# Texto oficial como o ANTTlegis entregou: o Git nao mexe nos bytes (o SHA-256 confere).
+* -text
+.gitattributes text eol=lf
