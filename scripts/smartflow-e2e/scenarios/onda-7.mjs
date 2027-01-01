@@ -1114,7 +1114,8 @@ export const scenarios = [
       await deliver.locator("[data-delivery-reason]").fill(reason);
       const when = deliver.locator("[data-delivery-at]");
       const original = await when.inputValue();
-      await when.fill(`2027${original.slice(4)}`);
+      // Um ano depois do valor sugerido (agora): fica no futuro em qualquer data em que o teste rodar.
+      await when.fill(`${Number(original.slice(0, 4)) + 1}${original.slice(4)}`);
       t.check(await confirm.isDisabled(), "data no futuro: desabilitado");
       await when.fill(original);
       t.check(await confirm.isEnabled(), "canal, data e motivo: Registrar entrega disponível");
