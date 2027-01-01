@@ -6,7 +6,9 @@
 --   simulador da ANTT: a validacao mostra o bloqueio B15.
 --   Versao de TESTE da tabela do piso minimo (TESTE-E2E): coeficientes inventados, so valem fora
 --   da producao (a producao so usa versao oficial, D57). Tabela A (lotacao) e C (alto desempenho)
---   para granel solido (tipo 1) e carga geral (tipo 5).
+--   para granel solido (tipo 1) e carga geral (tipo 5). Comeca hoje (Brasilia) para ficar a frente
+--   da tabela oficial da ANTT (D84), que comeca antes: na homologacao vale a de inicio mais recente.
+--   O cenario tms-ciot-piso tira a de teste da vigencia por um momento para conferir a oficial.
 --
 -- Os campos do CIOT que nao vem do cadastro (fim previsto, distancia, natureza, pagamento) entram
 -- pelo setup do cenario no rascunho, como o operador digitaria (smartflow_set_draft_field).
@@ -24,7 +26,8 @@ delete from public.smartflow_piso_versions where id = 'TESTE-E2E';
 insert into public.smartflow_piso_versions
   (id, norma, situacao, vigencia_inicio, vigencia_fim, fonte, publicado_em, parametros, observacao)
 values
-  ('TESTE-E2E', 'Tabela de teste do E2E (sem valor legal)', 'teste', date '2026-01-01', null,
+  ('TESTE-E2E', 'Tabela de teste do E2E (sem valor legal)', 'teste',
+   (now() at time zone 'America/Sao_Paulo')::date, null,
    'Coeficientes inventados para o teste do SmartFlow', date '2026-01-01',
    '{"retornoVazioFator": 0.92}'::jsonb,
    'So para o ambiente de teste: a producao ignora versao de teste.');

@@ -187,6 +187,22 @@ const attemptRows = (plate, columns, operation) =>
      order by started_at;`,
   );
 
+/**
+ * Liga ou desliga a tabela de teste do piso (TESTE-E2E). Desligada, vale a tabela oficial da ANTT
+ * que a migration grava (D84); ligada, ela volta a comecar hoje e fica a frente da oficial.
+ */
+function setTestPiso(active) {
+  sql(
+    active
+      ? `update public.smartflow_piso_versions
+           set vigencia_inicio = (now() at time zone 'America/Sao_Paulo')::date, vigencia_fim = null
+         where id = 'TESTE-E2E';`
+      : `update public.smartflow_piso_versions
+           set vigencia_inicio = date '2026-01-01', vigencia_fim = date '2026-01-02'
+         where id = 'TESTE-E2E';`,
+  );
+}
+
 /** Rascunho do CIOT do SFJ0J00 como o setup deixa (o cenario do piso muda e volta). */
 function resetJ0Draft() {
   const operator = userId(OPERATOR);
@@ -614,6 +630,7 @@ export const scenarios = [
       "A tabela de teste aparece marcada e não vale na produção",
       "Frete abaixo do piso segura a declaração, na tela e no servidor",
       "Sem coeficiente para o tipo de carga, o operador confirma antes de declarar",
+      "Sem a tabela de teste vale a tabela oficial da ANTT (Portaria SUROC nº 22/2026), com o retorno vazio de 92% do CCD",
     ],
     async run(t) {
       const page = await t.open();
@@ -702,6 +719,70 @@ export const scenarios = [
       await t.step("Volta o SFJ0J00 para o cenário da contingência (700 km, granel sólido, sem alto desempenho)");
       resetJ0Draft();
       t.check(ciotCount("SFJ0J00") === 0, "nada foi declarado durante a conferência do piso");
+
+      await t.step("Tabela oficial da ANTT (Portaria SUROC nº 22/2026): sem a de teste, o piso sai dos coeficientes oficiais");
+      const operator = userId(OPERATOR);
+      const resetB2EmptyReturn = () =>
+        asUser(
+          operator,
+          `select public.smartflow_set_draft_field(${freightOf("SFB2B22")}, 'ciot', 'piso.retorno_vazio', 'null'::jsonb, null, null);`,
+        );
+      setTestPiso(false);
+      try {
+        t.check(
+          sqlValue(`select count(*) from public.smartflow_piso_coefficients where version_id = 'ANTT-SUROC-22-2026';`) === "272",
+          "banco: tabela oficial com 272 coeficientes (tabelas A a D)",
+        );
+        await openCiot(t, page, "SFB2B22");
+        await openConference(t, page);
+        t.check((await attr(pisoBox(page), "data-ciot-piso")) === "conforme", "piso: conforme na tabela oficial");
+        const official = plain(await textOf(pisoBox(page)));
+        t.log(`piso: ${official}`);
+        t.check(
+          official.includes("A · ANTT-SUROC-22-2026") && !official.includes("Tabela de teste"),
+          "tabela A da versão oficial, sem a marca de teste",
+          official,
+        );
+        t.check(
+          official.includes("R$ 3.475,30"),
+          "piso de R$ 3.475,30 (410 km x 6,8548 + 664,83: granel sólido, 5 eixos)",
+          official,
+        );
+        t.check(official.includes("Fonte: Portaria SUROC nº 22/2026"), "fonte à vista: Portaria SUROC nº 22/2026", official);
+        await t.shot("piso-tabela-oficial", { locator: pisoBox(page) });
+        await closeTop(page, conference(page));
+
+        await t.step("Retorno vazio: soma 92% do CCD pela distância de volta (Resolução 5.867/2020, art. 5º, § 6º)");
+        await showDraftTab(page, "ciot");
+        await openGroup(page, "ciot", "piso");
+        await chooseDraft(page, "ciot", "piso.retorno_vazio", /^Sim$/);
+        await until(t, () => draftOrigin(page, "ciot", "piso.retorno_vazio"), (value) => value === "override", "retorno vazio: Alterado");
+        await scrollIntoView(ciotSection(page));
+        await openConference(t, page);
+        t.check((await attr(pisoBox(page), "data-ciot-piso")) === "conforme", "piso: conforme com o retorno vazio");
+        const emptyReturn = plain(await textOf(pisoBox(page)));
+        t.log(`piso: ${emptyReturn}`);
+        t.check(
+          emptyReturn.includes("R$ 6.060,93"),
+          "piso de R$ 6.060,93 (3.475,30 + 0,92 x 6,8548 x 410 km)",
+          emptyReturn,
+        );
+        t.check(
+          emptyReturn.replace(/\s/g, "").includes("Retornovazio:fator0,92"),
+          "retorno vazio com o fator 0,92 da versão oficial",
+          emptyReturn,
+        );
+        await t.shot("piso-oficial-retorno-vazio", { locator: pisoBox(page) });
+        await closeTop(page, conference(page));
+      } finally {
+        resetB2EmptyReturn();
+        setTestPiso(true);
+      }
+      t.check(
+        sqlValue(`select vigencia_fim is null from public.smartflow_piso_versions where id = 'TESTE-E2E';`) === "t",
+        "tabela de teste de volta para os próximos cenários",
+      );
+      t.check(ciotCount("SFB2B22") === 0, "nada foi declarado durante a conferência da tabela oficial");
     },
   },
 

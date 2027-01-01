@@ -518,6 +518,16 @@ begin
     or jsonb_array_length(v_result -> 'piso' -> 'versions' -> 0 -> 'coeficientes') <> 2 then
     raise exception 'FALHA 9: contexto do rascunho %', v_result -> 'documents';
   end if;
+  -- A tabela oficial (D84) vem junto, so com as tabelas A e C que o TMS usa.
+  if not exists (
+    select 1 from jsonb_array_elements(v_result -> 'piso' -> 'versions') v
+    where v ->> 'id' = 'ANTT-SUROC-22-2026' and v ->> 'situacao' = 'oficial'
+      and (v -> 'parametros' ->> 'retornoVazioFator')::numeric = 0.92
+      and jsonb_array_length(v -> 'coeficientes') = 156
+      and not exists (select 1 from jsonb_array_elements(v -> 'coeficientes') c where c ->> 'tabela' not in ('A', 'C'))
+  ) then
+    raise exception 'FALHA 9: tabela oficial fora do contexto do rascunho %', v_result -> 'piso';
+  end if;
   perform pg_temp.sf_login(null, 'service_role');
 
   -- 10. Cancelamento (27) --------------------------------------------------------------------------
