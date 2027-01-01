@@ -27,13 +27,13 @@ solicitado".
 
 ## Situação em 2026-12-31
 
-- As Ondas 0 a 8 estão concluídas e no ar na VPS (versão `20261231-184641-20c916e`), com o
+- As Ondas 0 a 8 estão concluídas e no ar na VPS (versão `20261231-215022-777dc46`, a última com a correção do App Motorista), com o
   `smartflow_docs` desligado em todos os clientes reais.
 - 44 das 46 demandas estão entregues e testadas.
 - A 45 (homologação real) e a 46 (ligar o primeiro cliente) dependem do dono e da empresa piloto
   (tabela "Depende do dono ou da empresa piloto" abaixo).
 - O relatório de QA está em https://claude.ai/artifact/T8bXMLzXCxMhbJVHXCHrFh. É privado do dono
-  até ele compartilhar. Ele reúne 71 cenários E2E, 2294 verificações, 347 prints e 115 vídeos.
+  até ele compartilhar. Ele reúne 71 cenários E2E, 2300 verificações, 348 prints e 115 vídeos.
 - Os arquivos do relatório ficam em `smartflow-qa/relatorio/`, fora do Git.
 - A branch está no GitHub desde 2026-12-31; a `main` não foi tocada.
 - No App Motorista, abrir um documento nas telas antigas (`DocsScreen.tsx` e `TripScreen.tsx`)
