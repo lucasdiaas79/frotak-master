@@ -26,6 +26,7 @@ import {
   type DriverDocument,
   type DriverTrip,
 } from "@/lib/driverApi";
+import { openDocumentInNewTab } from "@/lib/openDocument";
 import { SMARTFLOW_OFF, type SmartflowPackageState } from "@/lib/smartflowPackage";
 import { cn } from "@/lib/utils";
 import { SmartflowPackagePanel } from "./SmartflowPackagePanel";
@@ -89,8 +90,7 @@ export function TripScreen({
     setOpeningCte("view");
     try {
       const url = await createDriverDocumentUrl(cteDocument);
-      const opened = window.open(url, "_blank", "noopener,noreferrer");
-      if (!opened) window.location.assign(url);
+      openDocumentInNewTab(url);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Nao foi possivel abrir o CT-e");
     } finally {

@@ -6,6 +6,7 @@ import {
   type SmartflowPackageItem,
   type SmartflowPackageState,
 } from "@/lib/smartflowPackage";
+import { openDocumentInNewTab } from "@/lib/openDocument";
 import { cn } from "@/lib/utils";
 
 const KIND_LABEL: Record<SmartflowPackageItem["kind"], string> = {
@@ -62,11 +63,7 @@ export function SmartflowPackagePanel({
     setOpening(entry.key);
     try {
       const url = await openSmartflowPackageItem(pkg, entry);
-      // Com "noopener" o window.open sempre devolve null e o app sairia da propria aba para o
-      // PDF. Abre a aba, corta o vinculo com o app e so usa a aba atual se o celular bloquear.
-      const opened = window.open(url, "_blank");
-      if (opened) opened.opener = null;
-      else window.location.assign(url);
+      openDocumentInNewTab(url);
       window.setTimeout(onViewed, 800);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível abrir o documento");

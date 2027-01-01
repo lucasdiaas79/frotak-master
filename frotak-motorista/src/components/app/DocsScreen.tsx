@@ -9,6 +9,7 @@ import {
   type DriverDocument,
   type DriverTrip,
 } from "@/lib/driverApi";
+import { openDocumentInNewTab } from "@/lib/openDocument";
 import { useState } from "react";
 
 export function DocsScreen({
@@ -40,8 +41,7 @@ export function DocsScreen({
     setLoadingDocumentId(document.id);
     try {
       const url = await createDriverDocumentUrl(document);
-      const opened = window.open(url, "_blank", "noopener,noreferrer");
-      if (!opened) window.location.assign(url);
+      openDocumentInNewTab(url);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Nao foi possivel abrir o documento");
     } finally {
